@@ -4,6 +4,7 @@ import { PageHero } from '@/components/page-hero'
 import { EventList } from '@/components/event-card'
 import { Button } from '@/components/ui/button'
 import { getPermanentEvents } from '@/lib/data/events'
+import { getCurrentSeasonLabel } from '@/lib/season'
 
 export const metadata = {
   title: 'Permanents Calendar',
@@ -18,7 +19,7 @@ export default async function PermanentsCalendarPage() {
     <PageShell>
       <PageHero
         image="/toronto.jpg"
-        eyebrow="2026 Season"
+        eyebrow={`${getCurrentSeasonLabel()} Season`}
         title="Permanents"
         description="Ride any active route on your own schedule, outside of the regular brevet calendar."
       />

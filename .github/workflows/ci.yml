@@ -43,7 +43,7 @@ jobs:
       # route talks to Supabase; these only satisfy client-side construction.
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
-      NEXT_PUBLIC_CURRENT_SEASON: '2026'
+      NEXT_PUBLIC_CURRENT_SEASON: '2027'
     steps:
       - uses: actions/checkout@v4
 
@@ -101,7 +101,7 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-            echo "NEXT_PUBLIC_CURRENT_SEASON=2026"
+            echo "NEXT_PUBLIC_CURRENT_SEASON=2027"
           } >> "$GITHUB_ENV"
           rm -f supabase.env
 

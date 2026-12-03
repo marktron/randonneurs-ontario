@@ -100,6 +100,7 @@ Each membership year is a separate "event" in CCNBikes. Discovered via `listing_
 
 | Year | Event ID | Listing ID | Members       | Status |
 | ---- | -------- | ---------- | ------------- | ------ |
+| 2027 | 25126    | —          | —             | Active |
 | 2026 | 21392    | 29253      | 106           | Active |
 | 2025 | 18402    | 25639      | 267           | Closed |
 | 2024 | 15230    | 21946      | 230           | Closed |

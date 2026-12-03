@@ -16,14 +16,14 @@ describe('getCurrentSeason', () => {
     expect(getCurrentSeason()).toBe(2027)
   })
 
-  it('falls back to 2026 when the env var is unset', () => {
+  it('falls back to 2027 when the env var is unset', () => {
     vi.stubEnv('NEXT_PUBLIC_CURRENT_SEASON', '')
-    expect(getCurrentSeason()).toBe(2026)
+    expect(getCurrentSeason()).toBe(2027)
   })
 
-  it('falls back to 2026 when the env var is not a number', () => {
+  it('falls back to 2027 when the env var is not a number', () => {
     vi.stubEnv('NEXT_PUBLIC_CURRENT_SEASON', 'not-a-year')
-    expect(getCurrentSeason()).toBe(2026)
+    expect(getCurrentSeason()).toBe(2027)
   })
 })
 
@@ -37,9 +37,9 @@ describe('getCurrentSeasonLabel', () => {
     expect(getCurrentSeasonLabel()).toBe('2027')
   })
 
-  it('falls back to "2026" when the env var is unset', () => {
+  it('falls back to "2027" when the env var is unset', () => {
     vi.stubEnv('NEXT_PUBLIC_CURRENT_SEASON', '')
-    expect(getCurrentSeasonLabel()).toBe('2026')
+    expect(getCurrentSeasonLabel()).toBe('2027')
   })
 })
 

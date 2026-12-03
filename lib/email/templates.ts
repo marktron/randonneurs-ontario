@@ -152,7 +152,7 @@ Start time: ${data.eventTime} ${data.eventDate}
 Start location: ${data.eventLocation}
 ${membershipTypeRow}
 ${notesSection}
-${data.managementUrl ? `\nNew for 2026! Cancel your event registration or submit your results: ${data.managementUrl}\n` : ''}${data.digitalCardUrl ? `\nDigital brevet card — check in at controls from your phone on event day: ${data.digitalCardUrl}\nLearn more about digital control cards: ${SITE_URL}/digital-control-cards\n` : ''}
+${data.managementUrl ? `\nCancel your event registration or submit your results: ${data.managementUrl}\n` : ''}${data.digitalCardUrl ? `\nDigital brevet card — check in at controls from your phone on event day: ${data.digitalCardUrl}\nLearn more about digital control cards: ${SITE_URL}/digital-control-cards\n` : ''}
 --------------------
 Brevet Rules
 --------------------
@@ -227,7 +227,7 @@ ${
     ? `
     <div style="background-color: #E5F0FA; border: 1px solid #73ABE3; border-radius: 8px; padding: 16px; margin: 16px 0;">
       <p style="text-align: center;">
-        <strong>New for 2026!</strong> Need to cancel your event registration or submit your results?
+        Need to cancel your event registration or submit your results?
       </p>
       <p style="text-align: center;">
         <a href="${safe.managementUrl}" style="display: inline-block; background-color: #0066cc; color: white; padding: 8px 16px; text-decoration: none; border-radius: 6px; font-weight: 600;">Manage your registration</a>

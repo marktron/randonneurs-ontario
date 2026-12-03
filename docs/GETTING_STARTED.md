@@ -81,7 +81,7 @@ For local development, the environment variables will be populated after startin
 | `SES_FROM_EMAIL`                | Verified sender address for SES                                                                   | Set in `.env.local`                                     |
 | `SES_CONFIGURATION_SET`         | SES configuration set for monitoring (optional)                                                   | Set in `.env.local`                                     |
 | `SES_OVERRIDE_RECIPIENT`        | Redirect all emails to this address (dev only)                                                    | Set in `.env.local`                                     |
-| `NEXT_PUBLIC_CURRENT_SEASON`    | Current riding season year                                                                        | Set to current year (e.g., `2025`)                      |
+| `NEXT_PUBLIC_CURRENT_SEASON`    | Current riding season year                                                                        | Set to current year (e.g., `2027`)                      |
 | `CRON_SECRET`                   | Secret for authenticating cron jobs (production only)                                             | Generate a random string (e.g., `openssl rand -hex 32`) |
 | `REVALIDATE_SECRET`             | Secret for on-demand cache revalidation (production)                                              | Generate a random string (e.g., `openssl rand -hex 32`) |
 | `SLACK_AWARDS_WEBHOOK_URL`      | Slack Workflow Builder webhook trigger URL for award announcements (optional; unset = cron no-op) | Slack workspace admin (workflow webhook trigger)        |
@@ -119,7 +119,7 @@ service_role key: eyJhbGc...
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...(anon key from above)
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...(service_role key from above)
-NEXT_PUBLIC_CURRENT_SEASON=2025
+NEXT_PUBLIC_CURRENT_SEASON=2027
 ```
 
 ## Step 5: Initialize the Database

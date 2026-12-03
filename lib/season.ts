@@ -13,7 +13,7 @@
 
 import { TORONTO_TZ } from '@/lib/brmTimes'
 
-const FALLBACK_SEASON = 2026
+const FALLBACK_SEASON = 2027
 
 /** Current season as a number, e.g. 2026. */
 export function getCurrentSeason(): number {
