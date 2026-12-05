@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { getTestSupabase, checked } from '../helpers/supabase'
 import { TORONTO_CHAPTER_ID, daysFromNow } from './helpers'
 import { addRegistration, adminRestoreRegistration } from '@/lib/actions/results'
-import { getCurrentSeason } from '@/lib/season'
+import { seasonOfEventDate } from '@/lib/season'
 
 // Admin actions run with no auth session, and audit_logs.admin_id has a
 // NOT NULL FK to admins(id) — mock both so the actions run against the real DB.
@@ -72,7 +72,9 @@ describe('admin membership-aware registration writes (real DB)', () => {
   const supabase = getTestSupabase()
   const eventDate = daysFromNow(21)
   const otherEventDate = daysFromNow(25)
-  const currentSeason = getCurrentSeason()
+  // Membership is checked for the season of the event's date, not the
+  // displayed season, which rolls to next year before this year's rides end.
+  const eventSeason = seasonOfEventDate(eventDate)
 
   let searchCCNMembership: ReturnType<typeof vi.fn>
 
@@ -158,12 +160,12 @@ describe('admin membership-aware registration writes (real DB)', () => {
       'seed events'
     )
 
-    // riderCached has a cached non-Trial membership for the current season —
+    // riderCached has a cached non-Trial membership for the event's season —
     // getMembershipForRider must return it without calling CCN.
     await checked(
       supabase.from('rider_memberships').insert({
         rider_id: IDS.riderCached,
-        season: currentSeason,
+        season: eventSeason,
         membership_type: 'Individual Membership',
       }),
       'seed cached membership'

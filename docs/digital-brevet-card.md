@@ -740,6 +740,20 @@ Two implementation notes worth keeping:
   coordinates), so the card's first and last check-in are at the rider's own
   start. The manager shows the same ride-start line and import warnings as the
   printed-card form.
+- **Permanents import on registration.** When a rider's registration creates
+  a permanent ride, or takes over a ride nobody is on and moves its start
+  point, `autoImportEventControls` (`lib/events/import-controls.ts`) runs the
+  same import and saves the result, so the card is ready before the
+  confirmation email goes out and no admin has to open the event. It writes
+  only when the event has no saved controls, uses the default 500 m radius,
+  and skips routes without an `rwgps_id` (collection routes stay manual).
+  Riders joining an existing ride never trigger it. It is best effort: if
+  RideWithGPS fails, takes longer than 8 seconds, or the route has no
+  controls, the error is logged and the registration still succeeds, leaving
+  the admin to import by hand. If the
+  rider's start no longer fits the current track, the controls are saved
+  anyway and the warning is logged; the manager shows the ride-start line so
+  the admin can check them. Existing events were not backfilled.
 
 ### Ride organizer
 
@@ -926,7 +940,7 @@ Each step lands as its own commit; the branch stays shippable throughout.
 | Domain logic (pure)     | `lib/brevet-card.ts` — eligibility, event start, acceptance window, control windows, flag derivation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Rider actions           | `lib/actions/brevet-card.ts` — `getBrevetCardByToken`, `checkInAtControl`, `undoCheckin` (both also decide `isFinalControl` for the finish flow, folded into an existing query); `getCheckinRoster` + `setCheckinSharing` for other riders' check-ins and the sharing switch (§7b)                                                                                                                                                                                                                                                                                                                                                                     |
 | Finish pre-fill & email | `lib/events/finish-result.ts` — `handleFinishIfFinalControl`, `revertFinishIfFinalControl`; `lib/email/send-ride-complete-email.ts` + `lib/email/send-result-submission-email.ts` (share send scaffolding via `lib/email/send-result-flow-email.ts`) + `buildRideCompleteEmail` template; `results.finish_email_sent_at` (migration `20260705120000_add_finish_email_sent_at.sql`) and `results.prefilled_at` (migration `20260705130000_add_prefilled_at.sql`) columns                                                                                                                                                                                |
-| Admin controls actions  | `lib/actions/event-controls.ts` — CRUD + RWGPS import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Admin controls actions  | `lib/actions/event-controls.ts` — CRUD + RWGPS import (the single-route import itself is `loadRwgpsControlsForEvent` in `lib/events/import-controls.ts`, which also holds the permanent auto-import)                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Ride organizer          | `lib/actions/event-organizer.ts` — `getChapterOrganizerDefaults`, `saveEventOrganizer`; `events.organizer_name/phone/email` columns (migration `20260710120000_add_event_organizer.sql`); admin panel in `components/admin/event-controls-manager.tsx`. See §9, §7.                                                                                                                                                                                                                                                                                                                                                                                    |
 | Shared controls (print) | `components/admin/control-cards-form.tsx` prefills/saves back `event_controls`; matching + drift helpers in `lib/controlPoints.ts` (`matchImportedControls`, `controlsInSync`). See §16.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Admin check-in actions  | `lib/actions/control-checkins.ts` — grid read, set/delete corrections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -941,7 +955,9 @@ Each step lands as its own commit; the branch stays shippable throughout.
 
 1. Open the event in the admin and click **Digital Cards**.
 2. Click **Import from RWGPS** (or add rows manually), review names,
-   distances, and coordinates, then **Save controls**. Controls without
+   distances, and coordinates, then **Save controls**. Permanents created by
+   a registration usually arrive with controls already saved (see "Permanents
+   import on registration" above); review them the same way. Controls without
    coordinates still accept and store the rider's GPS fix; only the
    distance/radius comparison is unavailable.
 3. Riders reach their card from the registration-confirmation email or

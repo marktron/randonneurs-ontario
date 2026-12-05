@@ -2,7 +2,7 @@ import type { CardLeg } from '@/types/control-card'
 
 export type RideDirection = 'as_posted' | 'reversed'
 
-/** A control as imported for an event. Matches `ImportedControl` in lib/actions/event-controls.ts. */
+/** A control as imported for an event. Matches `ImportedControl` in lib/events/import-controls.ts. */
 export interface RideControl {
   name: string
   distanceKm: number

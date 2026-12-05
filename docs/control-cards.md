@@ -259,7 +259,9 @@ The `events` slug is `permanent-{route}-{date}`, with `-reverse` added for rever
 
 A ride nobody is on can be taken over by the next registrant. This is the rule in `isRideReclaimable` (`lib/actions/registration/permanent-event.ts`): the ride has no active registrations (status `registered` or `incomplete: membership`), and either a registration was cancelled after the ride was last written (`cancelled_at` later than the event's `updated_at`), or more than 15 minutes have passed since the ride was last written (`RECLAIM_GRACE_MS`, measured from `updated_at`, else `created_at`). A cancellation with no `cancelled_at`, or one older than the last write, counts only through the 15 minutes. Because a takeover updates the row, it restarts the 15 minutes, which protects the new registrant while they finish registering.
 
-On a takeover the event row takes the new start time, place name and start point. The update only applies if the row's start time, offset and `updated_at` are still the values that were read; otherwise the registration is compared against whoever wrote it first. If the takeover moves the start point and the ride has saved controls, those controls are deleted so the admin re-imports them for the new start, and the takeover is refused with the usual mismatch message if any of those controls has a check-in. A takeover that changes only the start time leaves saved controls alone. The form's existing-ride lookup returns nothing for a ride that can be taken over, so the form does not lock it.
+On a takeover the event row takes the new start time, place name and start point. The update only applies if the row's start time, offset and `updated_at` are still the values that were read; otherwise the registration is compared against whoever wrote it first. If the takeover moves the start point and the ride has saved controls, those controls are deleted and the takeover is refused with the usual mismatch message if any of those controls has a check-in. A takeover that changes only the start time leaves saved controls alone.
+
+Controls are imported from RideWithGPS and saved when a registration creates a ride, and again after a takeover that moves the start point (whether or not the ride had saved controls). This is `autoImportEventControls` in `lib/events/import-controls.ts`: it writes only when the event has no controls, skips routes without an `rwgps_id`, and never fails the registration. A rider who joins an existing ride does not trigger it. See "Permanents import on registration" in `docs/digital-brevet-card.md`. The form's existing-ride lookup returns nothing for a ride that can be taken over, so the form does not lock it.
 
 A rider who pauses in the rider-match dialog has already been matched to the ride. The `needsRiderMatch` response carries the ride's stored start (`pendingData.rideStart`), the form sends it back unchanged, and `completeRegistrationWithRider` refuses with the mismatch message if the ride's start has changed since.
 
@@ -597,7 +599,7 @@ Direction and start point come from the event's stored fields, not its name. Con
 | Campbellville | 142.3 km | Georgetown    | 159.3 km |
 | Finish        | 204.5 km | Start         | 204.5 km |
 
-If an import shows a warning about the rider's start, fix the rows by hand in the control list and save.
+If an import shows a warning about the rider's start, fix the rows by hand in the control list and save. Controls saved automatically at registration go through the same check; the warning is logged rather than shown, so check the start control on any permanent whose route was edited after the rider registered.
 
 ### Route Map and Submission QR codes
 
