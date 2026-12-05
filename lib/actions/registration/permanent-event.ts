@@ -7,10 +7,14 @@
  * `isRideReclaimable`), in which case the new registrant takes it over.
  * Joining compares the stored start only; placing a start on the route
  * (track, loop and place-name checks) happens only when creating a ride or
- * taking one over. Plain module (no `'use server'`), like its siblings here.
+ * taking one over. Creating a ride, or taking one over from a different
+ * start point, also imports its brevet card controls from RideWithGPS (see
+ * `autoImportEventControls`). Plain module (no `'use server'`), like its
+ * siblings here.
  */
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { logError } from '@/lib/errors'
+import { autoImportEventControls } from '@/lib/events/import-controls'
 import {
   permanentStartMismatch,
   sameStartOffset,
@@ -169,10 +173,12 @@ async function joinOrReclaim(
   const placed = { startTime: requested.startTime, offsetKm: start.start_offset_km }
   if (!permanentStartMismatch(ride, placed)) return { ok: true, event: ride }
 
-  // Saved controls were derived for the old start point. Drop them so the
-  // admin re-imports, unless someone has already checked in at them.
+  // Saved controls were derived for the old start point. Drop them and
+  // import fresh ones for the new start, unless someone has already checked
+  // in at them.
+  const startMoved = !sameStartOffset(ride.start_offset_km, placed.offsetKm)
   let dropControls = false
-  if (!sameStartOffset(ride.start_offset_km, placed.offsetKm)) {
+  if (startMoved) {
     const controls = await savedControlsState(ride.id)
     if (controls === 'ridden') return { ok: false, error: mismatch }
     dropControls = controls === 'unridden'
@@ -216,6 +222,9 @@ async function joinOrReclaim(
       })
     }
   }
+  // Awaited, so the card is ready by the time the confirmation email lands.
+  // Best effort: it never throws, and skips if old controls are still there.
+  if (startMoved) await autoImportEventControls(ride.id)
   return { ok: true, event: taken as PermanentEventRow }
 }
 
@@ -250,7 +259,12 @@ export async function createOrJoinPermanentEvent(
     .select(SELECT)
     .single()
 
-  if (created) return { ok: true, event: created as PermanentEventRow }
+  if (created) {
+    // Only the rider whose insert created the ride imports its controls.
+    // Awaited so the card is ready by the confirmation email; never throws.
+    await autoImportEventControls((created as PermanentEventRow).id)
+    return { ok: true, event: created as PermanentEventRow }
+  }
 
   // Another rider created the same ride between our lookup and insert.
   if (error?.code === UNIQUE_VIOLATION) {

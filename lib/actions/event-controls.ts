@@ -11,18 +11,8 @@ import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { requireAdmin } from '@/lib/auth/get-admin'
 import { assertEventMutable } from '@/lib/actions/event-mutability'
 import { logAuditEvent } from '@/lib/audit-log'
-import {
-  fetchRwgpsRouteForImport,
-  fetchRwgpsControlsWithCoords,
-  fetchRwgpsCollection,
-} from '@/lib/rwgps'
-import {
-  transformControlsForRide,
-  START_OFF_TRACK_WARNING,
-  START_BEYOND_ROUTE_WARNING,
-  type RideStart,
-} from '@/lib/controlPoints'
-import { buildRouteTrack, checkStoredStart, roundKm } from '@/lib/routeTrack'
+import { fetchRwgpsControlsWithCoords, fetchRwgpsCollection } from '@/lib/rwgps'
+import { loadRwgpsControlsForEvent, type ImportedControl } from '@/lib/events/import-controls'
 import { handleActionError, handleSupabaseError, createActionResult } from '@/lib/errors'
 import { isValidLatitude, isValidLongitude } from '@/lib/location-diagnostics'
 import type { ActionResult } from '@/types/actions'
@@ -62,18 +52,7 @@ export interface EventControlInput {
   legName?: string | null
 }
 
-export interface ImportedControl {
-  name: string
-  distanceKm: number
-  lat: number | null
-  lng: number | null
-  /** POI description from RWGPS, pre-filled into the control's notes. */
-  notes: string | null
-  /** RWGPS route id of the collection leg this control came from; null on single-route imports. */
-  legRwgpsId: string | null
-  /** Display heading for the leg (e.g. "Leg 3: CCE 200 - Gravenhurst"); null on single-route imports. */
-  legName: string | null
-}
+export type { ImportedControl }
 
 // ============================================================================
 // Read
@@ -361,7 +340,8 @@ export async function saveEventControls(
 
 // ============================================================================
 // Import from RWGPS (returns parsed controls; nothing is saved until the
-// admin reviews and hits Save)
+// admin reviews and hits Save). The import itself lives in
+// lib/events/import-controls.ts, shared with permanent registration.
 // ============================================================================
 
 export async function importEventControlsFromRwgps(
@@ -369,89 +349,19 @@ export async function importEventControlsFromRwgps(
 ): Promise<ActionResult<ImportedControl[]> & { warning?: string }> {
   try {
     await requireAdmin()
-    const supabase = getSupabaseAdmin()
 
-    const { data: event, error: eventError } = await supabase
-      .from('events')
-      .select(
-        'id, name, distance_km, direction, start_offset_km, start_lat, start_lng, start_location, routes (rwgps_id)'
-      )
-      .eq('id', eventId)
-      .single()
-
-    if (eventError || !event) {
-      return { success: false, error: 'Event not found' }
-    }
-
-    const typedEvent = event as {
-      id: string
-      name: string
-      distance_km: number
-      direction: string
-      start_offset_km: number | null
-      start_lat: number | null
-      start_lng: number | null
-      start_location: string | null
-      routes: { rwgps_id: string | null } | null
-    }
-
-    const rwgpsId = typedEvent.routes?.rwgps_id
-    if (!rwgpsId) {
-      return { success: false, error: "This event's route has no RideWithGPS ID" }
-    }
-
-    const { controls: parsed, totalKm: rwgpsKm, points } = await fetchRwgpsRouteForImport(rwgpsId)
-
-    const posted: ImportedControl[] = parsed.map((c) => ({
-      name: c.name,
-      distanceKm: parseFloat(c.distance),
-      lat: c.lat,
-      lng: c.lng,
-      notes: c.notes,
-      legRwgpsId: null,
-      legName: null,
-    }))
-
-    // The RWGPS track length is the route's real length. When RWGPS omits it,
-    // fall back to the furthest thing we know about.
-    const totalKm = roundKm(
-      rwgpsKm > 0 ? rwgpsKm : Math.max(typedEvent.distance_km, ...posted.map((c) => c.distanceKm))
-    )
-
-    // The rider chose their start against the track as it was at registration.
-    // Re-check it against the track as it is now.
-    let start: RideStart | null = null
-    let warning: string | undefined
-    if (
-      typedEvent.start_offset_km != null &&
-      typedEvent.start_lat != null &&
-      typedEvent.start_lng != null
-    ) {
-      const stored = {
-        offsetKm: Number(typedEvent.start_offset_km),
-        lat: typedEvent.start_lat,
-        lng: typedEvent.start_lng,
-      }
-      const track = buildRouteTrack(points, totalKm)
-      const status = track
-        ? checkStoredStart(track, stored)
-        : stored.offsetKm > totalKm - 0.1
-          ? 'beyond_route'
-          : 'ok'
-      if (status === 'beyond_route') {
-        warning = START_BEYOND_ROUTE_WARNING
-      } else {
-        start = { ...stored, name: typedEvent.start_location?.trim() || 'Start' }
-        if (status === 'off_track') warning = START_OFF_TRACK_WARNING
+    const imported = await loadRwgpsControlsForEvent(eventId)
+    if (!imported.ok) {
+      return {
+        success: false,
+        error:
+          imported.reason === 'event_not_found'
+            ? 'Event not found'
+            : "This event's route has no RideWithGPS ID",
       }
     }
 
-    const controls = transformControlsForRide(posted, {
-      direction: typedEvent.direction === 'reversed' ? 'reversed' : 'as_posted',
-      totalKm,
-      start,
-    })
-
+    const { controls, warning } = imported
     return { ...createActionResult(controls), ...(warning ? { warning } : {}) }
   } catch (error) {
     // fetchRwgpsRouteForImport throws user-facing messages worth

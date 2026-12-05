@@ -9,27 +9,45 @@ import {
 } from './helpers'
 import { buildRouteTrack } from '@/lib/routeTrack'
 import { nextSeasonClosedMessage } from '@/lib/memberships/season-gate'
+import { DEFAULT_CONTROL_RADIUS_M } from '@/lib/brevet-card'
 
 vi.mock('@/lib/email/send-registration-email')
 vi.mock('@/lib/ccn/client')
 vi.mock('@/lib/actions/rider-match')
 vi.mock('@/lib/data/route-track')
+// Registration imports the ride's controls from RideWithGPS: stub the route
+// fetch so the suite never touches the network.
+vi.mock('@/lib/rwgps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/rwgps')>()),
+  fetchRwgpsRouteForImport: vi.fn(),
+}))
 
 const IDS = {
   rider: '00000000-1a21-4000-a000-000000000001',
   route: '00000000-1a21-4000-a000-000000000002',
   inactiveRoute: '00000000-1a21-4000-a000-000000000003',
+  noRwgpsRoute: '00000000-1a21-4000-a000-000000000004',
 }
+// Matches the `permanent-inttest-perm-route%` event cleanup below.
+const NO_RWGPS_ROUTE_SLUG = 'inttest-perm-route-norwgps'
 
 // A 20 km out-and-back that closes on itself (a loop), and a 10 km line.
-const LOOP_TRACK = buildRouteTrack(
-  Array.from({ length: 181 }, (_, i) => ({
-    lat: 44 + (i <= 90 ? i : 180 - i) * 0.001,
-    lng: -79,
-    km: i * 0.1112,
-  })),
-  20.016
-)!
+const LOOP_POINTS = Array.from({ length: 181 }, (_, i) => ({
+  lat: 44 + (i <= 90 ? i : 180 - i) * 0.001,
+  lng: -79,
+  km: i * 0.1112,
+}))
+const LOOP_TRACK = buildRouteTrack(LOOP_POINTS, 20.016)!
+// The loop's controls as RideWithGPS returns them.
+const LOOP_IMPORT = {
+  controls: [
+    { name: 'Start', distance: '0.0', lat: 44, lng: -79, notes: 'Coffee shop' },
+    { name: 'Turnaround', distance: '10.0', lat: 44.09, lng: -79, notes: null },
+    { name: 'Finish', distance: '20.0', lat: 44, lng: -79, notes: null },
+  ],
+  totalKm: 20.016,
+  points: LOOP_POINTS,
+}
 const LINE_TRACK = buildRouteTrack(
   Array.from({ length: 91 }, (_, i) => ({ lat: 44 + i * 0.001, lng: -79, km: i * 0.1112 })),
   10.008
@@ -47,6 +65,7 @@ describe('registerForPermanent (real DB)', () => {
   let getMembershipSeasonStatus: ReturnType<typeof vi.fn>
   let searchRiderCandidates: ReturnType<typeof vi.fn>
   let loadRouteTrack: ReturnType<typeof vi.fn>
+  let fetchRwgpsRouteForImport: ReturnType<typeof vi.fn>
 
   beforeAll(async () => {
     const emailMod = await import('@/lib/email/send-registration-email')
@@ -66,6 +85,9 @@ describe('registerForPermanent (real DB)', () => {
 
     const trackMod = await import('@/lib/data/route-track')
     loadRouteTrack = vi.mocked(trackMod.loadRouteTrack)
+
+    const rwgpsMod = await import('@/lib/rwgps')
+    fetchRwgpsRouteForImport = vi.mocked(rwgpsMod.fetchRwgpsRouteForImport)
 
     // Clean up
     await supabase.from('rider_merges').delete().eq('rider_id', IDS.rider)
@@ -88,7 +110,11 @@ describe('registerForPermanent (real DB)', () => {
       .delete()
       .eq('event_id', '00000000-1a21-4000-a000-000000000010')
     await supabase.from('events').delete().eq('id', '00000000-1a21-4000-a000-000000000010')
-    await supabase.from('routes').delete().in('id', [IDS.route, IDS.inactiveRoute])
+    await supabase
+      .from('routes')
+      .delete()
+      .in('id', [IDS.route, IDS.inactiveRoute, IDS.noRwgpsRoute])
+    await supabase.from('routes').delete().eq('slug', NO_RWGPS_ROUTE_SLUG)
     await supabase.from('riders').delete().eq('id', IDS.rider)
 
     // Seed
@@ -127,11 +153,25 @@ describe('registerForPermanent (real DB)', () => {
       }),
       'insert inactive route'
     )
+
+    await checked(
+      supabase.from('routes').insert({
+        id: IDS.noRwgpsRoute,
+        slug: NO_RWGPS_ROUTE_SLUG,
+        name: 'IntTest Perm Route Without RWGPS',
+        chapter_id: TORONTO_CHAPTER_ID,
+        distance_km: 200,
+        is_active: true,
+      }),
+      'insert route without rwgps id'
+    )
   })
 
   beforeEach(() => {
     loadRouteTrack.mockReset()
     loadRouteTrack.mockResolvedValue(LOOP_TRACK)
+    fetchRwgpsRouteForImport.mockReset()
+    fetchRwgpsRouteForImport.mockResolvedValue(LOOP_IMPORT)
   })
 
   afterEach(async () => {
@@ -174,7 +214,11 @@ describe('registerForPermanent (real DB)', () => {
       .delete()
       .eq('event_id', '00000000-1a21-4000-a000-000000000010')
     await supabase.from('events').delete().eq('id', '00000000-1a21-4000-a000-000000000010')
-    await supabase.from('routes').delete().in('id', [IDS.route, IDS.inactiveRoute])
+    await supabase
+      .from('routes')
+      .delete()
+      .in('id', [IDS.route, IDS.inactiveRoute, IDS.noRwgpsRoute])
+    await supabase.from('routes').delete().eq('slug', NO_RWGPS_ROUTE_SLUG)
     await supabase.from('riders').delete().eq('id', IDS.rider)
     await supabase.from('riders').delete().eq('email', 'new-rider@example.com')
   })
@@ -901,6 +945,24 @@ describe('registerForPermanent (real DB)', () => {
         .select('id'),
       'seed controls'
     ))!.map((c: { id: string }) => c.id)
+  const controlsOf = async (eventId: string) =>
+    (await checked(
+      supabase
+        .from('event_controls')
+        .select('id, position, name, distance_km, lat, lng, radius_m, notes')
+        .eq('event_id', eventId)
+        .order('position'),
+      'load controls'
+    )) as {
+      id: string
+      position: number
+      name: string
+      distance_km: number
+      lat: number | null
+      lng: number | null
+      radius_m: number
+      notes: string | null
+    }[]
   const controlCount = async (eventId: string) =>
     (
       await supabase
@@ -972,7 +1034,7 @@ describe('registerForPermanent (real DB)', () => {
     })
   })
 
-  it('a takeover that moves the start deletes saved controls nobody has checked in at', async () => {
+  it('a takeover that moves the start replaces saved controls nobody has checked in at', async () => {
     member()
     const eventDate = daysFromNow(54)
     const eventId = await seedRide(eventDate, {
@@ -980,7 +1042,7 @@ describe('registerForPermanent (real DB)', () => {
       created_at: minutesAgo(20),
       updated_at: minutesAgo(20),
     })
-    await seedControls(eventId)
+    const oldControlIds = await seedControls(eventId)
     const { registerForPermanent } = await import('@/lib/actions/register')
     const result = await registerForPermanent(
       buildPermanentRegistrationData({
@@ -996,7 +1058,41 @@ describe('registerForPermanent (real DB)', () => {
       start_offset_km: 5,
       start_location: 'Tim Hortons',
     })
-    expect(await controlCount(eventId)).toBe(0)
+    // The old controls are gone and the card is re-imported for the new start.
+    const controls = await controlsOf(eventId)
+    expect(controls.some((c) => oldControlIds.includes(c.id))).toBe(false)
+    expect(controls.map((c) => [c.name, c.distance_km])).toEqual([
+      ['Tim Hortons', 0],
+      ['Turnaround', 5],
+      ['Start', 15],
+      ['Tim Hortons', 20],
+    ])
+  })
+
+  it('a takeover that moves the start of a ride with no saved controls imports them', async () => {
+    member()
+    const eventDate = daysFromNow(70)
+    const eventId = await seedRide(eventDate, {
+      start_time: '08:00',
+      created_at: minutesAgo(20),
+      updated_at: minutesAgo(20),
+    })
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({
+        routeId: IDS.route,
+        eventDate,
+        startOffsetKm: 5,
+        startLocation: 'Tim Hortons',
+      })
+    )
+    expect(result.success).toBe(true)
+    expect((await controlsOf(eventId)).map((c) => c.name)).toEqual([
+      'Tim Hortons',
+      'Turnaround',
+      'Start',
+      'Tim Hortons',
+    ])
   })
 
   it('refuses a takeover that moves the start when a control has a check-in', async () => {
@@ -1063,6 +1159,7 @@ describe('registerForPermanent (real DB)', () => {
       start_time: '08:00:00',
     })
     expect(await controlCount(eventId)).toBe(2)
+    expect(fetchRwgpsRouteForImport).not.toHaveBeenCalled()
   })
 
   it('getExistingPermanentRide hides a ride nobody is on and shows a live one', async () => {
@@ -1309,5 +1406,101 @@ describe('registerForPermanent (real DB)', () => {
     assertEmailPayload(sendEmail, {
       eventLocation: 'Tim Hortons (5.0 km into the posted route)',
     })
+  })
+
+  // --- Brevet card controls are imported when a ride is created ---
+
+  it('imports the route controls onto a new ride', async () => {
+    member()
+    const eventDate = daysFromNow(71)
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({ routeId: IDS.route, eventDate })
+    )
+    expect(result.success).toBe(true)
+    expect(fetchRwgpsRouteForImport).toHaveBeenCalledWith('990001')
+    const event = await eventBySlug(`permanent-inttest-perm-route-${eventDate}`)
+    expect(await controlsOf(event!.id)).toEqual([
+      expect.objectContaining({
+        position: 1,
+        name: 'Start',
+        distance_km: 0,
+        lat: 44,
+        lng: -79,
+        radius_m: DEFAULT_CONTROL_RADIUS_M,
+        notes: 'Coffee shop',
+      }),
+      expect.objectContaining({ position: 2, name: 'Turnaround', distance_km: 10, notes: null }),
+      expect.objectContaining({ position: 3, name: 'Finish', distance_km: 20 }),
+    ])
+  })
+
+  it('imports controls for the rider-chosen start and direction', async () => {
+    member()
+    const eventDate = daysFromNow(72)
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({
+        routeId: IDS.route,
+        eventDate,
+        direction: 'reversed',
+        startOffsetKm: 5,
+        startLocation: 'Tim Hortons',
+      })
+    )
+    expect(result.success).toBe(true)
+    const event = await eventBySlug(`permanent-inttest-perm-route-${eventDate}-reverse`)
+    const controls = await controlsOf(event!.id)
+    // Reversed from km 5: the posted start and finish collapse into one control.
+    expect(controls.map((c) => [c.name, c.distance_km])).toEqual([
+      ['Tim Hortons', 0],
+      ['Start', 5],
+      ['Turnaround', 15],
+      ['Tim Hortons', 20],
+    ])
+    expect(controls[0].lat).toBeCloseTo(44.045, 3)
+  })
+
+  it('a rider joining an existing ride does not import controls', async () => {
+    member()
+    const eventDate = daysFromNow(73)
+    // Same start as the joiner (08:00, posted start), so this is a plain join.
+    const eventId = await seedRide(eventDate, { start_time: '08:00' })
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({ routeId: IDS.route, eventDate })
+    )
+    expect(result.success).toBe(true)
+    expect(fetchRwgpsRouteForImport).not.toHaveBeenCalled()
+    expect(await controlCount(eventId)).toBe(0)
+  })
+
+  it('still registers, without controls, when RideWithGPS fails', async () => {
+    member()
+    fetchRwgpsRouteForImport.mockRejectedValue(new Error('RideWithGPS is down'))
+    const eventDate = daysFromNow(74)
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({ routeId: IDS.route, eventDate })
+    )
+    expect(result.success).toBe(true)
+    expect(fetchRwgpsRouteForImport).toHaveBeenCalled()
+    const event = await eventBySlug(`permanent-inttest-perm-route-${eventDate}`)
+    expect(await controlCount(event!.id)).toBe(0)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('still registers, without controls, when the route has no RideWithGPS id', async () => {
+    member()
+    const eventDate = daysFromNow(75)
+    const { registerForPermanent } = await import('@/lib/actions/register')
+    const result = await registerForPermanent(
+      buildPermanentRegistrationData({ routeId: IDS.noRwgpsRoute, eventDate })
+    )
+    expect(result.success).toBe(true)
+    expect(fetchRwgpsRouteForImport).not.toHaveBeenCalled()
+    const event = await eventBySlug(`permanent-${NO_RWGPS_ROUTE_SLUG}-${eventDate}`)
+    expect(event).toBeTruthy()
+    expect(await controlCount(event!.id)).toBe(0)
   })
 })
