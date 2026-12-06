@@ -60,7 +60,7 @@ segments are in leg order (natural-sorted by route name, as
 ## Simplification
 
 Tracks are reduced with Douglas-Peucker at 400 m (`DEFAULT_TOLERANCE_M`). A
-20-route local run took 134,057 points down to 1,615, about 250 to 1,100 bytes
+20-route local run took 134,057 points down to 1,615, about 130 to 1,100 bytes
 per route. That is enough to recognise a route on a province-wide map and not
 enough to follow a road. Do not use these lines for navigation or distance.
 
