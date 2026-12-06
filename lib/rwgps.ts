@@ -89,6 +89,7 @@ interface RwgpsTrackPoint {
 
 interface RwgpsRoute {
   name?: string
+  locality?: string // start town, e.g. "Middlesex Centre"
   distance?: number // meters
   elevation_gain?: number // meters
   course_points?: RwgpsCoursePoint[]
@@ -450,6 +451,25 @@ async function fetchRouteJson(rwgpsId: string): Promise<RwgpsRoute> {
   const data: unknown = await response.json()
   // The v1 API nests the route under a `route` key; tolerate a bare body too.
   return (data as { route?: RwgpsRoute }).route ?? (data as RwgpsRoute)
+}
+
+/**
+ * A route's track as lat/lng points plus its locality (the start town RWGPS
+ * reports), for building stored map geometry. A blank locality becomes null.
+ * Throws Error on any failure, like the other fetchers.
+ */
+export async function fetchRwgpsRouteLine(
+  rwgpsId: string
+): Promise<{ points: { lat: number; lng: number }[]; locality: string | null }> {
+  const route = await fetchRouteJson(rwgpsId)
+  const points: { lat: number; lng: number }[] = []
+  for (const p of route.track_points ?? []) {
+    if (typeof p.x === 'number' && typeof p.y === 'number') {
+      points.push({ lat: p.y, lng: p.x })
+    }
+  }
+  const locality = typeof route.locality === 'string' ? route.locality.trim() : ''
+  return { points, locality: locality || null }
 }
 
 /**

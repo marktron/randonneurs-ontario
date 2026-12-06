@@ -11,6 +11,7 @@ import {
   fetchRwgpsRoute,
   fetchRwgpsRouteElevationGain,
   fetchRwgpsRouteForImport,
+  fetchRwgpsRouteLine,
   fetchRwgpsRouteMap,
   parseRwgpsRouteRef,
 } from '@/lib/rwgps'
@@ -1096,6 +1097,59 @@ describe('route import and track fetchers', () => {
       expect(await fetchRwgpsRouteElevationGain('123')).toBeNull()
       expect(console.warn).toHaveBeenCalled()
       expect(global.fetch).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('fetchRwgpsRouteLine', () => {
+    it('returns lat/lng points from track_points and the locality', async () => {
+      stubRouteResponse({
+        route: {
+          locality: 'Middlesex Centre',
+          track_points: [
+            { x: -81.1, y: 43.1, d: 0 },
+            { x: -81.2, y: 43.2, d: 100 },
+          ],
+        },
+      })
+      expect(await fetchRwgpsRouteLine('123')).toEqual({
+        points: [
+          { lat: 43.1, lng: -81.1 },
+          { lat: 43.2, lng: -81.2 },
+        ],
+        locality: 'Middlesex Centre',
+      })
+    })
+
+    it('skips track points missing a coordinate', async () => {
+      stubRouteResponse({
+        route: { track_points: [{ x: -81 }, { y: 43 }, { x: -81, y: 43 }] },
+      })
+      expect((await fetchRwgpsRouteLine('123')).points).toEqual([{ lat: 43, lng: -81 }])
+    })
+
+    it('returns no points when the route has no track', async () => {
+      stubRouteResponse({ route: {} })
+      expect((await fetchRwgpsRouteLine('123')).points).toEqual([])
+    })
+
+    it('turns a blank, whitespace or missing locality into null and trims others', async () => {
+      stubRouteResponse({ route: { locality: '   ' } })
+      expect((await fetchRwgpsRouteLine('1')).locality).toBeNull()
+      stubRouteResponse({ route: { locality: '' } })
+      expect((await fetchRwgpsRouteLine('1')).locality).toBeNull()
+      stubRouteResponse({ route: {} })
+      expect((await fetchRwgpsRouteLine('1')).locality).toBeNull()
+      stubRouteResponse({ route: { locality: ' Paris ' } })
+      expect((await fetchRwgpsRouteLine('1')).locality).toBe('Paris')
+    })
+
+    it('throws on an HTTP error', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+      } as Response)
+      await expect(fetchRwgpsRouteLine('123')).rejects.toThrow('404')
     })
   })
 
