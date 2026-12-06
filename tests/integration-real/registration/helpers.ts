@@ -6,6 +6,16 @@ import type { CompleteRegistrationData } from '@/lib/actions/register'
 export const TORONTO_CHAPTER_ID = 'ad83d0b9-4d25-472b-9d3e-5732730d761c'
 
 // Local calendar date (not UTC): the app's deadlines are Eastern-time, and toISOString() rolls to tomorrow after 7 p.m. EST.
+/**
+ * Today's date (YYYY-MM-DD) in America/Toronto, the zone the registration
+ * deadlines are computed in. daysFromNow(0) uses the runner's clock (UTC in
+ * CI), which is already "tomorrow" between 7 and 8 p.m. Eastern in winter, so
+ * a "today" deadline test fed that date sees a deadline that hasn't passed.
+ */
+export function torontoToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+}
+
 export function daysFromNow(days: number): string {
   const d = new Date()
   d.setDate(d.getDate() + days)
