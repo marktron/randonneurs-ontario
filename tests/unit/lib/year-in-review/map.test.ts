@@ -1,0 +1,360 @@
+import { describe, expect, it } from 'vitest'
+import type { LatLng } from '@/lib/route-geometry'
+import {
+  buildSeasonMap,
+  DEFAULT_BOUNDS,
+  fixed,
+  PAGE_MAP_OPTIONS,
+  POSTCARD_MAP_OPTIONS,
+  type SeasonMapModel,
+} from '@/lib/year-in-review/map'
+import type { DistanceClass, ReviewRide } from '@/lib/year-in-review/types'
+
+const KX = Math.cos(43.3 * (Math.PI / 180))
+
+let nextId = 0
+function ride(partial: Partial<ReviewRide> = {}): ReviewRide {
+  nextId++
+  const line = partial.line === undefined ? null : partial.line
+  return {
+    resultId: `result-${nextId}`,
+    date: '2026-06-01',
+    name: `Ride ${nextId}`,
+    eventType: 'brevet',
+    distanceKm: 200,
+    minutes: 600,
+    cls: '200',
+    startTown: null,
+    teamName: null,
+    devilWeek: false,
+    routeId: `route-${nextId}`,
+    start: line ? line[0][0] : null,
+    ...partial,
+    line,
+  }
+}
+
+const p = (lng: number, lat: number): LatLng => ({ lat, lng })
+
+/** A closed loop around a box, starting at its south-west corner. */
+function loop(lng0: number, lat0: number, lng1: number, lat1: number): LatLng[][] {
+  return [[p(lng0, lat0), p(lng1, lat0), p(lng1, lat1), p(lng0, lat1), p(lng0, lat0)]]
+}
+
+/** Every number in an SVG path, as [x, y] pairs. */
+function points(d: string): Array<[number, number]> {
+  const nums = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)
+  const out: Array<[number, number]> = []
+  for (let i = 0; i + 1 < nums.length; i += 2) out.push([nums[i], nums[i + 1]])
+  return out
+}
+
+function routeExtent(model: SeasonMapModel) {
+  const pts = model.routes.flatMap((r) => points(r.d))
+  return {
+    minX: Math.min(...pts.map((q) => q[0])),
+    maxX: Math.max(...pts.map((q) => q[0])),
+    minY: Math.min(...pts.map((q) => q[1])),
+    maxY: Math.max(...pts.map((q) => q[1])),
+  }
+}
+
+/** A tight zigzag of route around a start, so every label spot near it is crowded. */
+function crowded(lng: number, lat: number): LatLng[][] {
+  const seg: LatLng[] = []
+  for (let i = 0; i <= 20; i++) {
+    const y = lat - 0.05 + i * 0.005
+    const xs = [lng - 0.08, lng + 0.08]
+    if (i % 2) xs.reverse()
+    seg.push(p(xs[0], y), p(xs[1], y))
+  }
+  return [seg]
+}
+
+// Inland near Kitchener and Guelph: no lake falls in these frames.
+const INLAND = { lng: -80.5, lat: 43.5 }
+
+describe('buildSeasonMap: frame', () => {
+  it('fits a wide season to the width, leaving the padding at each side, centred vertically', () => {
+    const model = buildSeasonMap([ride({ line: loop(-81, 43.4, -80, 43.6) })])
+    const e = routeExtent(model)
+    expect(e.minX).toBe(16)
+    expect(e.maxX).toBe(460)
+    expect(e.minY + e.maxY).toBeCloseTo(288, 0)
+    expect(e.minY).toBeGreaterThan(16)
+    expect(model.bounds).toEqual({ minLng: -81, minLat: 43.4, maxLng: -80, maxLat: 43.6 })
+  })
+
+  it('fits a tall season to the height with the postcard padding', () => {
+    const model = buildSeasonMap(
+      [ride({ line: loop(-80.6, 43.2, -80.4, 43.8) })],
+      POSTCARD_MAP_OPTIONS
+    )
+    const e = routeExtent(model)
+    expect(e.minY).toBe(18)
+    expect(e.maxY).toBe(232)
+    expect(e.minX + e.maxX).toBeCloseTo(468, 0)
+    expect(model.width).toBe(468)
+    expect(model.height).toBe(250)
+  })
+
+  it('scales longitude by cos(43.3) so a square in kilometres draws square', () => {
+    const side = 0.2
+    const model = buildSeasonMap([
+      ride({ line: loop(INLAND.lng, INLAND.lat, INLAND.lng + side / KX, INLAND.lat + side) }),
+    ])
+    const e = routeExtent(model)
+    expect(e.maxX - e.minX).toBeCloseTo(e.maxY - e.minY, 0)
+    expect(e.maxY - e.minY).toBe(256)
+  })
+})
+
+describe('buildSeasonMap: routes', () => {
+  it('draws the longest ride first so it sits underneath, keeping ride order on ties', () => {
+    const a = ride({ distanceKm: 200, cls: '200', line: loop(-80.6, 43.4, -80.5, 43.5) })
+    const b = ride({ distanceKm: 1000, cls: '1000', line: loop(-80.5, 43.4, -80.4, 43.5) })
+    const c = ride({ distanceKm: 400, cls: '400', line: loop(-80.4, 43.4, -80.3, 43.5) })
+    const d = ride({ distanceKm: 200, cls: '200', line: loop(-80.3, 43.4, -80.2, 43.5) })
+    const model = buildSeasonMap([a, b, c, d])
+    expect(model.routes.map((r) => r.cls)).toEqual(['1000', '400', '200', '200'])
+    // a before d: both 200 km, a was ridden first.
+    expect(points(model.routes[2].d)[0][0]).toBeLessThan(points(model.routes[3].d)[0][0])
+  })
+
+  it('draws heavier 1000 km lines and scales widths for the postcard', () => {
+    const rides = [
+      ride({ distanceKm: 1000, cls: '1000', line: loop(-80.6, 43.4, -80.5, 43.5) }),
+      ride({ distanceKm: 300, cls: '300', line: loop(-80.5, 43.4, -80.4, 43.5) }),
+    ]
+    expect(buildSeasonMap(rides).routes.map((r) => r.strokeWidth)).toEqual([1.85, 1.25])
+    expect(buildSeasonMap(rides, POSTCARD_MAP_OPTIONS).routes.map((r) => r.strokeWidth)).toEqual([
+      2.5, 1.69,
+    ])
+  })
+
+  it('draws a route ridden twice once, and every leg of a collection', () => {
+    const line = loop(-80.6, 43.4, -80.4, 43.6)
+    const twice = [ride({ routeId: 'r1', line }), ride({ routeId: 'r1', line })]
+    expect(buildSeasonMap(twice).routes).toHaveLength(1)
+
+    const legs = [
+      [p(-80.6, 43.4), p(-80.5, 43.5)],
+      [p(-80.5, 43.5), p(-80.4, 43.6)],
+      [p(-80.4, 43.6), p(-80.6, 43.4)],
+    ]
+    expect(
+      buildSeasonMap([ride({ cls: '1000', distanceKm: 1000, line: legs })]).routes
+    ).toHaveLength(3)
+  })
+})
+
+describe('buildSeasonMap: starts and town labels', () => {
+  it('draws one dot per distinct start, merging starts within 6 km', () => {
+    const rides = [
+      ride({ startTown: 'Guelph', line: loop(-80.25, 43.55, -80.1, 43.65) }),
+      // About 1 km away: the same start.
+      ride({ startTown: 'Guelph', line: loop(-80.24, 43.555, -80.0, 43.7) }),
+      // About 20 km away: a new start.
+      ride({ startTown: 'Cambridge', line: loop(-80.31, 43.36, -80.2, 43.45) }),
+    ]
+    const model = buildSeasonMap(rides)
+    expect(model.dots).toHaveLength(2)
+  })
+
+  it("puts the dot at the ride's own start when it differs from the route's first point", () => {
+    const line = loop(-80.6, 43.4, -80.2, 43.6)
+    const model = buildSeasonMap([ride({ line, start: p(-80.2, 43.6) })])
+    const e = routeExtent(model)
+    expect(model.dots).toEqual([{ x: e.maxX, y: e.minY }])
+  })
+
+  it('names each town once even when it has two distinct starts, and leaves unnamed starts bare', () => {
+    const rides = [
+      ride({ startTown: 'Kitchener', line: loop(-80.6, 43.4, -80.5, 43.45) }),
+      ride({ startTown: 'Kitchener', line: loop(-80.2, 43.7, -80.1, 43.75) }),
+      ride({ startTown: null, line: loop(-80.6, 43.7, -80.55, 43.75) }),
+    ]
+    const model = buildSeasonMap(rides)
+    expect(model.dots).toHaveLength(3)
+    expect(model.townLabels.map((t) => t.text)).toEqual(['Kitchener'])
+  })
+
+  it('moves a label off the side where a route runs through the start', () => {
+    // The start sits on the middle of the loop's top edge, so the right and
+    // left spots both lie on the route and the spot above is off the map.
+    const start = p(-80.5, 43.6)
+    const line = [[start, p(-80.2, 43.6), p(-80.2, 43.3), p(-80.8, 43.3), p(-80.8, 43.6), start]]
+    const model = buildSeasonMap([ride({ startTown: 'Waterloo', line })])
+    const [dot] = model.dots
+    const [label] = model.townLabels
+    expect(label.anchor).toBe('middle')
+    expect(label.x).toBe(dot.x)
+    expect(label.y).toBeGreaterThan(dot.y)
+  })
+
+  it('names at most five towns on the postcard, the most-used first', () => {
+    const towns = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
+    const rides: ReviewRide[] = []
+    // Ridden least-used first, so ride order and use order differ.
+    ;[...towns].reverse().forEach((town) => {
+      const i = towns.indexOf(town)
+      const lng = -80.9 + (i % 4) * 0.25
+      const lat = 43.35 + Math.floor(i / 4) * 0.3
+      // A straight out and back south of the start leaves the side spots clear.
+      const line = [[p(lng, lat), p(lng, lat - 0.08), p(lng, lat)]]
+      // Town A is ridden 7 times, B 6 times and so on.
+      for (let n = 0; n < towns.length - i; n++)
+        rides.push(ride({ startTown: town, routeId: town, line }))
+    })
+    const postcard = buildSeasonMap(rides, POSTCARD_MAP_OPTIONS)
+    expect(postcard.water).toEqual([])
+    expect(postcard.dots).toHaveLength(7)
+    expect(postcard.townLabels.map((t) => t.text)).toEqual(['A', 'B', 'C', 'D', 'E'])
+    expect(buildSeasonMap(rides, PAGE_MAP_OPTIONS).townLabels).toHaveLength(7)
+  })
+
+  it('always names the two most-used starts on the postcard, and others only on a clean spot', () => {
+    const rides = [
+      ...[1, 2, 3].map(() =>
+        ride({ startTown: 'Most', routeId: 'm', line: crowded(-80.8, 43.4), start: p(-80.8, 43.4) })
+      ),
+      ...[1, 2].map(() =>
+        ride({
+          startTown: 'Second',
+          routeId: 's',
+          line: crowded(-80.2, 43.4),
+          start: p(-80.2, 43.4),
+        })
+      ),
+      ride({ startTown: 'Third', routeId: 't', line: crowded(-80.5, 43.7), start: p(-80.5, 43.7) }),
+    ]
+    const postcard = buildSeasonMap(rides, POSTCARD_MAP_OPTIONS)
+    expect(postcard.water).toEqual([])
+    expect(postcard.townLabels.map((t) => t.text)).toEqual(['Most', 'Second'])
+    const page = buildSeasonMap(rides, PAGE_MAP_OPTIONS)
+    expect(page.townLabels.map((t) => t.text)).toEqual(['Most', 'Second', 'Third'])
+  })
+
+  it('ranks starts by drawn rides only', () => {
+    const at = (town: string, lng: number, lat: number) =>
+      ride({ startTown: town, routeId: town, line: crowded(lng, lat), start: p(lng, lat) })
+    const rides = [
+      at('Ayr', -80.8, 43.4),
+      at('Ayr', -80.8, 43.4),
+      at('Baden', -80.2, 43.4),
+      at('Conestogo', -80.5, 43.7),
+      // Three more Conestogo rides with no stored geometry would make it the most used if counted.
+      ...[1, 2, 3].map(() => ride({ startTown: 'Conestogo' })),
+    ]
+    const postcard = buildSeasonMap(rides, POSTCARD_MAP_OPTIONS)
+    expect(postcard.townLabels.map((t) => t.text)).toEqual(['Ayr', 'Baden'])
+  })
+})
+
+describe('buildSeasonMap: lakes', () => {
+  // A U on land around the west end of Lake Ontario, from Port Hope by
+  // Hamilton into New York. The lake fills the middle of the frame.
+  const shoreLoop = [[p(-78.2, 43.98), p(-79.95, 43.98), p(-79.95, 43.12), p(-78.2, 43.12)]]
+
+  it('names a visible lake inside its water', () => {
+    const model = buildSeasonMap([ride({ line: shoreLoop })])
+    expect(model.water.map((w) => w.name)).toContain('Lake Ontario')
+    const label = model.lakeLabels.find((l) => l.text === 'Lake Ontario')
+    expect(label).toBeDefined()
+    // Mid-frame, well away from the shore lines at the top and bottom.
+    expect(label!.y).toBeGreaterThan(80)
+    expect(label!.y).toBeLessThan(220)
+  })
+
+  it('skips a lake name when a route crosses the spot', () => {
+    // Back and forth across the lake, inside the same bounding box, so the frame does not change.
+    const zigzag: LatLng[] = []
+    for (let lat = 43.3; lat <= 43.85; lat += 0.02) zigzag.push(p(-79.8, lat), p(-78.3, lat + 0.01))
+    const crossed = buildSeasonMap([ride({ line: [...shoreLoop, zigzag] })])
+    const clear = buildSeasonMap([ride({ line: shoreLoop })])
+    expect(crossed.bounds).toEqual(clear.bounds)
+    expect(crossed.water.map((w) => w.name)).toContain('Lake Ontario')
+    expect(crossed.lakeLabels.map((l) => l.text)).not.toContain('Lake Ontario')
+  })
+
+  it('skips a lake name when only a sliver of the lake is in view', () => {
+    // Port Stanley north past London: the frame catches a strip of Lake Erie
+    // along its bottom edge, well away from the route.
+    const model = buildSeasonMap([ride({ line: [[p(-81.2, 42.68), p(-81.2, 43.18)]] })])
+    expect(model.water.map((w) => w.name)).toEqual(['Lake Erie'])
+    expect(model.lakeLabels).toEqual([])
+  })
+})
+
+describe('buildSeasonMap: legend', () => {
+  it('lists the classes the rider rode in legend order, never the flèche', () => {
+    const cls = (c: DistanceClass, line: LatLng[][] | null) => ride({ cls: c, line })
+    const model = buildSeasonMap([
+      cls('600', loop(-80.6, 43.4, -80.5, 43.5)),
+      cls('fleche', null),
+      cls('pop', loop(-80.5, 43.4, -80.4, 43.5)),
+      cls('200', loop(-80.4, 43.4, -80.3, 43.5)),
+      // No stored geometry: not on the map, but still ridden, and on the timeline.
+      cls('300', null),
+    ])
+    expect(model.legend).toEqual(['pop', '200', '300', '600'])
+  })
+})
+
+describe('buildSeasonMap: nothing to draw', () => {
+  it('returns the default frame of southern Ontario with its lakes and no routes', () => {
+    const model = buildSeasonMap([])
+    expect(model.empty).toBe(true)
+    expect(model.bounds).toEqual(DEFAULT_BOUNDS)
+    expect(model.routes).toEqual([])
+    expect(model.dots).toEqual([])
+    expect(model.townLabels).toEqual([])
+    expect(model.legend).toEqual([])
+    expect(model.water.map((w) => w.name)).toEqual(
+      expect.arrayContaining(['Lake Erie', 'Lake Ontario', 'Lake Huron'])
+    )
+  })
+
+  it('treats a season of flèches and missing geometry as empty', () => {
+    const model = buildSeasonMap([
+      ride({ eventType: 'fleche', cls: 'fleche', routeId: null, startTown: 'Toronto' }),
+      ride({ cls: '400', startTown: 'Ottawa' }),
+    ])
+    expect(model.empty).toBe(true)
+    expect(model.dots).toEqual([])
+    expect(model.townLabels).toEqual([])
+    expect(model.legend).toEqual(['400'])
+  })
+
+  it('ignores rides with no line', () => {
+    const drawn = ride({ startTown: 'Guelph', line: loop(-80.3, 43.5, -80.1, 43.6) })
+    const without = buildSeasonMap([drawn])
+    const withNull = buildSeasonMap([
+      ride({ cls: '1000', distanceKm: 1000, startTown: 'Windsor' }),
+      drawn,
+      ride({ startTown: 'Guelph' }),
+    ])
+    expect(withNull.bounds).toEqual(without.bounds)
+    expect(withNull.routes).toEqual(without.routes)
+    expect(withNull.dots).toEqual(without.dots)
+    expect(withNull.townLabels).toEqual(without.townLabels)
+  })
+
+  it('still frames a route that is a single point', () => {
+    const model = buildSeasonMap([ride({ startTown: 'Elora', line: [[p(-80.43, 43.68)]] })])
+    expect(model.dots).toEqual([{ x: 238, y: 144 }])
+    expect(model.townLabels.map((t) => t.text)).toEqual(['Elora'])
+  })
+})
+
+describe('fixed', () => {
+  it("rounds like Python's format, with exact ties to the even digit", () => {
+    expect(fixed(0.25, 1)).toBe('0.2')
+    expect(fixed(0.75, 1)).toBe('0.8')
+    expect(fixed(-0.25, 1)).toBe('-0.2')
+    expect(fixed(2.5, 0)).toBe('2')
+    expect(fixed(-0.5, 0)).toBe('-0')
+    expect(fixed(-461.85, 1)).toBe('-461.9')
+    expect(fixed(318.46, 1)).toBe('318.5')
+  })
+})

@@ -1,0 +1,76 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { describe, expect, it } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { SeasonMap, SeasonMapSvg } from '@/components/year-in-review/season-map'
+import { MAP_COLOURS } from '@/lib/year-in-review/colours'
+import { buildSeasonMap, POSTCARD_MAP_OPTIONS } from '@/lib/year-in-review/map'
+import { fixtureRides } from '@/tests/fixtures/year-in-review'
+
+describe('SeasonMap', () => {
+  const rides = fixtureRides('tiago-varella-cid')
+
+  it('draws the map as one image named for its routes and towns', () => {
+    const { container } = render(<SeasonMap rides={rides} />)
+    const map = screen.getByRole('img', {
+      name: 'Map with every route of the season drawn, starting from Toronto, Vaughan and Chatham',
+    })
+    expect(map.getAttribute('viewBox')).toBe('0 0 476 288')
+    const model = buildSeasonMap(rides)
+    expect(container.querySelectorAll('path[fill="none"][opacity="0.92"]')).toHaveLength(
+      model.routes.length
+    )
+    expect(container.querySelectorAll('circle')).toHaveLength(model.dots.length)
+    expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
+  })
+
+  it('gives each town label a land halo, a water halo clipped to the lakes, and the name on top', () => {
+    const { container } = render(<SeasonMap rides={rides} />)
+    const clip = container.querySelector('clipPath')
+    expect(clip?.querySelectorAll('path').length).toBeGreaterThan(0)
+    const toronto = [...container.querySelectorAll('g')].find((g) =>
+      g.textContent?.includes('Toronto')
+    )
+    const layers = toronto!.querySelectorAll('text')
+    expect(layers).toHaveLength(3)
+    expect(layers[0].getAttribute('stroke')).toBe(MAP_COLOURS.land)
+    expect(layers[1].getAttribute('stroke')).toBe(MAP_COLOURS.water)
+    expect(layers[1].getAttribute('clip-path')).toBe(`url(#${clip!.id})`)
+    expect(layers[2].getAttribute('fill')).toBe(MAP_COLOURS.ink)
+  })
+
+  it('lists only the distances ridden in the legend', () => {
+    render(<SeasonMap rides={rides} />)
+    const legend = screen.getByRole('group', { name: 'Route colours by distance' })
+    expect(
+      within(legend)
+        .getAllByText(/km|Populaire/)
+        .map((el) => el.textContent)
+    ).toEqual(['200 km', '300 km'])
+  })
+
+  it('leaves the legend out when asked, or when nothing was ridden', () => {
+    const { rerender } = render(<SeasonMap rides={rides} legend={false} />)
+    expect(screen.queryByRole('group')).toBeNull()
+    rerender(<SeasonMap rides={[]} />)
+    expect(screen.queryByRole('group')).toBeNull()
+    screen.getByRole('img', {
+      name: 'Map of southern Ontario. There are no routes to draw for this season.',
+    })
+  })
+
+  it('draws the postcard map at twice its size', () => {
+    render(
+      <SeasonMapSvg
+        model={buildSeasonMap(rides, POSTCARD_MAP_OPTIONS)}
+        width={936}
+        height={500}
+        label="Tiago's 2026 season"
+      />
+    )
+    const map = screen.getByRole('img', { name: "Tiago's 2026 season" })
+    expect(map.getAttribute('viewBox')).toBe('0 0 468 250')
+    expect(map.getAttribute('width')).toBe('936')
+  })
+})
