@@ -3,8 +3,10 @@
 Status: design agreed. Phase 1
 (the `route_geometries` table, the route-line library, the refresh logic, the
 admin save hook and the backfill script) is merged to main and the production backfill has run
-(2026-12-06). See `docs/route-geometry.md`. No
-rider-facing page exists yet.
+(2026-12-06). See `docs/route-geometry.md`. Phase 2, the rider page at
+`/year-in-review/[year]/[slug]` with its print layout, is built on the
+`feat/year-in-review-page` branch (2026-12-06); see `docs/year-in-review.md`.
+The postcard is not built.
 
 A member can generate a one-page record of their season: a map of every route
 they completed, headline figures, a timeline and the full ride list. It is

@@ -94,3 +94,16 @@ export function awardLines(titles: string[]): string[] {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([title, count]) => (count > 1 ? `${title} × ${count}` : title))
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "Apr 11" from a `YYYY-MM-DD` date, without going through a time zone. */
+export function formatRideDate(date: string): string {
+  const [, m, d] = date.split('-').map(Number)
+  return `${MONTHS[m - 1]} ${d}`
+}
+
+/** Distance with thousands separators, `6,006`. Keeps one decimal when there is one. */
+export function formatKm(km: number): string {
+  return km.toLocaleString('en-CA', { maximumFractionDigits: 1 })
+}

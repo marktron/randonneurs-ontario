@@ -26,6 +26,10 @@ match it exactly: same route paths, dots, town labels and lake names.
 // Page: 476 x 288 with the legend under it.
 <SeasonMap rides={review.rides} />
 
+// Year in review sheet: the map height comes from sheetLayout, and the sheet
+// draws SeasonMapSvg and SeasonMapLegend itself so the map can scale on phones.
+// See components/year-in-review/year-in-review-sheet.tsx.
+
 // Postcard: 468 x 250 drawn at 936 x 500, no legend.
 <SeasonMapSvg model={buildSeasonMap(review.rides, POSTCARD_MAP_OPTIONS)} width={936} height={500} />
 ```
@@ -69,9 +73,9 @@ match it exactly: same route paths, dots, town labels and lake names.
 
 ## Fonts
 
-Lake names are italic Noto Serif. `app/layout.tsx` loads Noto Serif in the
-normal style only, so the browser fakes the italic. Add `style: ['normal',
-'italic']` to the `Noto_Serif` options before the page ships.
+Lake names are italic Noto Serif. `app/layout.tsx` loads Noto Serif with
+`style: ['normal', 'italic']`, so they use the real italic face rather than a
+slanted upright one.
 
 ## Tests
 

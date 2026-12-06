@@ -7,6 +7,8 @@ import {
   formatListTime,
   formatPostcardHours,
   awardLines,
+  formatRideDate,
+  formatKm,
 } from '@/lib/year-in-review/summary'
 
 describe('classOf', () => {
@@ -148,5 +150,20 @@ describe('awardLines', () => {
 
   it('is empty for no awards', () => {
     expect(awardLines([])).toEqual([])
+  })
+})
+
+describe('formatRideDate', () => {
+  it('gives the short month and the day without a leading zero', () => {
+    expect(formatRideDate('2026-04-01')).toBe('Apr 1')
+    expect(formatRideDate('2026-12-31')).toBe('Dec 31')
+  })
+})
+
+describe('formatKm', () => {
+  it('groups thousands and keeps one decimal only when there is one', () => {
+    expect(formatKm(6006)).toBe('6,006')
+    expect(formatKm(200)).toBe('200')
+    expect(formatKm(426.5)).toBe('426.5')
   })
 })

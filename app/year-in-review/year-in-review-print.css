@@ -1,0 +1,20 @@
+/*
+ * Print rules for the year in review sheet, loaded only by this route's
+ * layout so they never reach other pages.
+ *
+ * No page margin: the sheet carries its own 48px (half inch) margins, as on
+ * the boards, and with no margin the browser has nowhere to print its own
+ * header and footer, which would otherwise print the page URL and its key.
+ * There is deliberately no `size` here (see docs/calendar-views.md,
+ * "Printing"): the sheet is laid out for Letter portrait.
+ */
+@page {
+  margin: 0;
+}
+
+/* Landscape: shrink the portrait sheet to the height of the page. */
+@media print and (orientation: landscape) {
+  .year-in-review-sheet {
+    zoom: 0.77;
+  }
+}

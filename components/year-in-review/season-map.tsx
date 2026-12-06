@@ -152,14 +152,24 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
   )
 }
 
-/** The row of distance colours under the page map. Spreads out when five or more show. */
-export function SeasonMapLegend({ classes }: { classes: LegendClass[] }) {
+/**
+ * The row of distance colours under the page map. Spreads out when five or
+ * more show. `className` is for layout only, e.g. letting it wrap on a phone.
+ */
+export function SeasonMapLegend({
+  classes,
+  className,
+}: {
+  classes: LegendClass[]
+  className?: string
+}) {
   if (classes.length === 0) return null
   const wide = classes.length >= 5
   return (
     <div
       role="group"
       aria-label="Route colours by distance"
+      className={className}
       style={{
         display: 'flex',
         justifyContent: wide ? 'space-between' : 'flex-start',

@@ -138,7 +138,7 @@ export interface SeasonMapModel {
 
 /** Longitude is scaled by the cosine of this latitude, the middle of southern Ontario. */
 const PROJECTION_LAT = 43.3
-const KX = Math.cos(PROJECTION_LAT * (Math.PI / 180))
+export const KX = Math.cos(PROJECTION_LAT * (Math.PI / 180))
 const KM_PER_DEGREE = 111
 /** Starts closer than this (east-west and north-south) share one dot. */
 const SAME_START_KM = 6

@@ -15,10 +15,13 @@ const notoSans = Noto_Sans({
   subsets: ['latin'],
   axes: ['wdth'],
 })
+// The italic is a real face for the year in review map's lake names; without
+// it the browser slants the upright font.
 const notoSerif = Noto_Serif({
   variable: '--font-serif',
   subsets: ['latin'],
   axes: ['wdth'],
+  style: ['normal', 'italic'],
 })
 
 export const metadata: Metadata = {

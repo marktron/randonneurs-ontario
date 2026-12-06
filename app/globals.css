@@ -5,6 +5,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Year in review: the fixed Letter sheet layout, on screens 880px and wider
+   and always in print. Narrower screens get the reflowed layout. See
+   components/year-in-review/year-in-review-sheet.tsx. */
+@custom-variant sheet {
+  @media (min-width: 880px) {
+    @slot;
+  }
+  @media print {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
