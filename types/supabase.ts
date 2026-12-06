@@ -974,6 +974,56 @@ export type Database = {
         }
         Relationships: []
       }
+      route_geometries: {
+        Row: {
+          fetched_at: string
+          max_lat: number
+          max_lng: number
+          min_lat: number
+          min_lng: number
+          route_id: string
+          segments: Json
+          source_ref: string
+          start_lat: number
+          start_lng: number
+          start_locality: string | null
+        }
+        Insert: {
+          fetched_at?: string
+          max_lat: number
+          max_lng: number
+          min_lat: number
+          min_lng: number
+          route_id: string
+          segments: Json
+          source_ref: string
+          start_lat: number
+          start_lng: number
+          start_locality?: string | null
+        }
+        Update: {
+          fetched_at?: string
+          max_lat?: number
+          max_lng?: number
+          min_lat?: number
+          min_lng?: number
+          route_id?: string
+          segments?: Json
+          source_ref?: string
+          start_lat?: number
+          start_lng?: number
+          start_locality?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'route_geometries_route_id_fkey'
+            columns: ['route_id']
+            isOneToOne: true
+            referencedRelation: 'routes'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       routes: {
         Row: {
           chapter_id: string | null
