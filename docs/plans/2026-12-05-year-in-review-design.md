@@ -1,6 +1,6 @@
 # Year in review: design brief
 
-Status: design agreed, with two points still open (see "Still open"). Phase 1
+Status: design agreed. Phase 1
 (the `route_geometries` table, the route-line library, the refresh logic, the
 admin save hook and the backfill script) is merged to main and the production backfill has run
 (2026-12-06). See `docs/route-geometry.md`. No
@@ -193,15 +193,20 @@ How rows get written:
     should cover the array check, an empty array, a non-array value, cascade
     on route delete, and anonymous read access.
 
-## Still open
+## Decisions (Mark, 2026-12-06, after phase 1)
 
-- **How the site knows the visitor is that rider.** There is no rider login.
-  The homepage "My Rides" feature identifies a returning rider by the email in
-  `localStorage` (see `docs/my-rides.md`), and other rider-only pages use
-  emailed tokens (`/registration/manage/[token]`). A slug in the URL is
-  guessable, so the page needs one of those mechanisms, or a signed link, to
-  be private. Decide before building the route.
-- **Awards style.** See decision 10.
+- **Access is a signed link.** The URL carries a signature derived from a
+  server secret (`/year-in-review/2026/fred-chagnon?k=...`). Whoever holds the
+  link sees the page, so sharing the link is how a rider shares it. No rider
+  login and no new table. How the rider receives the link (a "send me my link"
+  form or a season-end email) is a later step.
+- **Awards are the plain-text line** shown on the boards. This replaces
+  decision 10.
+- **Flèche keeps its dashed arrow.** The arrow is the fixed glyph in the ride
+  list where a route outline would go, with the team name beside it. A flèche
+  has no coordinates in the database, so it is not drawn on the map.
+- **Season totals match the rider page**, which counts every finished ride
+  including out-of-province ones such as PBP.
 
 ## Start town names
 
