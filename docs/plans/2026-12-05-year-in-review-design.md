@@ -1,6 +1,7 @@
 # Year in review: design brief
 
-Status: draft for review. No feature code exists yet.
+Status: design agreed, with two points still open (see "Still open"). No
+feature code exists yet.
 
 A member can generate a one-page record of their season: a map of every route
 they completed, headline figures, a timeline and the full ride list. It is
@@ -15,6 +16,9 @@ The designs live on the canvas "Year in review map concepts"
 - `Postcard · Fred Chagnon` and `Postcard · Tiago Varella-Cid`: the social card.
 
 Boards A, B and C on that canvas are rejected explorations.
+
+Exports of the four chosen boards, the generator that produced them and the
+test data are in [`year-in-review-reference/`](year-in-review-reference/).
 
 ## Scope of a page
 
@@ -133,6 +137,8 @@ CREATE TABLE route_geometries (
   max_lng      DOUBLE PRECISION NOT NULL,
   start_lat    DOUBLE PRECISION NOT NULL,
   start_lng    DOUBLE PRECISION NOT NULL,
+  -- Town to label the start with on maps; null when unknown.
+  start_locality TEXT,
   fetched_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT route_geometries_segments_is_array
     CHECK (jsonb_typeof(segments) = 'array' AND jsonb_array_length(segments) > 0)
@@ -157,34 +163,72 @@ How rows get written:
 - A page that finds a missing or stale row draws the dashed placeholder. It
   does not call RideWithGPS.
 
-## Open questions
+## Decisions (Mark, 2026-12-06)
 
-1. **Hidden riders.** `riders.hidden` must keep a rider's page and postcard
-   off every public surface. Who can generate a page: only the signed-in
-   rider, or anyone for any visible rider? The postcard is built to be shared
-   publicly, so generating it should be the rider's own choice.
-2. **Start town names.** `routes` has no start locality. The names on the
-   boards came from RideWithGPS's public page data, not from the v1 API usage
-   in `lib/rwgps.ts`. Either add a start-town field for admins or label only
-   what the club already stores.
-3. **Permanents with an alternate start.** The start dot should use the
-   rider's chosen start, not the route's posted one.
-4. **Route edits over time.** One geometry per route means an edited route
-   redraws past seasons. The stricter option snapshots geometry onto each
-   event when results are finalised.
-5. **Flèche routes.** No geometry unless a team can attach a RideWithGPS link
-   to its result. Today the page shows a dashed arrow and the team name.
-6. **Short seasons.** Tiago's five rides leave the lower 40% of the page
-   empty. Needs a rule, such as a larger map or a single list column.
-7. **Long names.** On the postcard the logo floats beside the name, so a name
-   near full width collides with it. Needs wrap or shrink.
-8. **Devil Week ride names.** The list uses short names (`DW: Niagara Ramble`)
-   because the full names wrap and overflow Fred's page.
-9. **Outlined versus plain awards.** The page uses a plain text line; the
-   website uses coloured pills. The design system only documents the pills.
-10. **Two time formats.** The overview shows `341h 42m`, the list shows
-    `65:25`, and the postcard rounds to `342h`.
-11. **First JSON column.** Nothing else in the schema stores data as `jsonb`.
+1. **Access.** The page is available only to the rider it is about, and they
+   choose whether to share it. Because of that, `riders.hidden` is ignored
+   here: a hidden rider can still generate their own page.
+2. **URL.** `/year-in-review/[year]/[rider-slug]`, for example
+   `/year-in-review/2026/fred-chagnon`.
+3. **Start town names.** Try RideWithGPS's own place data first, or a simple
+   coordinate-to-town lookup. See "Start town names" below.
+4. **Permanents with an alternate start.** The start dot uses the rider's
+   chosen start.
+5. **Route edits over time.** Overwriting old route geometry is fine. One
+   geometry per route, no per-event snapshot.
+6. **Flèche.** Dashed arrow and team name, no route line.
+7. **Short seasons.** Left to the implementer. See the proposal below.
+8. **Long names on the postcard.** Shrink the name slightly first; wrap to two
+   lines only if it still does not fit.
+9. **Devil Week ride names.** The short `DW:` names are fine.
+10. **Awards.** Outlined: coloured outline and coloured text, no fill, using
+    each award's ink colour. The boards currently show the later plain-text
+    line, so confirm with Mark which one ships before building this part.
+11. **Time formats.** `341h 42m` in the overview, `H:MM` in the list and `342h`
+    on the postcard are all fine.
+12. **JSON column.** Fine, provided it is tested well: the real-database test
+    should cover the array check, an empty array, a non-array value, cascade
+    on route delete, and anonymous read access.
+
+## Still open
+
+- **How the site knows the visitor is that rider.** There is no rider login.
+  The homepage "My Rides" feature identifies a returning rider by the email in
+  `localStorage` (see `docs/my-rides.md`), and other rider-only pages use
+  emailed tokens (`/registration/manage/[token]`). A slug in the URL is
+  guessable, so the page needs one of those mechanisms, or a signed link, to
+  be private. Decide before building the route.
+- **Awards style.** See decision 10.
+
+## Start town names
+
+Recommendation: store a nullable `start_locality` on `route_geometries`, filled
+when the geometry is fetched, in this order:
+
+1. The route's `locality` from RideWithGPS. The public route JSON returns it;
+   check whether the authenticated v1 response used by `lib/rwgps.ts` does too.
+   Known limits: it names municipalities ("Middlesex Centre", "Woolwich",
+   "Chatham-Kent") where riders would say a town, and it was blank for one of
+   the 21 test routes.
+2. If blank, the nearest place from a small bundled list of Ontario towns,
+   matched within a few kilometres of the start point. This needs no network
+   call and gives the same answer every time.
+3. Otherwise null, and the start dot is drawn without a label.
+
+A hosted reverse-geocoding service is the alternative to step 2. It adds an
+external dependency and rate limits for a one-time backfill of a few hundred
+routes, so the bundled list is the simpler choice.
+
+## Short seasons (proposal)
+
+With eight or fewer rides the ride record has spare height. Proposed rule:
+
+- Use a single list column at full width, so names and towns have room.
+- Let the map row grow from 288px to as much as 400px tall, with the overview
+  column matching it.
+- Keep the flexible gaps already in the layout.
+
+This is not drawn on the canvas. Tiago's board shows the unadjusted layout.
 
 ## Suggested order of work
 
