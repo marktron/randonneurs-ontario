@@ -84,6 +84,7 @@ For local development, the environment variables will be populated after startin
 | `NEXT_PUBLIC_CURRENT_SEASON`    | Current riding season year                                                                        | Set to current year (e.g., `2027`)                      |
 | `CRON_SECRET`                   | Secret for authenticating cron jobs (production only)                                             | Generate a random string (e.g., `openssl rand -hex 32`) |
 | `REVALIDATE_SECRET`             | Secret for on-demand cache revalidation (production)                                              | Generate a random string (e.g., `openssl rand -hex 32`) |
+| `YEAR_IN_REVIEW_SECRET`         | Signs year in review links (32+ characters; unset = links cannot be made or opened)               | Generate a random string (e.g., `openssl rand -hex 32`) |
 | `SLACK_AWARDS_WEBHOOK_URL`      | Slack Workflow Builder webhook trigger URL for award announcements (optional; unset = cron no-op) | Slack workspace admin (workflow webhook trigger)        |
 | `SLACK_AWARDS_WEBHOOK_TOKEN`    | Shared secret the Slack workflow checks (optional; unset = cron no-op)                            | Slack workspace admin (set in the workflow)             |
 
