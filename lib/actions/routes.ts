@@ -8,6 +8,7 @@ import { getUrlSlugFromDbSlug } from '@/lib/chapter-config'
 import { logAuditEvent } from '@/lib/audit-log'
 import { handleActionError, handleSupabaseError, createActionResult, logError } from '@/lib/errors'
 import { extractRwgpsRefs } from '@/lib/rwgps'
+import { scheduleRouteGeometryRefresh } from '@/lib/route-geometry/schedule'
 import type { ActionResult, MergeResult } from '@/types/actions'
 import type {
   ChapterSlugOnly,
@@ -110,7 +111,12 @@ export async function createRoute(data: RouteData): Promise<ActionResult> {
   const slug = data.slug || createSlug(name)
   const rwgpsRefs = extractRwgpsRefs(rwgpsUrl)
 
+  // Generate the id here so the geometry refresh knows which row to rebuild
+  // without a second round trip.
+  const routeId = crypto.randomUUID()
+
   const insertData: RouteInsert = {
+    id: routeId,
     name: name.trim(),
     slug,
     chapter_id: chapterId || null,
@@ -133,6 +139,9 @@ export async function createRoute(data: RouteData): Promise<ActionResult> {
       'Failed to create route'
     )
   }
+
+  // Build the map geometry after the response; never blocks or fails the save.
+  scheduleRouteGeometryRefresh(routeId)
 
   // Revalidate admin pages (still use revalidatePath for admin routes)
   revalidatePath('/admin/routes')
@@ -205,6 +214,11 @@ export async function updateRoute(
       { operation: 'updateRoute', userMessage: slugConflictMessage(error) },
       'Failed to update route'
     )
+  }
+
+  // A changed RWGPS reference means the stored map geometry may be stale.
+  if (data.rwgpsUrl !== undefined) {
+    scheduleRouteGeometryRefresh(routeId)
   }
 
   // Revalidate admin pages (still use revalidatePath for admin routes)
@@ -417,6 +431,9 @@ export async function mergeRoutes(data: MergeRoutesData): Promise<MergeResult> {
         'Failed to update merged route'
       )
     }
+
+    // The merge rewrites the target's RWGPS reference.
+    scheduleRouteGeometryRefresh(targetRouteId)
 
     revalidatePath('/admin/routes')
     revalidatePath('/admin/events')

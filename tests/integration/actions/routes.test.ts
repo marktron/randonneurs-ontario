@@ -122,6 +122,10 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
+vi.mock('@/lib/route-geometry/schedule', () => ({
+  scheduleRouteGeometryRefresh: vi.fn(),
+}))
+
 vi.mock('@/lib/chapter-config', () => ({
   getUrlSlugFromDbSlug: vi.fn((slug: string) => (slug === 'toronto' ? 'toronto' : null)),
 }))
@@ -690,5 +694,89 @@ describe('mergeRoutes', () => {
       rwgps_id: null,
       rwgps_collection_id: '8387874',
     })
+  })
+})
+
+describe('route geometry refresh scheduling', () => {
+  beforeEach(() => {
+    mockModule.__reset()
+    vi.clearAllMocks()
+  })
+
+  async function scheduled() {
+    const { scheduleRouteGeometryRefresh } = await import('@/lib/route-geometry/schedule')
+    return vi.mocked(scheduleRouteGeometryRefresh)
+  }
+
+  it('createRoute schedules a refresh for the id it inserted', async () => {
+    mockModule.__mockInsertSuccess()
+    const result = await createRoute({ name: 'New Route', slug: 'new-route' })
+    expect(result.success).toBe(true)
+    const insertCall = mockModule.__calls.find((c) => c.table === 'routes' && c.method === 'insert')
+    const insertedId = (insertCall!.args![0] as { id: string }).id
+    expect(insertedId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(await scheduled()).toHaveBeenCalledWith(insertedId)
+  })
+
+  it('createRoute does not schedule a refresh when the insert fails', async () => {
+    mockModule.__mockInsertError({ code: '23505', message: 'duplicate' })
+    const result = await createRoute({ name: 'New Route', slug: 'new-route' })
+    expect(result.success).toBe(false)
+    expect(await scheduled()).not.toHaveBeenCalled()
+  })
+
+  it('updateRoute schedules a refresh when rwgpsUrl is part of the update', async () => {
+    mockModule.__mockUpdateSuccess()
+    const result = await updateRoute('route-1', {
+      rwgpsUrl: 'https://ridewithgps.com/routes/999',
+    })
+    expect(result.success).toBe(true)
+    expect(await scheduled()).toHaveBeenCalledWith('route-1')
+  })
+
+  it('updateRoute schedules a refresh when the reference is cleared', async () => {
+    mockModule.__mockUpdateSuccess()
+    await updateRoute('route-1', { rwgpsUrl: null })
+    expect(await scheduled()).toHaveBeenCalledWith('route-1')
+  })
+
+  it('updateRoute does not schedule a refresh when rwgpsUrl is absent', async () => {
+    mockModule.__mockUpdateSuccess()
+    const result = await updateRoute('route-1', { name: 'Renamed' })
+    expect(result.success).toBe(true)
+    expect(await scheduled()).not.toHaveBeenCalled()
+  })
+
+  it('updateRoute does not schedule a refresh when the update fails', async () => {
+    mockModule.__mockInsertError({ code: '23505', message: 'duplicate' })
+    const result = await updateRoute('route-1', {
+      rwgpsUrl: 'https://ridewithgps.com/routes/999',
+    })
+    expect(result.success).toBe(false)
+    expect(await scheduled()).not.toHaveBeenCalled()
+  })
+
+  it('mergeRoutes schedules a refresh for the target route', async () => {
+    mockModule.__mockUpdateSuccess()
+    mockModule.__mockUpdateSuccess()
+    mockModule.__mockUpdateSuccess()
+    const result = await mergeRoutes({
+      targetRouteId: 'route-1',
+      sourceRouteIds: ['route-1', 'route-2'],
+      routeData: { name: 'Merged', slug: 'merged' },
+    })
+    expect(result.success).toBe(true)
+    expect(await scheduled()).toHaveBeenCalledWith('route-1')
+  })
+
+  it('mergeRoutes does not schedule a refresh when a step fails', async () => {
+    mockModule.__mockInsertError({ code: '23505', message: 'duplicate' })
+    const result = await mergeRoutes({
+      targetRouteId: 'route-1',
+      sourceRouteIds: ['route-1', 'route-2'],
+      routeData: { name: 'Merged', slug: 'merged' },
+    })
+    expect(result.success).toBe(false)
+    expect(await scheduled()).not.toHaveBeenCalled()
   })
 })

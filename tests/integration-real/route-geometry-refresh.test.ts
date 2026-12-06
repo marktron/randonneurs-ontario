@@ -40,10 +40,11 @@ async function setRef(ref: Ref) {
 }
 
 async function rows() {
-  return checked(
+  const data = await checked(
     admin.from('route_geometries').select('*').eq('route_id', ROUTE_ID),
     'read geometry'
   )
+  return data ?? []
 }
 
 async function cleanup() {
