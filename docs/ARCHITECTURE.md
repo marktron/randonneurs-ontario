@@ -531,3 +531,4 @@ export function EventCard({ event }: { event: Event }) {
 - [Contributing Guide](./CONTRIBUTING.md) - How to contribute code
 - [Database Schema](./database-schema-plan.md) - Database design
 - [Style Guide](./style_guide.md) - UI/UX design guidelines
+- [Route Geometry](./route-geometry.md) - Stored, simplified route lines for maps that draw many routes

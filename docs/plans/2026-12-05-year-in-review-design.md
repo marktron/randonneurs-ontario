@@ -1,7 +1,10 @@
 # Year in review: design brief
 
-Status: design agreed, with two points still open (see "Still open"). No
-feature code exists yet.
+Status: design agreed, with two points still open (see "Still open"). Phase 1
+(the `route_geometries` table, the route-line library, the refresh logic, the
+admin save hook and the backfill script) is implemented on the branch
+`claude/year-in-review-route-geometry`. See `docs/route-geometry.md`. No
+rider-facing page exists yet.
 
 A member can generate a one-page record of their season: a map of every route
 they completed, headline figures, a timeline and the full ride list. It is
@@ -149,9 +152,9 @@ CREATE POLICY "route_geometries_select_public" ON route_geometries
 COMMENT ON TABLE route_geometries IS 'Simplified route lines (encoded polylines) for maps that draw many routes at once.';
 ```
 
-This SQL is not a migration file yet and has not been run. It should land in
-the same pull request as its real-database test and the `types/supabase.ts`
-update, so CI's real-database job checks it.
+This SQL is now the migration
+`supabase/migrations/20261206120000_route_geometries.sql`, with its
+real-database test in `tests/integration-real/route-geometries.test.ts`.
 
 Simplification: Douglas-Peucker at about 400 m. On the test data that took
 routes from 2,000 to 17,500 points down to 25 to 170, under 2 KB each.
@@ -206,7 +209,8 @@ Recommendation: store a nullable `start_locality` on `route_geometries`, filled
 when the geometry is fetched, in this order:
 
 1. The route's `locality` from RideWithGPS. The public route JSON returns it;
-   check whether the authenticated v1 response used by `lib/rwgps.ts` does too.
+   the authenticated v1 response used by `lib/rwgps.ts` does return it
+   (verified 2026-12-06), and `fetchRwgpsRouteLine` stores it.
    Known limits: it names municipalities ("Middlesex Centre", "Woolwich",
    "Chatham-Kent") where riders would say a town, and it was blank for one of
    the 21 test routes.
@@ -214,6 +218,9 @@ when the geometry is fetched, in this order:
    matched within a few kilometres of the start point. This needs no network
    call and gives the same answer every time.
 3. Otherwise null, and the start dot is drawn without a label.
+
+Step 2 is deferred by Mark's decision on 2026-12-06 until the backfill shows
+how many localities are blank or are municipality names rather than towns.
 
 A hosted reverse-geocoding service is the alternative to step 2. It adds an
 external dependency and rate limits for a one-time backfill of a few hundred
