@@ -105,6 +105,7 @@ Admin rider pickers (`AddRiderDialog`, `AwardAssignForm`) search a list and comm
 ### 9) Accessibility + quality bar
 
 - Contrast passes WCAG AA minimum for all text.
+- Text on the club red (`--primary-foreground`, `--accent-foreground`, sidebar equivalents) is pure white in the light theme: 4.8:1 on `--primary`. The earlier pale-pink shadcn default was 4.4:1. Dark theme is still 3.5:1 and needs its own fix.
 - Visible focus rings everywhere.
 - Hit targets >= 44px for primary actions.
 - Motion reduced when `prefers-reduced-motion`.
