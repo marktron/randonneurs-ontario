@@ -263,7 +263,8 @@ Design notes:
   exactly like a paper card with an odd time written on it. (Blocking would
   strand riders on edge cases and clock skew.)
 - **Check-in stamp effect**: Checked-in controls are marked with a faded
-  green club-logo stamp (`public/stamp-green.svg`), overlapping the row text
+  green club-logo stamp (`public/stamp-green.svg`, drawn at 45% opacity in
+  the file so the row text stays readable through it), overlapping the row text
   like ink (multiply-blended in light mode, screen in dark), tilted and
   nudged a few degrees/pixels per control — both seeded deterministically
   from the control id so the server render and the hydrated client agree —
