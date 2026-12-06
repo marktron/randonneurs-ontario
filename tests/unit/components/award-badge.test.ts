@@ -20,7 +20,7 @@ const colorClassesMap = {
   'O-12': 'bg-violet-200 dark:bg-violet-800 text-violet-800 dark:text-violet-200',
   'Paris-Brest-Paris': 'bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200',
   'Granite Anvil': 'bg-fuchsia-200 dark:bg-fuchsia-800 text-fuchsia-800 dark:text-fuchsia-200',
-  'Course Record': 'bg-linear-to-tr from-amber-600 to-yellow-500 text-white dark:text-amber-950',
+  'Course Record': 'bg-linear-to-tr from-amber-600 to-yellow-500 text-amber-950',
   default: 'bg-zinc-300 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200',
 } as const
 
@@ -90,7 +90,7 @@ describe('Award Badge', () => {
         'bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
       )
       expect(getColorClasses('Course Record')).toBe(
-        'bg-linear-to-tr from-amber-600 to-yellow-500 text-white dark:text-amber-950'
+        'bg-linear-to-tr from-amber-600 to-yellow-500 text-amber-950'
       )
     })
 

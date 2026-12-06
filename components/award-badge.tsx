@@ -12,7 +12,7 @@ const colorClassesMap = {
   'O-12': 'bg-violet-200 dark:bg-violet-800 text-violet-800 dark:text-violet-200',
   'Paris-Brest-Paris': 'bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200',
   'Granite Anvil': 'bg-fuchsia-200 dark:bg-fuchsia-800 text-fuchsia-800 dark:text-fuchsia-200',
-  'Course Record': 'bg-linear-to-tr from-amber-600 to-yellow-500 text-white dark:text-amber-950',
+  'Course Record': 'bg-linear-to-tr from-amber-600 to-yellow-500 text-amber-950',
   'Ontario Rouleur': 'bg-sky-200 dark:bg-sky-800 text-sky-800 dark:text-sky-200',
   'Randonneur 5000': 'bg-teal-200 dark:bg-teal-800 text-teal-800 dark:text-teal-200',
   'Randonneur 10000': 'bg-purple-200 dark:bg-purple-800 text-purple-800 dark:text-purple-200',
