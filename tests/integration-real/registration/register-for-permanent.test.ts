@@ -3,6 +3,7 @@ import { getTestSupabase, checked } from '../helpers/supabase'
 import {
   TORONTO_CHAPTER_ID,
   daysFromNow,
+  torontoToday,
   buildPermanentRegistrationData,
   assertEmailPayload,
   assertManagementUrl,
@@ -396,7 +397,7 @@ describe('registerForPermanent (real DB)', () => {
     const result = await registerForPermanent(
       buildPermanentRegistrationData({
         routeId: IDS.route,
-        eventDate: daysFromNow(0),
+        eventDate: torontoToday(),
       })
     )
 
