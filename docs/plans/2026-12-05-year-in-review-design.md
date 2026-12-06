@@ -2,8 +2,8 @@
 
 Status: design agreed, with two points still open (see "Still open"). Phase 1
 (the `route_geometries` table, the route-line library, the refresh logic, the
-admin save hook and the backfill script) is implemented on the branch
-`claude/year-in-review-route-geometry`. See `docs/route-geometry.md`. No
+admin save hook and the backfill script) is merged to main and the production backfill has run
+(2026-12-06). See `docs/route-geometry.md`. No
 rider-facing page exists yet.
 
 A member can generate a one-page record of their season: a map of every route
@@ -219,12 +219,57 @@ when the geometry is fetched, in this order:
    call and gives the same answer every time.
 3. Otherwise null, and the start dot is drawn without a label.
 
-Step 2 is deferred by Mark's decision on 2026-12-06 until the backfill shows
+Step 2 was deferred by Mark's decision on 2026-12-06 until the backfill showed
 how many localities are blank or are municipality names rather than towns.
 
-A hosted reverse-geocoding service is the alternative to step 2. It adds an
-external dependency and rate limits for a one-time backfill of a few hundred
-routes, so the bundled list is the simpler choice.
+### What the production backfill showed (2026-12-06)
+
+305 of 307 routes were stored. The locality names are accurate about which
+municipality a start is in, but about a quarter of routes get a label riders
+would not use:
+
+- **Unusable, 9 routes.** 6 are blank and 3 say only "Ont."
+- **A municipality where riders name a community, about 80 routes.** Vaughan
+  (27, the Maple and Concord starts), Lasalle (11), Chatham-Kent (8), Saugeen
+  Shores (8), Woolwich (7 across "Woolwich" and "Township of Woolwich"),
+  Mississippi Mills (4), Middlesex Centre (3), New Tecumseth (3) and a long
+  tail of townships.
+- **Not fit to print.** "Brudenell, Lyndoch and Raglan" (4), "Unorganized
+  Centre Parry Sound" (1) and a Dysart township name that arrives cut off
+  mid-word (1).
+- **Inconsistent spellings.** "Saint Thomas" and "St. Thomas"; "Thornhill,
+  Ontario".
+
+The rest are fine as stored: Ottawa (53), Toronto (25), Markham (17), Barrie
+(11), Oakville (10), London (9) and others.
+
+Two routes failed with a 404 from RideWithGPS, a dead or private link in the
+route data: Cottage (id 36680694) and Scoops (id 52184879). Each has a
+same-named sibling route that worked. Fixing the link in admin rebuilds the
+geometry through the save hook.
+
+### Phase 2 task: label starts by start point
+
+The original step 2, a towns list used only when the locality is blank, would
+fix 9 routes and leave the 80. A table mapping locality names to town names
+does not work either, because "Vaughan" is Maple for some starts and Concord
+for others.
+
+Proposed instead:
+
+1. A short hand-kept list of the club's start locations, each a coordinate and
+   the name to print. A route whose start point is within about 2 km of an
+   entry takes that name. The club reuses a small number of starts, so the
+   list should be short, and Mark knows the names.
+2. If no entry matches, use the stored RideWithGPS `start_locality`, except
+   for values known to be unusable ("Ont.", names over a length limit).
+3. Otherwise no label.
+
+To size the list, count the distinct start clusters in production
+`route_geometries` (one read-only query), draft the list from that and have
+Mark correct it. Decide then whether the result is stored in
+`start_locality` at refresh time or resolved when the page is built. Nothing
+reads `start_locality` yet, so this does not block the page layout work.
 
 ## Short seasons (proposal)
 

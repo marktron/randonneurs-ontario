@@ -72,6 +72,9 @@ enough to follow a road. Do not use these lines for navigation or distance.
 - `start_locality` is whatever RideWithGPS reports. It can be a municipality
   rather than a town, and for a route that starts in a small place it may name a
   nearby city. Check the distinct list the backfill prints.
+  The production findings and the plan for better labels are in the
+  "Start town names" section of
+  `docs/plans/2026-12-05-year-in-review-design.md`.
 - Routes whose RideWithGPS id no longer resolves (deleted or made private)
   fail with a 404 and keep any old row. They show up under Failures in the
   backfill summary.
