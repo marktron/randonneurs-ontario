@@ -44,6 +44,8 @@ const flag = (name: string) => args.includes(`--${name}`)
 const opt = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 
 const SEND_INTERVAL_MS = 250
+/** Replies go to the Toronto VP, who sends these. */
+const REPLY_TO = 'vp-toronto@randonneursontario.ca'
 
 function die(message: string): never {
   console.error(message)
@@ -117,7 +119,7 @@ async function main() {
   console.log(`Database:   ${supabaseUrl}`)
   console.log(`Base URL:   ${base}`)
   console.log(`From:       ${fromEmail}`)
-  console.log(`Reply-To:   (none)`)
+  console.log(`Reply-To:   ${REPLY_TO}`)
   const override = process.env.SES_OVERRIDE_RECIPIENT
   if (override) {
     console.log(`WARNING:    SES_OVERRIDE_RECIPIENT is set. Every send goes to ${override}.`)
@@ -188,7 +190,14 @@ async function main() {
       riders: recipient.riders,
     })
     try {
-      await sendEmail({ to: redirectTo ?? recipient.email, from: fromEmail, subject, text, html })
+      await sendEmail({
+        to: redirectTo ?? recipient.email,
+        from: fromEmail,
+        replyTo: REPLY_TO,
+        subject,
+        text,
+        html,
+      })
       sent.push(recipient.email)
       if (!redirectTo) {
         appendFileSync(

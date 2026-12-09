@@ -174,8 +174,8 @@ finished ride that season one signed link. The logic is in
 `lib/year-in-review/email.ts` (recipient selection, the email text, and
 `loadSeasonRiders`). Hidden riders are included and membership is not required.
 Riders who share an address get one email listing each rider. Riders with no
-usable address are listed as skipped. The From address is the SES default, and
-there is no Reply-To because the club has no general address.
+usable address are listed as skipped. The From address is the SES default and
+Reply-To is `vp-toronto@randonneursontario.ca`.
 
 Run order:
 
