@@ -94,7 +94,7 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
         className={cn('mt-(--yir-section) flex flex-col gap-(--yir-section)', SHEET_GRID)}
       >
         <div className="min-w-0 sheet:col-span-4" style={{ maxWidth: MAP_WIDTH }}>
-          <figure className="m-0 overflow-hidden rounded-[2px] [&>svg]:h-auto [&>svg]:w-full">
+          <figure className="m-0 overflow-hidden rounded-[6px] [&>svg]:h-auto [&>svg]:w-full">
             <SeasonMapSvg model={model} />
           </figure>
           <SeasonMapLegend
