@@ -76,7 +76,7 @@ layout, so the screen is a preview of the print.
   | Style     | Set in                                        | Used for                                                               |
   | --------- | --------------------------------------------- | ---------------------------------------------------------------------- |
   | `display` | Serif 40 pt, leading 1 (26 pt on phones), ink | The rider's name.                                                      |
-  | `hero`    | Serif 52 pt (44 pt from 10,000 km), ink       | Total distance.                                                        |
+  | `hero`    | Serif 40 pt, the same as the name, ink        | Total distance.                                                        |
   | `stat`    | Serif 18 pt, ink                              | Rides, elapsed time, the longest ride's km, the unit after the total.  |
   | `heading` | Sans 9 pt semibold, uppercase, 0.08em, ink    | Eyebrow, "Total distance", "Longest brevet", section headings.         |
   | `body`    | Sans 10 pt semibold, ink                      | Ride names and distances, the longest ride's name, the awards line.    |
@@ -124,7 +124,6 @@ layout, so the screen is a preview of the print.
   beside it on short seasons.
 - **Ride record** is always two columns on the sheet, the first filled first,
   so a short season keeps the same row width as a long one.
-- **Total distance** steps down from 52 pt to 44 pt at 10,000 km.
 - **Longest ride label** reads "Longest brevet" when that ride is a brevet and
   "Longest ride" otherwise.
 - **Names** wrap to a second line rather than being cut.

@@ -19,10 +19,7 @@ import {
   type SeasonTotals,
 } from '@/lib/year-in-review/summary'
 import type { ReviewRide } from '@/lib/year-in-review/types'
-import { HERO_LARGE, TYPE } from './typography'
-
-/** Total distance steps down one size at this many km. */
-export const LARGE_TOTAL_KM = 10_000
+import { TYPE } from './typography'
 
 /** A figure over its label. */
 const FIGURE = 'flex flex-col-reverse'
@@ -34,7 +31,6 @@ interface SeasonOverviewProps {
 }
 
 export function SeasonOverview({ totals, longest }: SeasonOverviewProps) {
-  const big = totals.totalKm >= LARGE_TOTAL_KM
   const longestLabel = longest.eventType === 'brevet' ? 'Longest brevet' : 'Longest ride'
   const when = [formatRideDate(longest.date), formatListTime(longest.minutes)]
     .filter(Boolean)
@@ -43,10 +39,7 @@ export function SeasonOverview({ totals, longest }: SeasonOverviewProps) {
     <dl className="m-0 grid min-w-0 grid-cols-[auto_1fr] content-start gap-x-(--yir-inside)">
       <div className="col-span-2">
         <dt className={TYPE.heading}>Total distance</dt>
-        <dd
-          data-size={big ? 'large-total' : 'total'}
-          className={cn(TYPE.hero, big && HERO_LARGE, 'mt-(--yir-tight)')}
-        >
+        <dd className={cn(TYPE.hero, 'mt-(--yir-tight)')}>
           {formatKm(totals.totalKm)}
           <span className={cn(TYPE.stat, 'ml-(--yir-tight)')}>km</span>
         </dd>

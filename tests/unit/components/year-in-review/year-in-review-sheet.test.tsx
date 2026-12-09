@@ -227,21 +227,10 @@ describe('SeasonOverview', () => {
     for (const group of dl.children) expect(group.tagName).toBe('DIV')
   })
 
-  it('steps the total down one size at 10,000 km', () => {
-    const { container, rerender } = render(
-      <SeasonOverview
-        totals={{ totalKm: 9999, rideCount: 30, totalMinutes: 0 }}
-        longest={longest}
-      />
-    )
-    expect(container.querySelector('[data-size]')).toHaveAttribute('data-size', 'total')
-    rerender(
-      <SeasonOverview
-        totals={{ totalKm: 10000, rideCount: 30, totalMinutes: 0 }}
-        longest={longest}
-      />
-    )
-    expect(container.querySelector('[data-size]')).toHaveAttribute('data-size', 'large-total')
+  it('sets the total distance at the same size as the name on the sheet', () => {
+    const size = (style: string) => style.match(/sheet:text-\[([\d.]+)pt\]/)?.[1]
+    expect(TYPE.hero).toMatch(/(^|\s)text-\[40pt\]/)
+    expect(size(TYPE.display)).toBe('40')
   })
 
   it('says "Longest ride" when the longest ride is not a brevet', () => {

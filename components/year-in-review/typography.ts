@@ -30,8 +30,8 @@ const INK = 'text-neutral-800'
 export const TYPE = {
   /** The rider's name. */
   display: `m-0 font-serif text-[26pt] leading-[1.05] font-normal tracking-[-0.025em] ${INK} sheet:text-[40pt] sheet:leading-none`,
-  /** The season's total distance. */
-  hero: `m-0 font-serif text-[52pt] leading-none font-normal tracking-[-0.03em] tabular-nums whitespace-nowrap ${INK}`,
+  /** The season's total distance, the same size as the name. */
+  hero: `m-0 font-serif text-[40pt] leading-none font-normal tracking-[-0.03em] tabular-nums whitespace-nowrap ${INK}`,
   /** Ride count, elapsed time, the longest ride's distance, and the unit after the hero figure. */
   stat: `m-0 font-serif text-[18pt] leading-[22pt] font-normal tracking-[-0.01em] tabular-nums whitespace-nowrap ${INK}`,
   /** Section headings, the eyebrow and the two panel labels. */
@@ -41,9 +41,6 @@ export const TYPE = {
   /** Secondary text: dates, ride type and town, times, figure labels, chart labels, the legend. */
   meta: 'm-0 font-sans text-[9pt] leading-[10.5pt] font-normal text-muted-foreground tabular-nums',
 } as const
-
-/** The hero size for totals of 10,000 km and up, so the figure stays inside its two columns. */
-export const HERO_LARGE = 'text-[44pt]'
 
 /** Secondary body size, for text drawn inside SVG (the timeline). */
 export const META_SIZE_PT = 9
