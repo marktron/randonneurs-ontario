@@ -1,0 +1,79 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { postcardCard } from '@/components/year-in-review/postcard-card'
+import { awardLines } from '@/lib/year-in-review/summary'
+import { fixtureSeasonReview } from '@/tests/fixtures/year-in-review'
+
+const LOGO = 'data:image/svg+xml;base64,AAAA'
+
+function card(review: ReturnType<typeof fixtureSeasonReview>) {
+  const tree = postcardCard({ review, logoSrc: LOGO })
+  if (!tree) return null
+  const host = document.createElement('div')
+  host.innerHTML = renderToStaticMarkup(tree)
+  return host
+}
+
+const fred = fixtureSeasonReview('fred-chagnon')
+const fredReview = { ...fred, awards: awardLines(fred.awards) }
+
+describe('postcardCard', () => {
+  it('is null for a season with no finished ride', () => {
+    expect(postcardCard({ review: { ...fredReview, rides: [] }, logoSrc: LOGO })).toBeNull()
+  })
+
+  it('shows the club, the rider, the season, the total and the three figures', () => {
+    const text = card(fredReview)!.textContent
+    expect(text).toContain('Randonneurs Ontario')
+    expect(text).toContain('Fred Chagnon')
+    expect(text).toContain('2026 season')
+    expect(text).toContain('6,006km')
+    expect(text).toContain('18Rides')
+    expect(text).toContain('342hElapsed time')
+    expect(text).toContain('1,000kmLongest ride')
+  })
+
+  it("sets each award in its badge's colour with dots between", () => {
+    const host = card(fredReview)!
+    const award = (name: string) =>
+      [...host.querySelectorAll('span')].find((s) => s.textContent === name)!
+    expect(award('Super Randonneur × 2').style.color).toMatch(/#973c00|rgb\(151, 60, 0\)/)
+    expect(award('Completed Devil Week').style.color).toMatch(/#9f0712|rgb\(159, 7, 18\)/)
+    const dots = [...host.querySelectorAll('span')].filter((s) => s.textContent === '·')
+    expect(dots).toHaveLength(fredReview.awards.length - 1)
+  })
+
+  it('leaves out the awards line when there are none', () => {
+    const host = card({ ...fredReview, awards: [] })!
+    expect([...host.querySelectorAll('span')].some((s) => s.textContent === '·')).toBe(false)
+  })
+
+  it('keeps all text out of the map SVGs, where the image renderer has no fonts', () => {
+    const host = card(fredReview)!
+    const svgs = host.querySelectorAll('svg')
+    expect(svgs).toHaveLength(2)
+    for (const svg of svgs) expect(svg.querySelector('text')).toBeNull()
+    expect(host.textContent).toContain('Lake Erie')
+  })
+
+  it('draws the routes and start dots at twice the model size', () => {
+    const [, routes] = card(fredReview)!.querySelectorAll('svg')
+    expect(routes.getAttribute('viewBox')).toBe('0 0 468 250')
+    expect(routes.getAttribute('width')).toBe('936')
+    expect(routes.getAttribute('height')).toBe('500')
+    expect(routes.querySelectorAll('circle').length).toBeGreaterThan(0)
+  })
+
+  it('wraps a long name to two lines', () => {
+    const host = card({
+      ...fredReview,
+      rider: { ...fredReview.rider, name: 'Bartholomew Vandenberghe-Lefebvre' },
+    })!
+    const lines = [...host.querySelectorAll('p')].map((p) => p.textContent)
+    expect(lines).toContain('Bartholomew')
+    expect(lines).toContain('Vandenberghe-Lefebvre')
+  })
+})

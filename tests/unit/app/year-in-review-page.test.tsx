@@ -116,6 +116,21 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(screen.getByText('6,006')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
   })
+
+  it('links to the postcard with the same key, as a download', async () => {
+    const k = goodKey()
+    await renderPage('2026', 'fred-chagnon', k)
+    const link = screen.getByRole('link', { name: 'Download postcard' })
+    expect(link).toHaveAttribute('href', `/year-in-review/2026/fred-chagnon/postcard?k=${k}`)
+    expect(link).toHaveAttribute('download', 'fred-chagnon-2026-season.png')
+  })
+
+  it('offers no postcard for a season with no finished ride', async () => {
+    mockLoad.mockResolvedValue({ ...fredReview, rides: [] })
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    expect(screen.queryByRole('link', { name: 'Download postcard' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
+  })
 })
 
 describe('/year-in-review/[year]/[slug] metadata', () => {
@@ -149,7 +164,7 @@ describe('/year-in-review/[year]/[slug] metadata', () => {
 
 describe('parseSeason', () => {
   it('accepts four-digit years from 1980 to the current year', async () => {
-    const { parseSeason } = await load()
+    const { parseSeason } = await import('@/lib/year-in-review/access')
     const now = new Date('2026-12-06T12:00:00Z')
     expect(parseSeason('1980', now)).toBe(1980)
     expect(parseSeason('2026', now)).toBe(2026)

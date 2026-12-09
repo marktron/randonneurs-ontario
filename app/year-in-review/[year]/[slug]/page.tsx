@@ -9,16 +9,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
+import { PostcardButton } from '@/components/year-in-review/postcard-button'
 import { PrintButton } from '@/components/year-in-review/print-button'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
-import { verifyYearInReview } from '@/lib/year-in-review/link'
-import { loadSeasonReview } from '@/lib/year-in-review/load'
+import { reviewForKey } from '@/lib/year-in-review/access'
+import { postcardFileName } from '@/lib/year-in-review/postcard'
 
 // Per request: the page is gated by its link key and must never be cached.
 export const dynamic = 'force-dynamic'
-
-/** Earliest season a page can be asked for; the club's results start after this. */
-export const FIRST_SEASON = 1980
 
 interface PageProps {
   params: Promise<{ year: string; slug: string }>
@@ -27,23 +25,12 @@ interface PageProps {
 
 const PRIVATE = { index: false, follow: false } as const
 
-/** The season as a number when it is four digits in range, else null. */
-export function parseSeason(value: string, now: Date = new Date()): number | null {
-  if (!/^\d{4}$/.test(value)) return null
-  const year = Number(value)
-  return year >= FIRST_SEASON && year <= now.getUTCFullYear() ? year : null
-}
-
 /**
- * The review if the request is allowed to see it, else null. Verifies the key
- * before loading anything. Cached per request so metadata and page share one load.
+ * The review if the request is allowed to see it, else null (see
+ * lib/year-in-review/access.ts, which the postcard shares). Cached per request
+ * so metadata and page share one load.
  */
-const getReview = cache(async (yearParam: string, slug: string, key: unknown) => {
-  const year = parseSeason(yearParam)
-  if (year === null) return null
-  if (typeof key !== 'string' || !verifyYearInReview(slug, year, key)) return null
-  return loadSeasonReview(slug, year)
-})
+const getReview = cache(reviewForKey)
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { year, slug } = await params
@@ -62,10 +49,19 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
   const { k } = await searchParams
   const review = await getReview(year, slug, k)
   if (!review) notFound()
+  // A season with no finished ride has no postcard.
+  const postcard =
+    review.rides.length > 0 && typeof k === 'string'
+      ? {
+          href: `/year-in-review/${review.year}/${review.rider.slug}/postcard?k=${encodeURIComponent(k)}`,
+          fileName: postcardFileName(review.rider.slug, review.year),
+        }
+      : null
 
   return (
     <main className="min-h-screen bg-neutral-100 px-0 pb-10 sheet:px-6 print:min-h-0 print:bg-white print:p-0!">
-      <div className="mx-auto flex w-full items-center justify-end px-5 py-4 sheet:w-[816px] sheet:px-0 print:hidden">
+      <div className="mx-auto flex w-full items-center justify-end gap-3 px-5 py-4 sheet:w-[816px] sheet:px-0 print:hidden">
+        {postcard && <PostcardButton {...postcard} />}
         <PrintButton />
       </div>
       <YearInReviewSheet review={review} />

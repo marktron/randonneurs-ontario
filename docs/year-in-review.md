@@ -1,8 +1,8 @@
 # Year in review
 
 The design is in `docs/plans/2026-12-05-year-in-review-design.md`. This file
-covers the code behind the page: the route, access, the loader, the layout
-rules and how to view and print it locally. The season map has its own notes
+covers the code behind the page and its postcard: the route, access, the
+loader, the layout rules and how to view and print it locally. The season map has its own notes
 in [`docs/year-in-review-map.md`](year-in-review-map.md).
 
 ## Route
@@ -28,7 +28,8 @@ in [`docs/year-in-review-map.md`](year-in-review-map.md).
   sentence instead of the map, timeline and list.
 
 `generateMetadata` and the page share one load per request through React
-`cache`.
+`cache`. The checks live in `reviewForKey` in `lib/year-in-review/access.ts`,
+which the postcard route uses too.
 
 ## Page
 
@@ -203,6 +204,96 @@ layout, so the screen is a preview of the print.
   nothing is wider than the page. The root layout adds no visible chrome, so
   only the toolbar needs hiding.
 
+## Postcard
+
+A 1080 x 1350 PNG of the season for social media, at
+`/year-in-review/<year>/<rider-slug>/postcard?k=<key>`, in
+`app/year-in-review/[year]/[slug]/postcard/route.tsx`. The page toolbar has a
+"Download postcard" link to it next to Print, with the same key.
+
+### What it shows
+
+Club name and logo, the rider's name, the season, the total distance as the
+headline at 196 px, the map at 936 x 500 (`POSTCARD_MAP_OPTIONS`, drawn at
+twice its 468 x 250 model size), then rides, elapsed time to the nearest hour
+and the longest ride. The awards follow as one line when there are any, each
+in its badge's text colour with grey middle dots between, as on the page. No
+legend, timeline or ride list. Sizes and colours follow
+`docs/plans/year-in-review-reference/boards/postcard-*.html`.
+
+The header, headline and map are in the same place on every card; only the
+bottom changes. The rules, all in `lib/year-in-review/postcard.ts`:
+
+- **Name.** One line at 88 px when it fits beside the logo (748 px). If not,
+  the largest size down to 76 px that fits. If it still does not fit, two lines
+  at 76 px, broken at the space or after the hyphen that gives the most even
+  lines; the first line must fit beside the logo and the second may use the
+  full width. A wrapped name is the one case that moves the headline and map:
+  the gaps above the headline, map and figures shrink to take back part of the
+  extra height. A name with no usable break shrinks until it fits on one line.
+  Widths come from the fonts' advance widths in
+  `lib/year-in-review/postcard-metrics.ts`, without kerning, so they err a
+  little wide.
+- **Longest ride** is labelled "Longest ride" whatever kind of ride it was,
+  so a permanent or flèche can be it. The page says "Longest brevet" when it
+  is a brevet.
+- **Totals of 10,000 km and more** fit at the headline size (a five-digit
+  total with its unit is about 660 of the 936 px), so the headline never shrinks.
+- **Awards** that do not fit one row wrap between awards, never inside one,
+  and a second row sits closer to the figures. Colours are the hex values of
+  the badges' Tailwind text classes (`awardColour`).
+- **No finished ride.** There is no postcard: the route answers 404 and the
+  page has no download link.
+
+### Access and caching
+
+The route runs the page's checks (`reviewForKey`) before touching the
+database. A bad year or key, two `k` values, an unknown rider and a season
+with no finished ride all get the same plain-text 404. Responses carry
+`Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`. The
+toolbar link sets `referrerpolicy="no-referrer"`, as the page's metadata does
+for the page. The PNG is rendered in full before the
+response starts, so a failure is a logged 500 rather than a broken image. It
+is served `inline` with the file name `<slug>-<year>-season.png`; the
+toolbar link's `download` attribute saves it under that name.
+
+### How it is drawn
+
+`next/og` `ImageResponse` (Satori, then Resvg), with no new dependency. The
+tree is in `components/year-in-review/postcard-card.tsx`. Satori hands an
+inline `<svg>` to Resvg as an image, and Resvg has no fonts loaded there, so
+any `<text>` inside the map SVG would be dropped. The map is therefore four
+stacked layers, which keeps the page's drawing order:
+
+1. Land and lakes, as an SVG.
+2. Lake names, as Satori text in Noto Serif italic.
+3. Routes, leader lines and start dots, as a second SVG.
+4. Town labels, as Satori text: a halo in the land colour, then a halo in
+   the water colour clipped to the lakes with CSS `clip-path: path(evenodd,
+...)`, then the ink. This is the page's two-tone halo.
+
+Each label is placed like an SVG `<text>`: anchored at x and with its
+baseline at y (Noto Sans and Noto Serif share ascent and descent, so one
+baseline offset serves both).
+
+The functions in the card are called directly by Satori and use no hooks,
+which is why the card does not reuse `SeasonMapSvg`.
+
+Fonts are the static TTFs from Google Fonts that `loadPostcardFonts` in
+`lib/og/fonts.ts` fetches once per server instance: Noto Serif 400, Noto
+Serif 400 italic and Noto Sans 500. Satori reads TTF, OTF and WOFF but not
+the site's WOFF2 files from `next/font`. If Google retires those URLs the
+postcard returns 500 until they are updated, as do the existing Open Graph
+images. The logo is `public/logo.svg` as a data URI.
+
+### Viewing locally
+
+Take a signed page URL (see "Signed links") and add `/postcard` before `?k=`:
+
+```bash
+curl -o /tmp/fred.png "http://localhost:3000/year-in-review/2026/fred-chagnon/postcard?k=..."
+```
+
 ## Loader
 
 `loadSeasonReview(slug, year)` in `lib/year-in-review/load.ts` returns a
@@ -359,4 +450,11 @@ finishes only its own four. Run `npx tsx scripts/seed-year-in-review-local.ts
   parts and the assembled sheet, from `fixtureSeasonReview`.
 - `tests/unit/app/year-in-review-page.test.tsx`: access (every failure is
   `notFound()` and none loads the season), metadata, and a good key rendering
-  the page.
+  the page with its postcard link.
+- `tests/unit/app/year-in-review-postcard-route.test.ts`: the postcard's
+  access checks, headers, the 404 for an empty season and the 500 on failure,
+  with `ImageResponse` stubbed.
+- `tests/unit/lib/year-in-review/postcard.test.ts`: name fitting, figures,
+  award colours and rows, spacing.
+- `tests/unit/components/year-in-review/postcard-card.test.tsx`: the card's
+  content, award colours and that no text sits inside the map SVGs.

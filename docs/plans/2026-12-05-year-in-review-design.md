@@ -6,7 +6,9 @@ admin save hook and the backfill script) is merged to main and the production ba
 (2026-12-06). See `docs/route-geometry.md`. Phase 2, the rider page at
 `/year-in-review/[year]/[slug]` with its print layout, is built on the
 `feat/year-in-review-page` branch (2026-12-06); see `docs/year-in-review.md`.
-The postcard is not built.
+Phase 3, the postcard (a 1080 x 1350 PNG from
+`/year-in-review/[year]/[slug]/postcard`), is built on the same branch
+(2026-12-09); see "Postcard" in `docs/year-in-review.md`.
 
 A member can generate a one-page record of their season: a map of every route
 they completed, headline figures, a timeline and the full ride list. It is
