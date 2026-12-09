@@ -117,6 +117,19 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
           opacity={0.92}
         />
       ))}
+      {model.townLabels.map(
+        (t) =>
+          t.leader && (
+            <line
+              key={t.text}
+              data-leader={t.text}
+              {...t.leader}
+              stroke={MAP_COLOURS.ink}
+              strokeWidth={0.75}
+              strokeLinecap="round"
+            />
+          )
+      )}
       {model.dots.map((d, i) => (
         <circle
           key={i}

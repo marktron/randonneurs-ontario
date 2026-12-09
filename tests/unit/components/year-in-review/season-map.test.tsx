@@ -42,6 +42,17 @@ describe('SeasonMap', () => {
     expect(layers[2].getAttribute('fill')).toBe(MAP_COLOURS.ink)
   })
 
+  it('draws a leader line for each label that has one', () => {
+    const rides = fixtureRides('fred-chagnon')
+    const model = buildSeasonMap(rides, PAGE_MAP_OPTIONS)
+    const { container } = render(<SeasonMap rides={rides} />)
+    const drawn = [...container.querySelectorAll('line[data-leader]')].map((l) =>
+      l.getAttribute('data-leader')
+    )
+    expect(drawn).toEqual(model.townLabels.filter((t) => t.leader).map((t) => t.text))
+    expect(drawn.length).toBeGreaterThan(0)
+  })
+
   it('lists only the distances ridden in the legend', () => {
     render(<SeasonMap rides={rides} />)
     const legend = screen.getByRole('group', { name: 'Route colours by distance' })

@@ -124,6 +124,11 @@ export interface SeasonMapModel {
     y: number
     anchor: LabelAnchor
     halo: 'land' | 'water'
+    /**
+     * A short line from the dot to the label, for a label that had to sit a
+     * step away from its dot. Null when the label is right beside the dot.
+     */
+    leader: { x1: number; y1: number; x2: number; y2: number } | null
   }>
   /** Lake names, centred on `x`, baseline at `y`. */
   lakeLabels: Array<{ text: string; x: number; y: number }>
@@ -436,6 +441,14 @@ export function buildSeasonMap(
       y: round1(best.spot.y),
       anchor: best.spot.anchor,
       halo: onWater ? 'water' : 'land',
+      leader: best.spot.far
+        ? {
+            x1: round1(px),
+            y1: round1(py),
+            x2: round1(best.spot.tip[0]),
+            y2: round1(best.spot.tip[1]),
+          }
+        : null,
     })
   }
 

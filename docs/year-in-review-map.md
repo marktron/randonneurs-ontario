@@ -63,7 +63,9 @@ below, and the golden test no longer compares them.
   town's), plus 4 for the outer ring, plus 1000 when it
   overlaps a label already placed. A spot that leaves the frame or covers its
   own dot is never used. The lowest score wins, and on a tie the earlier spot
-  in that order wins.
+  in that order wins. A label on the outer ring gets a short leader line from
+  its dot (`leader` on the label), so it does not read as floating; a label
+  beside its dot has none.
 - **Dropping a town label.** If the best spot still overlaps a label, could
   read as another town's, or has more route under it than half the label
   box's width or two roads crossing it upright (twice the box height),

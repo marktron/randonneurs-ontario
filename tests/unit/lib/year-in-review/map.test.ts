@@ -281,8 +281,22 @@ describe('buildSeasonMap: starts and town labels', () => {
     ])
     const [dot] = model.dots
     expect(model.townLabels).toEqual([
-      { text: 'Elmira', x: dot.x + 7, y: dot.y + 4, anchor: 'start', halo: 'land' },
+      { text: 'Elmira', x: dot.x + 7, y: dot.y + 4, anchor: 'start', halo: 'land', leader: null },
     ])
+  })
+
+  it('draws a leader from the dot to a label that sits a step away', () => {
+    const model = buildSeasonMap(fixtureRides('fred-chagnon'), PAGE_MAP_OPTIONS)
+    const led = model.townLabels.filter((t) => t.leader)
+    expect(led.length).toBeGreaterThan(0)
+    for (const t of led) {
+      const { x1, y1, x2, y2 } = t.leader!
+      // Starts on a dot and is short: the outer ring is one step out.
+      expect(model.dots.some((d) => Math.hypot(d.x - x1, d.y - y1) < 0.2)).toBe(true)
+      const length = Math.hypot(x2 - x1, y2 - y1)
+      expect(length).toBeGreaterThan(6)
+      expect(length).toBeLessThan(20)
+    }
   })
 
   it('moves a label to a diagonal when routes cross every side of the dot', () => {
