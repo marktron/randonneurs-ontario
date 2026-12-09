@@ -301,7 +301,7 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
       <div style={{ height: 64, display: 'flex', alignItems: 'center' }}>
         <p style={eyebrow}>Randonneurs Ontario</p>
       </div>
-      <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ marginTop: -6, display: 'flex', flexDirection: 'column' }}>
         {name.lines.map((line) => (
           <p
             key={line}
@@ -319,7 +319,7 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
           </p>
         ))}
       </div>
-      <p style={{ ...eyebrow, marginTop: 10 }}>{review.year} season</p>
+      <p style={{ ...eyebrow, marginTop: 18 }}>{review.year} season</p>
       <div
         style={{
           marginTop: space.headline,
