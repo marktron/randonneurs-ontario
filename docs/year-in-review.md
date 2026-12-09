@@ -167,6 +167,41 @@ repository.
 For local work, put a separate random value in `.env.local`; `next dev` picks
 it up without a restart.
 
+## Sending the links
+
+`scripts/send-year-in-review-emails.ts <year>` emails each rider with a
+finished ride that season one signed link. The logic is in
+`lib/year-in-review/email.ts` (recipient selection, the email text, and
+`loadSeasonRiders`). Hidden riders are included and membership is not required.
+Riders who share an address get one email listing each rider. Riders with no
+usable address are listed as skipped. The From address is the SES default, and
+there is no Reply-To because the club has no general address.
+
+Run order:
+
+1. Set `YEAR_IN_REVIEW_SECRET` in Vercel (Production) and deploy. The same
+   value must be in `.env.production.local`. Without it every page is a 404.
+2. Dry run. It prints the database, base URL, From address, counts, skipped
+   riders and a sample email, and sends nothing:
+   `npx tsx scripts/send-year-in-review-emails.ts 2026 --env-file=.env.production.local --base=https://www.randonneursontario.ca`
+3. Test send to yourself, as one rider, to your own address:
+   `... --only=<your-slug> --to=<your address> --send`. The subject is
+   unchanged and the send is not logged. Open the link and check the page.
+4. Real send: the same command with `--send` and no `--only` or `--to`. It
+   fetches the first recipient's link and stops unless the page returns 200,
+   then sends about four a second.
+5. After failures, run the same command again. Each successful send is
+   appended to `year-in-review-sent-<year>.log` (git-ignored, one JSON line
+   per address), and a rerun skips those addresses. `--resend` ignores the
+   log, `--log=<path>` changes it, `--limit=N` sends to the first N.
+
+`--send` refuses a localhost base unless `--allow-local` is given. A local
+`.env.local` sets `SES_OVERRIDE_RECIPIENT`, which sends everything to one
+address; `--env-file` loads only the file named, and the dry run prints the
+override when one is in effect. A real `--send` refuses to run while the
+override is set, and `--to` needs `--only` or `--limit`. Do not edit rider emails between runs of the
+same send: the log is keyed by address.
+
 ## Local test data
 
 `scripts/seed-year-in-review-local.ts` loads the two riders in
