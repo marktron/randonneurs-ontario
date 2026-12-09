@@ -5,7 +5,9 @@
  * components/year-in-review/season-map.tsx.
  *
  * A port of `season_map` in docs/plans/year-in-review-reference/generate.py,
- * which is the specification. The rules are in
+ * which is the specification for the frame, water, routes and dots. Town
+ * labels and lake names are placed by our own rules (docs/year-in-review-map.md)
+ * and no longer match the reference. The rules are in
  * docs/plans/2026-12-05-year-in-review-design.md ("Rules that must be computed
  * per rider"). Coordinates in pixels have y pointing down, as in SVG.
  */
@@ -14,6 +16,7 @@ import { LAKES } from './lakes'
 import {
   clipPolygonToBox,
   lengthInBox,
+  lineTouchesBox,
   maximumInscribedCircle,
   pointInPolygon,
   polygonArea,
@@ -38,12 +41,6 @@ export interface SeasonMapOptions {
   haloWidth: number
   /** At most this many town labels; null for no limit. */
   maxLabels: number | null
-  /**
-   * Once two towns are named, a further town is named only when its best
-   * label spot crosses no more than this much route (in SVG units of line
-   * length). Null for no limit.
-   */
-  maxHits: number | null
 }
 
 /** The page map: 476 x 288 beside the overview. */
@@ -56,7 +53,6 @@ export const PAGE_MAP_OPTIONS: SeasonMapOptions = {
   shoreWidth: 1,
   haloWidth: 3,
   maxLabels: null,
-  maxHits: null,
 }
 
 /**
@@ -72,7 +68,6 @@ export const POSTCARD_MAP_OPTIONS: SeasonMapOptions = {
   shoreWidth: 0.6,
   haloWidth: 4.5,
   maxLabels: 5,
-  maxHits: 40,
 }
 
 export interface MapBounds {
@@ -150,14 +145,46 @@ const LAKE_SHORT_NAMES: Record<string, string> = { 'Lake Saint Clair': 'L. St. C
 const LAKE_CHAR_WIDTH = 7.6
 /** Estimated width of one character of an 11px town label; scales with label size. */
 const TOWN_CHAR_WIDTH = 6
-/** A lake name is dropped when more route than this crosses its box. */
-const LAKE_MAX_HITS = 6
 /** Search tolerance in degrees for the lake name point, as the reference passes to polylabel. */
 const LAKE_LABEL_TOLERANCE = 0.01
-/** The largest water must fit a circle this share of half the name's width. */
-const LAKE_ROOM_SHARE = 0.55
-/** Score added to a town label spot that overlaps a label already placed. */
+/** Spacing in SVG units of the grid of spots tried for a lake name when its best point has no room. */
+const LAKE_SEARCH_STEP = 4
+/** Open water kept between a lake name's box and the shore or the frame edge. */
+const LAKE_SHORE_GAP = 3
+/** Space kept clear of routes and start dots around a lake name's box. */
+const LAKE_ROUTE_GAP = 4
+/** Score added to a town label spot that overlaps a label already placed. Dominates every other cost. */
 const CLASH = 1000
+/**
+ * Score added for each other start's dot a town label would cover, in the same
+ * units as route length (SVG units). About one route crossing the label's full
+ * height, so a label moves off a dot unless that costs it more route.
+ */
+const DOT_COST = 12
+/**
+ * Score added when the name could read as another town's: that town's dot is
+ * less than AMBIGUOUS_REACH times as far from the label's edge facing its dot
+ * as its own dot is. Worse than covering a dot, since the map then says
+ * something wrong. When the best spot still does this, the label is dropped.
+ */
+const WRONG_DOT_COST = 20
+const AMBIGUOUS_REACH = 1.5
+/** Score added to the outer ring of spots, so the near ring wins unless the far spot is clearly cleaner. */
+const FAR_SPOT_COST = 4
+/** How far out the outer ring of town label spots sits, in SVG units. */
+const FAR_SPOT_STEP = 6
+/** A label box closer than this to a dot's centre covers it (dot radius 2.5, stroke 1, a little air). */
+const DOT_REACH = 3.5
+/**
+ * A town label is left off (its dot stays) when even its best spot has more
+ * route under it than this share of the label box's width, or than
+ * LABEL_DROP_CROSSINGS roads crossing the label upright, whichever is more.
+ * That lets a road or two cross a label, which the halo keeps readable, but
+ * not a road running along it or a tangle of routes. The crossing floor stops
+ * a short name like "Ayr" being dropped for a single road.
+ */
+const LABEL_DROP_ROUTE_SHARE = 0.5
+const LABEL_DROP_CROSSINGS = 2
 
 /**
  * Formats like Python's `f'{v:.Nf}'` for N of 0 or 1: correctly rounded, with
@@ -187,6 +214,82 @@ function strokeWidth(cls: DistanceClass, routeScale: number): number {
 
 function overlaps(a: Box, b: Box): boolean {
   return !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1)
+}
+
+function grow(b: Box, by: number): Box {
+  return { x0: b.x0 - by, y0: b.y0 - by, x1: b.x1 + by, y1: b.y1 + by }
+}
+
+function extent(ring: readonly Pt[]): Box {
+  const xs = ring.map((q) => q[0])
+  const ys = ring.map((q) => q[1])
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+}
+
+/** True when a box comes within DOT_REACH of a dot's centre. */
+function boxReachesDot(b: Box, d: { x: number; y: number }): boolean {
+  const nx = Math.min(Math.max(d.x, b.x0), b.x1)
+  const ny = Math.min(Math.max(d.y, b.y0), b.y1)
+  return Math.hypot(d.x - nx, d.y - ny) < DOT_REACH
+}
+
+interface TownSpot {
+  /** Text position: `x` per `anchor`, `y` the baseline. */
+  x: number
+  y: number
+  anchor: LabelAnchor
+  /** The space the text and a little air take up. */
+  box: Box
+  /** On the outer ring. */
+  far: boolean
+  /** The middle of the label's edge facing its dot: where a reader looks for the dot. */
+  tip: Pt
+}
+
+/**
+ * The spots a town label can take around its dot at (px, py), in order of
+ * preference: right, left, above, below, then the four diagonals, then the
+ * same eight again FAR_SPOT_STEP further out. The first four are the
+ * reference's spots, so a label with room keeps the reference position.
+ */
+function townSpots(px: number, py: number, tw: number, k: number): TownSpot[] {
+  /** Text at (x, baseline y); the box spans the cap height and descenders, 2 units wider each side. */
+  const spot = (x: number, y: number, anchor: 'start' | 'end', far: boolean): TownSpot => {
+    const x0 = anchor === 'start' ? x - 2 : x - tw - 2
+    const x1 = anchor === 'start' ? x + tw + 2 : x + 2
+    const tip: Pt = [anchor === 'start' ? x0 : x1, y - 4 * k]
+    return { x, y, anchor, far, tip, box: { x0, y0: y - 10 * k, x1, y1: y + 2 * k } }
+  }
+  const ring = (f: number): TownSpot[] => {
+    const far = f > 0
+    const above: TownSpot = {
+      x: px,
+      y: py - 8 - f,
+      anchor: 'middle',
+      far,
+      tip: [px, py - 6 - f],
+      box: { x0: px - tw / 2, y0: py - 8 - f - 11 * k, x1: px + tw / 2, y1: py - 6 - f },
+    }
+    const below: TownSpot = {
+      x: px,
+      y: py + 6 + 10 * k + f,
+      anchor: 'middle',
+      far,
+      tip: [px, py + 6 + f],
+      box: { x0: px - tw / 2, y0: py + 6 + f, x1: px + tw / 2, y1: py + 8 + 11 * k + f },
+    }
+    return [
+      spot(px + 7 + f, py + 4 * k, 'start', far),
+      spot(px - 7 - f, py + 4 * k, 'end', far),
+      above,
+      below,
+      spot(px + 5 + f, py - 5 - f, 'start', far),
+      spot(px - 5 - f, py - 5 - f, 'end', far),
+      spot(px + 5 + f, py + 3 + 10 * k + f, 'start', far),
+      spot(px - 5 - f, py + 3 + 10 * k + f, 'end', far),
+    ]
+  }
+  return [...ring(0), ...ring(FAR_SPOT_STEP)]
 }
 
 /** `[lng, lat]` points of a ride's segments; empty when the ride has no line. */
@@ -243,49 +346,10 @@ export function buildSeasonMap(
   const pathD = (points: readonly Pt[]) =>
     'M' + points.map(([x, y]) => `${fixed(fx(x), 1)},${fixed(fy(y), 1)}`).join(' L')
 
-  // Every segment in pixels, for measuring how much route a label box covers.
-  const lines: Pt[][] = drawn.flatMap(({ segs }) =>
-    segs.map((seg) => seg.map(([x, y]): Pt => [fx(x), fy(y)]))
-  )
-  const hits = (b: Box) => lines.reduce((sum, line) => sum + lengthInBox(line, b), 0)
-  const placed: Box[] = []
-  const clash = (b: Box) => placed.some((q) => overlaps(b, q))
-
-  // Water, then lake names inside the largest visible piece of each lake.
-  const water: SeasonMapModel['water'] = []
-  const lakeLabels: SeasonMapModel['lakeLabels'] = []
-  for (const lake of LAKES) {
-    const visible = lake.polygons.flatMap((poly) => clipPolygonToBox(poly, frame))
-    if (visible.length === 0) continue
-    let d = ''
-    for (const poly of lake.polygons) for (const ring of poly) d += pathD(ring) + 'Z '
-    water.push({ name: lake.name, d })
-
-    let big = visible[0]
-    let bigArea = polygonArea(big)
-    for (const piece of visible.slice(1)) {
-      const area = polygonArea(piece)
-      if (area > bigArea) {
-        big = piece
-        bigArea = area
-      }
-    }
-    const text = LAKE_SHORT_NAMES[lake.name] ?? lake.name
-    const tw = [...text].length * LAKE_CHAR_WIDTH
-    const centre = maximumInscribedCircle(big, LAKE_LABEL_TOLERANCE)
-    // The name must sit on visible water with room to spare, clear of routes.
-    const need = (tw / 2 / (KX * S)) * LAKE_ROOM_SHARE
-    if (centre.radius <= need && maximumInscribedCircle(big, need / 1000).radius <= need) continue
-    const px = Math.min(Math.max(fx(centre.x), tw / 2 + 6), W - tw / 2 - 6)
-    const py = Math.min(Math.max(fy(centre.y), 16), H - 8)
-    const bb: Box = { x0: px - tw / 2, y0: py - 11, x1: px + tw / 2, y1: py + 4 }
-    if (hits(bb) > LAKE_MAX_HITS || clash(bb)) continue
-    placed.push(bb)
-    lakeLabels.push({ text, x: round0(px), y: round0(py) })
-  }
-
   // Routes, longest ride underneath. A route ridden twice is drawn once.
   const routes: SeasonMapModel['routes'] = []
+  // The same segments in pixels, for measuring how much route a label box covers.
+  const lines: Pt[][] = []
   const seen = new Set<string>()
   const byLength = [...drawn].sort((a, b) => b.ride.distanceKm - a.ride.distanceKm)
   for (const { ride, segs } of byLength) {
@@ -298,8 +362,12 @@ export function buildSeasonMap(
         cls: ride.cls,
         strokeWidth: strokeWidth(ride.cls, opts.routeScale),
       })
+      lines.push(seg.map(([x, y]): Pt => [fx(x), fy(y)]))
     }
   }
+  const hits = (b: Box) => lines.reduce((sum, line) => sum + lengthInBox(line, b), 0)
+  const placed: Box[] = []
+  const clash = (b: Box) => placed.some((q) => overlaps(b, q))
 
   // Starts: one dot per distinct start (the rider's chosen start when the ride has one).
   const starts: Array<{ x: number; y: number; name: string | null }> = []
@@ -313,8 +381,9 @@ export function buildSeasonMap(
     if (!near) starts.push({ x, y, name: ride.startTown })
   }
   const dots = starts.map((s) => ({ x: round1(fx(s.x)), y: round1(fy(s.y)) }))
+  const dotsUnder = (b: Box) => dots.filter((d) => boxReachesDot(b, d)).length
 
-  // Town labels: most-used starts pick first, each in whichever of four spots crosses least route.
+  // Town labels: most-used starts pick first, each from a ring of spots around its dot.
   const uses = new Map<string, number>()
   for (const { ride } of drawn)
     if (ride.startTown) uses.set(ride.startTown, (uses.get(ride.startTown) ?? 0) + 1)
@@ -327,54 +396,107 @@ export function buildSeasonMap(
     if (opts.maxLabels !== null && townLabels.length >= opts.maxLabels) break
     const px = fx(s.x)
     const py = fy(s.y)
+    const own = { x: px, y: py }
     const tw = [...s.name].length * TOWN_CHAR_WIDTH * k
-    const candidates: Array<{ x: number; y: number; anchor: LabelAnchor; box: Box }> = [
-      {
-        x: px + 7,
-        y: py + 4 * k,
-        anchor: 'start',
-        box: { x0: px + 5, y0: py - 6 * k, x1: px + 9 + tw, y1: py + 6 * k },
-      },
-      {
-        x: px - 7,
-        y: py + 4 * k,
-        anchor: 'end',
-        box: { x0: px - 9 - tw, y0: py - 6 * k, x1: px - 5, y1: py + 6 * k },
-      },
-      {
-        x: px,
-        y: py - 8,
-        anchor: 'middle',
-        box: { x0: px - tw / 2, y0: py - 8 - 11 * k, x1: px + tw / 2, y1: py - 6 },
-      },
-      {
-        x: px,
-        y: py + 6 + 10 * k,
-        anchor: 'middle',
-        box: { x0: px - tw / 2, y0: py + 6, x1: px + tw / 2, y1: py + 8 + 11 * k },
-      },
-    ]
-    let best: { score: number; c: (typeof candidates)[number] } | null = null
-    for (const c of candidates) {
-      const b = c.box
+    let best: { score: number; route: number; misleads: boolean; spot: TownSpot } | null = null
+    for (const spot of townSpots(px, py, tw, k)) {
+      const b = spot.box
       if (b.x0 < 3 || b.x1 > W - 3 || b.y0 < 3 || b.y1 > H - 3) continue
-      const score = hits(b) + (clash(b) ? CLASH : 0)
-      if (!best || score < best.score) best = { score, c }
+      if (boxReachesDot(b, own)) continue
+      const route = hits(b)
+      const [tx, ty] = spot.tip
+      const reach = Math.hypot(tx - px, ty - py)
+      const misleads = dots.some(
+        (d, i) =>
+          starts[i].name !== s.name && Math.hypot(tx - d.x, ty - d.y) < reach * AMBIGUOUS_REACH
+      )
+      const score =
+        route +
+        dotsUnder(b) * DOT_COST +
+        (misleads ? WRONG_DOT_COST : 0) +
+        (spot.far ? FAR_SPOT_COST : 0) +
+        (clash(b) ? CLASH : 0)
+      if (!best || score < best.score) best = { score, route, misleads, spot }
     }
     if (!best || best.score >= CLASH) continue
-    // The two most-used starts are always named; the rest need a clean spot.
-    if (opts.maxHits !== null && best.score > opts.maxHits && townLabels.length >= 2) continue
+    const b = best.spot.box
+    // Even the best spot hides too much route or points at another town's
+    // dot: keep the dot, leave it unnamed.
+    const tolerated = Math.max(
+      LABEL_DROP_ROUTE_SHARE * (b.x1 - b.x0),
+      LABEL_DROP_CROSSINGS * (b.y1 - b.y0)
+    )
+    if (best.route > tolerated || best.misleads) continue
     named.add(s.name)
-    placed.push(best.c.box)
-    const b = best.c.box
+    placed.push(b)
     const onWater = isWater(ix((b.x0 + b.x1) / 2), iy((b.y0 + b.y1) / 2))
     townLabels.push({
       text: s.name,
-      x: round1(best.c.x),
-      y: round1(best.c.y),
-      anchor: best.c.anchor,
+      x: round1(best.spot.x),
+      y: round1(best.spot.y),
+      anchor: best.spot.anchor,
       halo: onWater ? 'water' : 'land',
     })
+  }
+
+  /**
+   * Where a lake name goes in one visible piece of water: the spot nearest the
+   * point farthest from the shore (the reference's label point) whose box, with
+   * a gap all round, lies wholly on the water and clear of routes, dots and
+   * town labels. Null when no spot fits.
+   */
+  const lakeSpot = (piece: Pt[][], tw: number): { x: number; y: number; box: Box } | null => {
+    const rings = piece.map((ring) => ring.map(([x, y]): Pt => [fx(x), fy(y)]))
+    const centre = maximumInscribedCircle(piece, LAKE_LABEL_TOLERANCE)
+    const best: Pt = [fx(centre.x), fy(centre.y)]
+    const { x0: left, y0: top, x1: right, y1: bottom } = extent(rings[0])
+    // The label point first, then every grid point in the piece's extent, nearest first.
+    const spots: Array<{ at: Pt; dist: number }> = [{ at: best, dist: -1 }]
+    for (let y = top; y <= bottom; y += LAKE_SEARCH_STEP)
+      for (let x = left; x <= right; x += LAKE_SEARCH_STEP)
+        spots.push({ at: [x, y], dist: Math.hypot(x - best[0], y - best[1]) })
+    // A stable sort, so equal distances keep grid order and the result is deterministic.
+    spots.sort((a, b) => a.dist - b.dist)
+    for (const { at } of spots) {
+      // Rounded first, so the box tested is the box drawn.
+      const x = round0(at[0])
+      const y = round0(at[1])
+      const box: Box = { x0: x - tw / 2, y0: y - 11, x1: x + tw / 2, y1: y + 4 }
+      if (!pointInPolygon(x, y, rings)) continue
+      const shore = grow(box, LAKE_SHORE_GAP)
+      if (rings.some((ring) => lineTouchesBox(ring, shore))) continue
+      if (clash(box)) continue
+      const clear = grow(box, LAKE_ROUTE_GAP)
+      if (dotsUnder(clear) > 0) continue
+      if (lines.some((line) => lineTouchesBox(line, clear))) continue
+      return { x, y, box }
+    }
+    return null
+  }
+
+  // Water, then lake names. Town labels pick first: a start's name matters more than a lake's.
+  const water: SeasonMapModel['water'] = []
+  const lakeLabels: SeasonMapModel['lakeLabels'] = []
+  for (const lake of LAKES) {
+    const visible = lake.polygons.flatMap((poly) => clipPolygonToBox(poly, frame))
+    if (visible.length === 0) continue
+    let d = ''
+    for (const poly of lake.polygons) for (const ring of poly) d += pathD(ring) + 'Z '
+    water.push({ name: lake.name, d })
+
+    const text = LAKE_SHORT_NAMES[lake.name] ?? lake.name
+    const tw = [...text].length * LAKE_CHAR_WIDTH
+    // Largest piece first; a smaller piece is tried only when the larger ones have no room.
+    const pieces = visible
+      .map((piece, i) => ({ piece, i, area: polygonArea(piece) }))
+      .sort((a, b) => b.area - a.area || a.i - b.i)
+    for (const { piece } of pieces) {
+      const spot = lakeSpot(piece, tw)
+      if (!spot) continue
+      placed.push(spot.box)
+      lakeLabels.push({ text, x: spot.x, y: spot.y })
+      break
+    }
   }
 
   const present = new Set(rides.map((r) => r.cls))

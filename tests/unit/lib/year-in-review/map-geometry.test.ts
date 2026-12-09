@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   clipPolygonToBox,
   lengthInBox,
+  lineTouchesBox,
   maximumInscribedCircle,
   pointInPolygon,
   polygonArea,
@@ -103,6 +104,29 @@ describe('lengthInBox', () => {
         BOX
       )
     ).toBeCloseTo(6)
+  })
+})
+
+describe('lineTouchesBox', () => {
+  it('finds a line that crosses the box, or a ring around it, but not one beside it', () => {
+    const across: Pt[] = [
+      [-5, 5],
+      [15, 5],
+    ]
+    const beside: Pt[] = [
+      [-5, 12],
+      [15, 12],
+    ]
+    expect(lineTouchesBox(across, BOX)).toBe(true)
+    expect(lineTouchesBox(beside, BOX)).toBe(false)
+    // A ring round the box does not touch it; one cutting through its corner does.
+    expect(lineTouchesBox(square(-5, -5, 15, 15), BOX)).toBe(false)
+    expect(lineTouchesBox(square(8, 8, 20, 20), BOX)).toBe(true)
+  })
+
+  it('treats a single point as a line', () => {
+    expect(lineTouchesBox([[5, 5]], BOX)).toBe(true)
+    expect(lineTouchesBox([[50, 5]], BOX)).toBe(false)
   })
 })
 

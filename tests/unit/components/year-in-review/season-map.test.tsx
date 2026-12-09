@@ -5,19 +5,21 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { SeasonMap, SeasonMapSvg } from '@/components/year-in-review/season-map'
 import { MAP_COLOURS } from '@/lib/year-in-review/colours'
-import { buildSeasonMap, POSTCARD_MAP_OPTIONS } from '@/lib/year-in-review/map'
+import { buildSeasonMap, PAGE_MAP_OPTIONS, POSTCARD_MAP_OPTIONS } from '@/lib/year-in-review/map'
 import { fixtureRides } from '@/tests/fixtures/year-in-review'
 
 describe('SeasonMap', () => {
   const rides = fixtureRides('tiago-varella-cid')
 
   it('draws the map as one image named for its routes and towns', () => {
-    const { container } = render(<SeasonMap rides={rides} />)
+    // 400 tall, as the sheet draws Tiago's map: Vaughan is named at this height.
+    const options = { ...PAGE_MAP_OPTIONS, height: 400 }
+    const { container } = render(<SeasonMap rides={rides} options={options} />)
     const map = screen.getByRole('img', {
       name: 'Map with every route of the season drawn, starting from Toronto, Vaughan and Chatham',
     })
-    expect(map.getAttribute('viewBox')).toBe('0 0 476 288')
-    const model = buildSeasonMap(rides)
+    expect(map.getAttribute('viewBox')).toBe('0 0 476 400')
+    const model = buildSeasonMap(rides, options)
     expect(container.querySelectorAll('path[fill="none"][opacity="0.92"]')).toHaveLength(
       model.routes.length
     )

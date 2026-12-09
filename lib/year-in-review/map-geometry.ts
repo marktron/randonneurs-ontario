@@ -113,6 +113,14 @@ export function clipSegmentToBox(a: Pt, b: Pt, box: Box): [number, number] | nul
   return [t0, t1]
 }
 
+/** True when any part of a polyline (or a closed ring) lies inside or on a box. */
+export function lineTouchesBox(line: readonly Pt[], box: Box): boolean {
+  for (let i = 0; i + 1 < line.length; i++) {
+    if (clipSegmentToBox(line[i], line[i + 1], box)) return true
+  }
+  return line.length === 1 && clipSegmentToBox(line[0], line[0], box) !== null
+}
+
 /**
  * Length of a polyline inside a box, like shapely's
  * `line.intersection(box).length`. A segment repeated exactly (an out and back

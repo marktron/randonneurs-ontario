@@ -1,13 +1,14 @@
 /**
  * Golden comparison: the season map for Tiago against the boards that
  * docs/plans/year-in-review-reference/generate.py produced with no hand
- * placement. The page board has one hand edit: its town labels are listed in a
- * different order, so labels are compared by name.
+ * placement. Frame, water, routes and dots must match. Town labels and lake
+ * names are placed by our own rules now (see docs/year-in-review-map.md), so
+ * they are not compared; map.test.ts covers them.
  */
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { DISTANCE_INK, MAP_COLOURS } from '@/lib/year-in-review/colours'
+import { DISTANCE_INK } from '@/lib/year-in-review/colours'
 import {
   buildSeasonMap,
   PAGE_MAP_OPTIONS,
@@ -40,18 +41,6 @@ function parse(svg: string) {
       x: Number(attr(m[0], 'cx')),
       y: Number(attr(m[0], 'cy')),
     })),
-    lakes: tags(/<text [^>]*font-style="italic"[^>]*>([^<]*)</g).map((m) => ({
-      text: m[1],
-      x: Number(attr(m[0], 'x')),
-      y: Number(attr(m[0], 'y')),
-    })),
-    towns: tags(/<text [^>]*Noto Sans[^>]*>([^<]*)</g).map((m) => ({
-      text: m[1],
-      x: Number(attr(m[0], 'x')),
-      y: Number(attr(m[0], 'y')),
-      anchor: attr(m[0], 'text-anchor'),
-      halo: attr(m[0], 'stroke'),
-    })),
   }
 }
 
@@ -74,18 +63,6 @@ function compare(model: SeasonMapModel, board: ReturnType<typeof parse>) {
   expect(model.routes.map((r) => r.strokeWidth)).toEqual(board.routes.map((r) => r.width))
 
   expect(model.dots).toEqual(board.dots)
-  expect(model.lakeLabels).toEqual(board.lakes)
-
-  const byText = <T extends { text: string }>(xs: T[]) =>
-    [...xs].sort((a, b) => a.text.localeCompare(b.text))
-  const towns = model.townLabels.map((t) => ({
-    text: t.text,
-    x: t.x,
-    y: t.y,
-    anchor: t.anchor,
-    halo: t.halo === 'water' ? MAP_COLOURS.water : MAP_COLOURS.land,
-  }))
-  expect(byText(towns)).toEqual(byText(board.towns))
 }
 
 describe('season map against the Tiago boards', () => {
@@ -97,10 +74,9 @@ describe('season map against the Tiago boards', () => {
     compare(buildSeasonMap(rides, PAGE_MAP_OPTIONS), board)
   })
 
-  it('matches the postcard board, town labels in the same order', () => {
+  it('matches the postcard board', () => {
     const board = parse(boardMap('postcard-tiago-varella-cid.html'))
-    const model = buildSeasonMap(rides, POSTCARD_MAP_OPTIONS)
-    compare(model, board)
-    expect(model.townLabels.map((t) => t.text)).toEqual(board.towns.map((t) => t.text))
+    expect(board.routes).toHaveLength(5)
+    compare(buildSeasonMap(rides, POSTCARD_MAP_OPTIONS), board)
   })
 })
