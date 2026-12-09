@@ -10,12 +10,13 @@
  * as built in components/year-in-review/, measured in Chromium.
  *
  * The map grows from `MAP_MIN_HEIGHT` towards `MAP_MAX_HEIGHT` with whatever
- * height the ride record leaves free, so a short season gets a taller map
- * rather than an empty foot of the page; at most it is square. The statistics
- * panel is as tall as the map, with the longest ride set at its foot. The ride
- * record always uses two columns, filled first column first, with a 30 pt
- * gutter between them (wider than the grid's, to part one column's times from
- * the next column's dates).
+ * height the ride record leaves free. Height still free after that goes to
+ * the timeline's plot, up to `TIMELINE_MAX_EXTRA`, so a short season gets a
+ * larger map and chart rather than an empty foot of the page. The statistics
+ * panel keeps its natural height, top-aligned with the map. The ride record
+ * always uses two columns, filled first column first, with a 30 pt gutter
+ * between them (wider than the grid's, to part one column's times from the
+ * next column's dates).
  */
 
 export const SHEET_WIDTH = 816
@@ -37,8 +38,13 @@ export function gridSpan(columns: number): number {
 /** The map spans four of the six columns. Built at whole pixels; the SVG scales the last fraction. */
 export const MAP_WIDTH = Math.round(gridSpan(4))
 export const MAP_MIN_HEIGHT = 264
-/** A short season's map grows until it is square. */
-export const MAP_MAX_HEIGHT = MAP_WIDTH
+/**
+ * About a quarter taller than the statistics panel beside it. Past this the
+ * panel looks stranded next to the map.
+ */
+export const MAP_MAX_HEIGHT = 340
+/** How much taller the timeline's plot can get, in px on the sheet. */
+export const TIMELINE_MAX_EXTRA = 104
 
 /**
  * Rendered heights in px, measured on the sheet in Chromium. Header without
@@ -76,6 +82,8 @@ export interface SheetLayoutInput {
 export interface SheetLayout {
   /** Height of the map. */
   mapHeight: number
+  /** Height added to the timeline's plot, in px on the sheet. */
+  timelineExtra: number
 }
 
 /** Height of one ride record column. */
@@ -97,7 +105,9 @@ export function sheetLayout({ names, hasAwards, hasLegend = true }: SheetLayoutI
     LIST_HEADING +
     list
   const spare = Math.max(0, CONTENT_HEIGHT - SLACK - used)
-  return { mapHeight: Math.floor(Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare)) }
+  const mapHeight = Math.floor(Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare))
+  const left = spare - (mapHeight - MAP_MIN_HEIGHT)
+  return { mapHeight, timelineExtra: Math.floor(Math.min(TIMELINE_MAX_EXTRA, Math.max(0, left))) }
 }
 
 /** Rides split into the two ride record columns, filling the first column first, in date order. */

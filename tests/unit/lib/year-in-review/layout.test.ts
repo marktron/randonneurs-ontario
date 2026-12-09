@@ -7,6 +7,7 @@ import {
   listColumns,
   LONG_NAME_CHARS,
   MAP_MAX_HEIGHT,
+  TIMELINE_MAX_EXTRA,
   MAP_MIN_HEIGHT,
   MAP_WIDTH,
   SHEET_MARGIN,
@@ -40,7 +41,7 @@ describe('sheetLayout', () => {
     expect(mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 20)
   })
 
-  it('grows the map with the room the ride record leaves, until it is square', () => {
+  it('grows the map with the room the ride record leaves, up to its cap', () => {
     const sixteen = sheetLayout({ names: names(16), hasAwards: false }).mapHeight
     const ten = sheetLayout({ names: names(10), hasAwards: false }).mapHeight
     expect(sixteen).toBeGreaterThan(MAP_MIN_HEIGHT)
@@ -55,15 +56,15 @@ describe('sheetLayout', () => {
   })
 
   it('leaves less room for the map when the header has an awards line', () => {
-    const without = sheetLayout({ names: names(14), hasAwards: false }).mapHeight
-    const withAwards = sheetLayout({ names: names(14), hasAwards: true }).mapHeight
+    const without = sheetLayout({ names: names(16), hasAwards: false }).mapHeight
+    const withAwards = sheetLayout({ names: names(16), hasAwards: true }).mapHeight
     expect(withAwards).toBeLessThan(without)
   })
 
   it('leaves room for a name long enough to wrap to a second line', () => {
-    const short = sheetLayout({ names: names(14), hasAwards: true }).mapHeight
+    const short = sheetLayout({ names: names(16), hasAwards: true }).mapHeight
     const long = sheetLayout({
-      names: [...names(13), 'x'.repeat(LONG_NAME_CHARS + 1)],
+      names: [...names(15), 'x'.repeat(LONG_NAME_CHARS + 1)],
       hasAwards: true,
     }).mapHeight
     expect(long).toBeLessThan(short)
@@ -86,5 +87,18 @@ describe('listColumns', () => {
 
   it('has no empty second column for a one-ride season', () => {
     expect(listColumns(['a'])).toEqual([['a']])
+  })
+
+  it('gives the timeline the height the map cannot use, up to its cap', () => {
+    // A full season has nothing to spare.
+    expect(sheetLayout({ names: names(18), hasAwards: true }).timelineExtra).toBe(0)
+    // The map takes spare height first: no timeline growth until the map is at its cap.
+    for (let n = 1; n <= 18; n++) {
+      const l = sheetLayout({ names: names(n), hasAwards: false })
+      if (l.timelineExtra > 0) expect(l.mapHeight).toBe(MAP_MAX_HEIGHT)
+    }
+    expect(sheetLayout({ names: names(1), hasAwards: false }).timelineExtra).toBe(
+      TIMELINE_MAX_EXTRA
+    )
   })
 })

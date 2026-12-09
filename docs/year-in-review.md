@@ -97,13 +97,16 @@ layout, so the screen is a preview of the print.
 
 ### Layout rules
 
-- **Map height** (`sheetLayout` in `lib/year-in-review/layout.ts`). The map
-  grows from 264 px with whatever height the ride record leaves free, until
-  it is square (466 px). The heights it adds up are measured from the rendered sheet;
-  change them when the type or spacing changes. A name longer than 26
-  characters is counted as wrapping to a second line. The statistics panel
-  is as tall as the map: the totals sit at its top and the longest ride at
-  its foot, level with the map's bottom edge.
+- **Map and timeline height** (`sheetLayout` in `lib/year-in-review/layout.ts`).
+  The map grows from 264 px towards 340 px with whatever height the ride
+  record leaves free. Height still free after that makes the timeline's plot
+  taller, by up to 104 px (`extraHeight` on `buildTimeline`; bars and grid
+  stretch, text does not). The heights it adds up are measured from the
+  rendered sheet; change them when the type or spacing changes. A name longer
+  than 26 characters is counted as wrapping to a second line. The statistics
+  panel is top-aligned with the map and keeps its natural height. The map cap
+  keeps the map from standing much taller than the panel, which left a hole
+  beside it on short seasons.
 - **Ride record** is always two columns on the sheet, the first filled first,
   so a short season keeps the same row width as a long one.
 - **Total distance** steps down from 52 pt to 44 pt at 10,000 km.

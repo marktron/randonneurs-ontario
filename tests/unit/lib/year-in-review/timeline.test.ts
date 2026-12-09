@@ -150,4 +150,20 @@ describe('buildTimeline', () => {
       'Every 2026 ride by date, January to December. Bar height and colour show distance. Devil Week and the longest ride are labelled.'
     )
   })
+
+  it('stretches the plot by the extra height and leaves its top where it was', () => {
+    const rides = [ride('2026-05-02', 200), ride('2026-09-26', 300)]
+    const longest = rides[1]
+    const args = { rides, year: 2026, longest, devilWeekCompleted: false }
+    const plain = buildTimeline(args)
+    const tall = buildTimeline({ ...args, extraHeight: 50 })
+    expect(tall.height).toBe(plain.height + 50)
+    expect(tall.plot.yTop).toBe(plain.plot.yTop)
+    expect(tall.plot.yBottom).toBe(plain.plot.yBottom + 50)
+    // The longest bar still reaches the top gridline and is 50 taller.
+    expect(tall.bars[1].y).toBe(plain.bars[1].y)
+    expect(tall.bars[1].height).toBe(plain.bars[1].height + 50)
+    // Its label stays above the bar.
+    expect(tall.annotations[0].y).toBe(plain.annotations[0].y)
+  })
 })

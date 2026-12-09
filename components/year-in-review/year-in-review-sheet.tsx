@@ -16,12 +16,11 @@
  * minimum height, not a fixed one, so a season too long for one page grows
  * instead of losing rows.
  */
-import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { buildSeasonMap, PAGE_MAP_OPTIONS } from '@/lib/year-in-review/map'
-import { MAP_WIDTH, sheetLayout } from '@/lib/year-in-review/layout'
+import { CONTENT_WIDTH, MAP_WIDTH, sheetLayout } from '@/lib/year-in-review/layout'
 import { longestRide, rideDisplayName, seasonTotals } from '@/lib/year-in-review/summary'
-import { buildTimeline } from '@/lib/year-in-review/timeline'
+import { buildTimeline, TIMELINE_PLOT_WIDTH } from '@/lib/year-in-review/timeline'
 import type { ReviewRide, SeasonReview } from '@/lib/year-in-review/types'
 import { RideRecord } from './ride-record'
 import { ReviewHeader } from './review-header'
@@ -67,11 +66,14 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
     width: MAP_WIDTH,
     height: layout.mapHeight,
   })
+  // The timeline is drawn `timeline.plot` wide and shown CONTENT_WIDTH wide.
+  const timelineUnit = TIMELINE_PLOT_WIDTH / CONTENT_WIDTH
   const timeline = buildTimeline({
     rides,
     year,
     longest,
     devilWeekCompleted: awards.includes(DEVIL_WEEK_AWARD),
+    extraHeight: layout.timelineExtra * timelineUnit,
   })
 
   return (
@@ -89,11 +91,7 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
             className={cn(TYPE.meta, 'mt-(--yir-related) flex-wrap sheet:flex-nowrap')}
           />
         </div>
-        {/* As tall as the map (not the legend under it), so the panel's foot meets the map's. */}
-        <div
-          className="min-w-0 sheet:col-span-2 sheet:flex sheet:min-h-(--yir-map-height) sheet:flex-col sheet:self-start"
-          style={{ '--yir-map-height': `${layout.mapHeight}px` } as CSSProperties}
-        >
+        <div className="min-w-0 sheet:col-span-2">
           <SeasonOverview totals={seasonTotals(rides)} longest={longest} />
         </div>
       </section>
