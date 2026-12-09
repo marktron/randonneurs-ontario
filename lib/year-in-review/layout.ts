@@ -77,6 +77,16 @@ const ROW_GAP = 8
  * 7.5 px a character).
  */
 export const LONG_NAME_CHARS = 24
+/**
+ * The compact ride record row, used when the season does not fit one page
+ * with the full row: one line (date, name, distance, time) with the 4 pt
+ * `tight` gap between rows. The outline, ride type and start town are left
+ * out. Thirty rides, the club record for a season, fit one page this way.
+ */
+export const COMPACT_ROW_HEIGHT = 15.33
+const COMPACT_ROW_GAP = 5.33
+/** A name longer than this is taken to wrap in a compact row (about 180 px of 10 pt semibold sans). */
+export const COMPACT_LONG_NAME_CHARS = 24
 /** Room kept free at the foot of the page so rounding never pushes a row onto a second sheet. */
 const SLACK = 4
 
@@ -89,6 +99,8 @@ export interface SheetLayoutInput {
 }
 
 export interface SheetLayout {
+  /** Whether the ride record uses the compact one-line row. */
+  compact: boolean
   /** Height of the map. */
   mapHeight: number
   /** Height added to the timeline's plot, in px on the sheet. */
@@ -96,15 +108,21 @@ export interface SheetLayout {
 }
 
 /** Height of one ride record column. */
-function columnHeight(names: readonly string[]): number {
+function columnHeight(names: readonly string[], compact: boolean): number {
   if (names.length === 0) return 0
-  const wrapped = names.filter((n) => n.length > LONG_NAME_CHARS).length
-  return names.length * LIST_ROW_HEIGHT + wrapped * NAME_LINE + (names.length - 1) * ROW_GAP
+  const longName = compact ? COMPACT_LONG_NAME_CHARS : LONG_NAME_CHARS
+  const wrapped = names.filter((n) => n.length > longName).length
+  const row = compact ? COMPACT_ROW_HEIGHT : LIST_ROW_HEIGHT
+  const gap = compact ? COMPACT_ROW_GAP : ROW_GAP
+  return names.length * row + wrapped * NAME_LINE + (names.length - 1) * gap
 }
 
 /** Height of everything on the sheet but the map and the timeline's plot. */
-function fixedHeight({ names, hasAwards, hasLegend = true }: SheetLayoutInput): number {
-  const list = Math.max(...listColumns(names).map(columnHeight), 0)
+function fixedHeight(
+  { names, hasAwards, hasLegend = true }: SheetLayoutInput,
+  compact: boolean
+): number {
+  const list = Math.max(...listColumns(names).map((col) => columnHeight(col, compact)), 0)
   return (
     HEADER +
     (hasAwards ? AWARDS_LINE : 0) +
@@ -117,11 +135,18 @@ function fixedHeight({ names, hasAwards, hasLegend = true }: SheetLayoutInput): 
 }
 
 export function sheetLayout(input: SheetLayoutInput): SheetLayout {
-  const used = fixedHeight(input) + MAP_MIN_HEIGHT + TIMELINE_PLOT
-  const spare = Math.max(0, CONTENT_HEIGHT - SLACK - used)
+  const smallest = (compact: boolean) =>
+    fixedHeight(input, compact) + MAP_MIN_HEIGHT + TIMELINE_PLOT
+  // The full row unless the season needs the compact one to fit a page.
+  const compact = smallest(false) > CONTENT_HEIGHT - SLACK
+  const spare = Math.max(0, CONTENT_HEIGHT - SLACK - smallest(compact))
   const mapHeight = Math.floor(Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare))
   const left = spare - (mapHeight - MAP_MIN_HEIGHT)
-  return { mapHeight, timelineExtra: Math.floor(Math.min(TIMELINE_MAX_EXTRA, Math.max(0, left))) }
+  return {
+    compact,
+    mapHeight,
+    timelineExtra: Math.floor(Math.min(TIMELINE_MAX_EXTRA, Math.max(0, left))),
+  }
 }
 
 /**
@@ -129,7 +154,9 @@ export function sheetLayout(input: SheetLayoutInput): SheetLayout {
  * the measured heights above. One page holds `CONTENT_HEIGHT`.
  */
 export function sheetContentHeight(input: SheetLayoutInput, layout: SheetLayout): number {
-  return fixedHeight(input) + layout.mapHeight + TIMELINE_PLOT + layout.timelineExtra
+  return (
+    fixedHeight(input, layout.compact) + layout.mapHeight + TIMELINE_PLOT + layout.timelineExtra
+  )
 }
 
 /**

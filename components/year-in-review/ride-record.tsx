@@ -9,6 +9,10 @@
  * rows: alignment and the 6 pt `row` gap set them apart (8 pt does not leave
  * room for an 18 ride season on one page). Names wrap to a second line rather
  * than being cut.
+ *
+ * A season too long to fit one page with that row uses the compact row
+ * instead: one line per ride, without the outline, type and town (see
+ * `CompactRideRow`).
  */
 import { cn } from '@/lib/utils'
 import { listColumns } from '@/lib/year-in-review/layout'
@@ -55,23 +59,64 @@ function RideRow({ ride }: { ride: ReviewRide }) {
   )
 }
 
-export function RideRecord({ rides }: { rides: readonly ReviewRide[] }) {
+/**
+ * The compact row, for a season too long for the full row (see `sheetLayout`):
+ * one line with date, name, distance and time. The route outline, ride type
+ * and start town are left out: an outline small enough for a one-line row is
+ * an unreadable blot, and the room goes to the name. Times share a fixed
+ * right-hand column.
+ */
+const COMPACT_ROW =
+  'grid grid-cols-[28pt_minmax(0,1fr)_auto_30pt] items-baseline gap-x-(--yir-related) break-inside-avoid'
+
+function CompactRideRow({ ride }: { ride: ReviewRide }) {
+  return (
+    <li className={COMPACT_ROW}>
+      <time dateTime={ride.date} className={cn(TYPE.meta, 'whitespace-nowrap')}>
+        {formatRideDate(ride.date)}
+      </time>
+      <span className={cn(TYPE.body, 'min-w-0')}>{rideDisplayName(ride)}</span>
+      <span className={cn(TYPE.body, 'text-right whitespace-nowrap')}>
+        {formatKm(ride.distanceKm)} km
+      </span>
+      <span className={cn(TYPE.meta, 'text-right whitespace-nowrap')}>
+        {formatListTime(ride.minutes)}
+      </span>
+    </li>
+  )
+}
+
+interface RideRecordProps {
+  rides: readonly ReviewRide[]
+  /** One-line rows, for a season too long for the full row. */
+  compact?: boolean
+}
+
+export function RideRecord({ rides, compact = false }: RideRecordProps) {
   const cols = listColumns(rides)
+  const Row = compact ? CompactRideRow : RideRow
+  const gap = compact ? 'gap-(--yir-tight)' : 'gap-(--yir-row)'
   return (
     <section aria-labelledby="ride-record-heading" className={PART_BREAK}>
       <h2 id="ride-record-heading" className={TYPE.heading}>
         Ride record
       </h2>
-      <div className="mt-(--yir-related) flex flex-col gap-(--yir-row) sheet:grid sheet:grid-cols-2 sheet:gap-x-[30pt]">
+      <div
+        data-rows={compact ? 'compact' : 'full'}
+        className={cn(
+          'mt-(--yir-related) flex flex-col sheet:grid sheet:grid-cols-2 sheet:gap-x-[30pt]',
+          gap
+        )}
+      >
         {cols.map((col, i) => (
           // The columns continue one list in date order; the second carries on the numbering.
           <ol
             key={i}
             start={i === 0 ? undefined : cols[0].length + 1}
-            className="m-0 flex min-w-0 list-none flex-col gap-(--yir-row) p-0"
+            className={cn('m-0 flex min-w-0 list-none flex-col p-0', gap)}
           >
             {col.map((ride) => (
-              <RideRow key={ride.resultId} ride={ride} />
+              <Row key={ride.resultId} ride={ride} />
             ))}
           </ol>
         ))}

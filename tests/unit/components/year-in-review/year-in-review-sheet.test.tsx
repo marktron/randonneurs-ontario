@@ -256,6 +256,25 @@ describe('RideRecord', () => {
     expect(lists[1]).toHaveAttribute('start', '10')
   })
 
+  it('shows one line a ride in the compact form: date, name, distance and time, no outline or type', () => {
+    const { container } = render(<RideRecord rides={fred.rides} compact />)
+    expect(container.querySelector('[data-rows]')).toHaveAttribute('data-rows', 'compact')
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(18)
+    const row = screen.getByText('Much Ado About Nothing').closest('li')!
+    expect(within(row).getByText('Jul 11')).toBeInTheDocument()
+    expect(within(row).getByText('200 km')).toBeInTheDocument()
+    expect(within(row).getByText('12:20')).toBeInTheDocument()
+    expect(row.querySelector('svg')).toBeNull()
+    expect(within(row).queryByText(/Brevet/)).not.toBeInTheDocument()
+    expect(hasClasses(screen.getByText('Much Ado About Nothing'), TYPE.body)).toBe(true)
+  })
+
+  it('uses the full row unless told to be compact', () => {
+    const { container } = render(<RideRecord rides={fred.rides} />)
+    expect(container.querySelector('[data-rows]')).toHaveAttribute('data-rows', 'full')
+  })
+
   it('shows date, name, type and town, distance and time on each row', () => {
     render(<RideRecord rides={fred.rides} />)
     const row = screen.getByText('Much Ado About Nothing').closest('li')!
@@ -362,6 +381,8 @@ describe('YearInReviewSheet', () => {
     }
     rerender(<YearInReviewSheet review={long} />)
     expect(container.querySelector('article')).not.toHaveAttribute('data-one-page')
+    // Too long for the full row, so the ride record is compact.
+    expect(container.querySelector('[data-rows]')).toHaveAttribute('data-rows', 'compact')
   })
 
   it('reads as three parts: the summary, then the season and the ride record, each opened by a gap and no rule', () => {

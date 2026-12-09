@@ -139,11 +139,17 @@ layout, so the screen is a preview of the print.
 - **The timeline's axis** stops at 1200 km (`AXIS_CAP_KM`). A longer ride's
   bar is drawn at that height and the top gridline reads "1200+ km", so one
   very long ride does not flatten the rest of the season.
-- **Long seasons.** Two columns fit 18 rides with an awards line (Fred's
-  season fills the page, with the map at its 264 px minimum and the timeline
-  at 40 px). The sheet has a minimum height, not a fixed one, so
-  a longer season makes the sheet taller on screen and prints on two pages
-  instead of losing rows. There is no design yet for more rides.
+- **Long seasons.** The full row fits 18 rides with an awards line (Fred's
+  season fills the page, with the map near its 264 px minimum and the
+  timeline at 40 px). A season that does not fit with the full row uses the
+  compact row (`sheetLayout` returns `compact`, `RideRecord` takes it): one
+  line per ride with date, name, distance and time, 4 pt apart. The route
+  outline, ride type and start town are left out; an outline small enough
+  for a one-line row is unreadable. A name longer than 24 characters is
+  counted as wrapping. The compact row fits about 32 rides; 30 is the club record
+  for a season (Karl Caris, 2026). Past that the sheet has a minimum height,
+  not a fixed one, so the season makes the sheet taller on screen and prints
+  on two pages instead of losing rows.
 
 ### Screen, phone and print
 

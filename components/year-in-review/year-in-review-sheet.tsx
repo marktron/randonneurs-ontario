@@ -139,7 +139,7 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
           </div>
         </figure>
       </section>
-      <RideRecord rides={rides} />
+      <RideRecord rides={rides} compact={layout.compact} />
     </>
   )
 }
