@@ -12,22 +12,31 @@
  * - Narrow screens: the same parts in one column (map above the statistics,
  *   one list), the map scaled to the width and the timeline scrolling sideways.
  *
+ * The sheet reads as three parts: the summary (header, map, statistics), the
+ * season's timeline, and the ride record. The last two open with `PART_BREAK`
+ * (a larger gap and a hairline rule above the heading).
+ *
  * Type styles and the spacing scale are in ./typography.ts. The sheet has a
  * minimum height, not a fixed one, so a season too long for one page grows
- * instead of losing rows.
+ * instead of losing rows. In print it is zoomed to the page the browser lays
+ * out (app/year-in-review/year-in-review-print.css).
  */
 import { cn } from '@/lib/utils'
 import { buildSeasonMap, PAGE_MAP_OPTIONS } from '@/lib/year-in-review/map'
-import { CONTENT_WIDTH, MAP_WIDTH, sheetLayout } from '@/lib/year-in-review/layout'
+import { CONTENT_WIDTH, MAP_WIDTH, sheetLayout, TIMELINE_PLOT } from '@/lib/year-in-review/layout'
 import { longestRide, rideDisplayName, seasonTotals } from '@/lib/year-in-review/summary'
-import { buildTimeline, TIMELINE_PLOT_WIDTH } from '@/lib/year-in-review/timeline'
+import {
+  buildTimeline,
+  TIMELINE_PLOT_HEIGHT,
+  TIMELINE_PLOT_WIDTH,
+} from '@/lib/year-in-review/timeline'
 import type { ReviewRide, SeasonReview } from '@/lib/year-in-review/types'
 import { RideRecord } from './ride-record'
 import { ReviewHeader } from './review-header'
 import { SeasonMapLegend, SeasonMapSvg } from './season-map'
 import { SeasonOverview } from './season-overview'
 import { SeasonTimelineSvg } from './season-timeline'
-import { SHEET_GRID, SPACE_VARS, TYPE } from './typography'
+import { PART_BREAK, SHEET_GRID, SPACE_VARS, TYPE } from './typography'
 
 const DEVIL_WEEK_AWARD = 'Completed Devil Week'
 
@@ -45,7 +54,7 @@ export function YearInReviewSheet({ review }: { review: SeasonReview }) {
       {longest ? (
         <SeasonBody review={review} longest={longest} />
       ) : (
-        <p className={cn(TYPE.body, 'mt-(--yir-header) max-w-prose')}>
+        <p className={cn(TYPE.body, 'mt-(--yir-section) max-w-prose')}>
           No completed rides in {year}. This page fills in once a {year} ride has a finished result.
         </p>
       )}
@@ -73,14 +82,16 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
     year,
     longest,
     devilWeekCompleted: awards.includes(DEVIL_WEEK_AWARD),
-    extraHeight: layout.timelineExtra * timelineUnit,
+    // The model's plot is TIMELINE_PLOT_HEIGHT units tall; draw it TIMELINE_PLOT
+    // px tall on the sheet, plus whatever a short season leaves spare.
+    extraHeight: (TIMELINE_PLOT + layout.timelineExtra) * timelineUnit - TIMELINE_PLOT_HEIGHT,
   })
 
   return (
     <>
       <section
         aria-label="Season overview"
-        className={cn('mt-(--yir-header) flex flex-col gap-(--yir-section)', SHEET_GRID)}
+        className={cn('mt-(--yir-section) flex flex-col gap-(--yir-section)', SHEET_GRID)}
       >
         <div className="min-w-0 sheet:col-span-4" style={{ maxWidth: MAP_WIDTH }}>
           <figure className="m-0 overflow-hidden rounded-[2px] [&>svg]:h-auto [&>svg]:w-full">
@@ -95,7 +106,7 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
           <SeasonOverview totals={seasonTotals(rides)} longest={longest} />
         </div>
       </section>
-      <section aria-labelledby="season-timeline-heading" className="mt-(--yir-section)">
+      <section aria-labelledby="season-timeline-heading" className={PART_BREAK}>
         <h2 id="season-timeline-heading" className={TYPE.heading}>
           The season
         </h2>

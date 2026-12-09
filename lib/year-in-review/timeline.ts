@@ -28,6 +28,10 @@ const YT = 26
 const BASE_YB = 92
 /** Width of the plot, which is all the sheet draws. */
 export const TIMELINE_PLOT_WIDTH = X1 - X0
+/** Height of the plot (top gridline to baseline) at `extraHeight` 0, in drawing units. */
+export const TIMELINE_PLOT_HEIGHT = BASE_YB - YT
+/** The plot never gets shorter than this, however negative `extraHeight` is. */
+export const TIMELINE_MIN_PLOT_HEIGHT = 24
 /** Candidate gridline steps in km, smallest first. The first giving at most three steps wins. */
 const STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
 /**
@@ -93,8 +97,10 @@ export interface TimelineInput {
   /** True when the rider completed Devil Week this season. */
   devilWeekCompleted: boolean
   /**
-   * Extra plot height in drawing units, for a short season with room to
-   * spare on the sheet. Bars and gridlines stretch; text does not.
+   * Plot height added in drawing units: positive makes the plot taller,
+   * negative shorter (down to `TIMELINE_MIN_PLOT_HEIGHT`). Bars and
+   * gridlines stretch; text does not. The sheet uses it to draw a compact
+   * plot and to give a short season's spare height to the chart.
    */
   extraHeight?: number
 }
@@ -125,7 +131,8 @@ export function buildTimeline({
   devilWeekCompleted,
   extraHeight = 0,
 }: TimelineInput): TimelineModel {
-  const YB = BASE_YB + Math.max(0, extraHeight)
+  const extra = Math.max(TIMELINE_MIN_PLOT_HEIGHT - TIMELINE_PLOT_HEIGHT, extraHeight)
+  const YB = BASE_YB + extra
   const span = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000
   const fx = (date: string) => X0 + ((dayOfYear(date, year) + 0.5) / span) * (X1 - X0)
 
@@ -218,7 +225,7 @@ export function buildTimeline({
 
   return {
     width: TIMELINE_WIDTH,
-    height: TIMELINE_HEIGHT + Math.max(0, extraHeight),
+    height: TIMELINE_HEIGHT + extra,
     top,
     gridlines,
     months,

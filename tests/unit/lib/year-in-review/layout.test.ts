@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CONTENT_HEIGHT,
   CONTENT_WIDTH,
   GRID_COLUMN,
   GRID_GUTTER,
@@ -11,6 +12,7 @@ import {
   MAP_MIN_HEIGHT,
   MAP_WIDTH,
   SHEET_MARGIN,
+  sheetContentHeight,
   sheetLayout,
 } from '@/lib/year-in-review/layout'
 
@@ -68,6 +70,34 @@ describe('sheetLayout', () => {
       hasAwards: true,
     }).mapHeight
     expect(long).toBeLessThan(short)
+  })
+
+  it('fits an 18 ride season with an awards line on one page, the tightest season with a design', () => {
+    const input = { names: names(18, 'Autumnal Equinox Audax'), hasAwards: true }
+    const layout = sheetLayout(input)
+    // Next to nothing to spare: the map stays at (about) its minimum and the timeline compact.
+    expect(layout.mapHeight).toBeGreaterThanOrEqual(MAP_MIN_HEIGHT)
+    expect(layout.mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 4)
+    expect(layout.timelineExtra).toBe(0)
+    expect(sheetContentHeight(input, layout)).toBeLessThanOrEqual(CONTENT_HEIGHT)
+  })
+
+  it('does not fit 20 rides with an awards line on one page, so the measured heights add up', () => {
+    const input = { names: names(20), hasAwards: true }
+    expect(sheetContentHeight(input, sheetLayout(input))).toBeGreaterThan(CONTENT_HEIGHT)
+  })
+
+  it('fills the page exactly when there is spare room, up to the caps', () => {
+    for (let n = 1; n <= 18; n++) {
+      const input = { names: names(n), hasAwards: n % 2 === 0 }
+      const layout = sheetLayout(input)
+      const height = sheetContentHeight(input, layout)
+      expect(height).toBeLessThanOrEqual(CONTENT_HEIGHT)
+      const capped =
+        layout.mapHeight === MAP_MAX_HEIGHT && layout.timelineExtra === TIMELINE_MAX_EXTRA
+      // Below the caps the spare room is used up, to within rounding and the slack.
+      if (!capped) expect(CONTENT_HEIGHT - height).toBeLessThan(6)
+    }
   })
 
   it('never shrinks the map below its minimum when there is no spare room', () => {

@@ -4,9 +4,11 @@
  * Each row has four alignment points, the same in both columns: date, route
  * outline (or the flèche arrow, or a dashed placeholder when the route line is
  * missing), name over ride type and start town (a flèche shows its team), and
- * distance over time, right-aligned. No rules between rows: alignment and
- * a 4 pt gap set them apart (8 pt does not leave room for an 18 ride season
- * on one page). Names wrap to a second line rather than being cut.
+ * distance over time, right-aligned. Name and distance are primary (`body`);
+ * date, type and town, and time are secondary (`meta`). No rules between
+ * rows: alignment and the 6 pt `row` gap set them apart (8 pt does not leave
+ * room for an 18 ride season on one page). Names wrap to a second line rather
+ * than being cut.
  */
 import { cn } from '@/lib/utils'
 import { listColumns } from '@/lib/year-in-review/layout'
@@ -19,7 +21,7 @@ import {
 } from '@/lib/year-in-review/summary'
 import type { ReviewRide } from '@/lib/year-in-review/types'
 import { RouteGlyph } from './route-glyph'
-import { TYPE } from './typography'
+import { PART_BREAK, TYPE } from './typography'
 
 /** The outline's box in a row. Every outline is centred in a box this size. */
 export const ROW_GLYPH = { width: 40, height: 28 } as const
@@ -46,7 +48,7 @@ function RideRow({ ride }: { ride: ReviewRide }) {
         <span className={cn(TYPE.meta, 'block')}>{rideSubtitle(ride)}</span>
       </span>
       <span className="text-right whitespace-nowrap">
-        <span className={cn(TYPE.meta, 'block')}>{formatKm(ride.distanceKm)} km</span>
+        <span className={cn(TYPE.body, 'block')}>{formatKm(ride.distanceKm)} km</span>
         <span className={cn(TYPE.meta, 'block')}>{formatListTime(ride.minutes)}</span>
       </span>
     </li>
@@ -56,17 +58,17 @@ function RideRow({ ride }: { ride: ReviewRide }) {
 export function RideRecord({ rides }: { rides: readonly ReviewRide[] }) {
   const cols = listColumns(rides)
   return (
-    <section aria-labelledby="ride-record-heading" className="mt-(--yir-section)">
+    <section aria-labelledby="ride-record-heading" className={PART_BREAK}>
       <h2 id="ride-record-heading" className={TYPE.heading}>
         Ride record
       </h2>
-      <div className="mt-(--yir-related) flex flex-col gap-(--yir-tight) sheet:grid sheet:grid-cols-2 sheet:gap-x-[30pt]">
+      <div className="mt-(--yir-related) flex flex-col gap-(--yir-row) sheet:grid sheet:grid-cols-2 sheet:gap-x-[30pt]">
         {cols.map((col, i) => (
           // The columns continue one list in date order; the second carries on the numbering.
           <ol
             key={i}
             start={i === 0 ? undefined : cols[0].length + 1}
-            className="m-0 flex min-w-0 list-none flex-col gap-(--yir-tight) p-0"
+            className="m-0 flex min-w-0 list-none flex-col gap-(--yir-row) p-0"
           >
             {col.map((ride) => (
               <RideRow key={ride.resultId} ride={ride} />

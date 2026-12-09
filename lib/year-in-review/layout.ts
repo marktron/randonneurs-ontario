@@ -9,10 +9,11 @@
  * timeline all six. The heights below are the rendered heights of each part
  * as built in components/year-in-review/, measured in Chromium.
  *
- * The map grows from `MAP_MIN_HEIGHT` towards `MAP_MAX_HEIGHT` with whatever
- * height the ride record leaves free. Height still free after that goes to
- * the timeline's plot, up to `TIMELINE_MAX_EXTRA`, so a short season gets a
- * larger map and chart rather than an empty foot of the page. The statistics
+ * The timeline's plot is a compact `TIMELINE_PLOT` px. The map grows from
+ * `MAP_MIN_HEIGHT` towards `MAP_MAX_HEIGHT` with whatever height the ride
+ * record leaves free. Height still free after that goes to the timeline's
+ * plot, up to `TIMELINE_MAX_EXTRA`, so a short season gets a larger map and
+ * a little more chart rather than an empty foot of the page. The statistics
  * panel keeps its natural height, top-aligned with the map. The ride record
  * always uses two columns, filled first column first, with a 30 pt gutter
  * between them (wider than the grid's, to part one column's times from the
@@ -43,31 +44,39 @@ export const MAP_MIN_HEIGHT = 264
  * panel looks stranded next to the map.
  */
 export const MAP_MAX_HEIGHT = 340
-/** How much taller the timeline's plot can get, in px on the sheet. */
-export const TIMELINE_MAX_EXTRA = 104
+/**
+ * The timeline's plot (top gridline to baseline) on the sheet, in px. Compact
+ * on purpose: the chart is a summary of the season's rhythm, and the height
+ * goes to the map and the ride record instead.
+ */
+export const TIMELINE_PLOT = 40
+/** How much taller the timeline's plot can get on a short season, in px on the sheet. */
+export const TIMELINE_MAX_EXTRA = 40
 
 /**
- * Rendered heights in px, measured on the sheet in Chromium. Header without
- * the awards line, and the awards line with the 8 pt above it; the 24 pt gap
- * under the header; the legend with the 8 pt above it; the timeline section
- * (heading, 8 pt, drawing) with the 20 pt gap above it; the ride record
- * heading with the 20 pt above it and 8 pt below.
+ * Rendered heights in px, measured on the sheet in Chromium on 2026-12-09.
+ * Header without the awards line, and the awards line with the 8 pt above
+ * it; the 16 pt gap under the header; the legend with the 8 pt above it; the
+ * timeline part without its plot (24 pt gap, rule, 4 pt, heading, 8 pt, the
+ * labels above the plot and the month row below it); the ride record's
+ * opening (24 pt gap, rule, 4 pt, heading, 8 pt).
  */
-const HEADER = 63.4
+const HEADER = 73.33
 const AWARDS_LINE = 26
-const HEADER_GAP = 32
-const LEGEND = 24.7
-const TIMELINE_SECTION = 171
-const LIST_HEADING = 50.7
-/** One ride record row (name line and type line), a second name line when the name wraps, and the 4 pt gap between rows. */
+const HEADER_GAP = 21.33
+const LEGEND = 24.66
+const TIMELINE_SECTION = 103.8
+const LIST_HEADING = 63.65
+/** One ride record row (name line and type line), a second name line when the name wraps, and the 6 pt gap between rows. */
 export const LIST_ROW_HEIGHT = 29.33
 const NAME_LINE = 15.33
-const ROW_GAP = 5.33
+const ROW_GAP = 8
 /**
  * A name longer than this many characters is taken to wrap to a second line
- * in a ride record column (about 185 px of 9.5 pt medium sans).
+ * in a ride record column (about 170 px of 10 pt semibold sans, at up to
+ * 7.5 px a character).
  */
-export const LONG_NAME_CHARS = 26
+export const LONG_NAME_CHARS = 24
 /** Room kept free at the foot of the page so rounding never pushes a row onto a second sheet. */
 const SLACK = 4
 
@@ -93,21 +102,34 @@ function columnHeight(names: readonly string[]): number {
   return names.length * LIST_ROW_HEIGHT + wrapped * NAME_LINE + (names.length - 1) * ROW_GAP
 }
 
-export function sheetLayout({ names, hasAwards, hasLegend = true }: SheetLayoutInput): SheetLayout {
+/** Height of everything on the sheet but the map and the timeline's plot. */
+function fixedHeight({ names, hasAwards, hasLegend = true }: SheetLayoutInput): number {
   const list = Math.max(...listColumns(names).map(columnHeight), 0)
-  const used =
+  return (
     HEADER +
     (hasAwards ? AWARDS_LINE : 0) +
     HEADER_GAP +
-    MAP_MIN_HEIGHT +
     (hasLegend ? LEGEND : 0) +
     TIMELINE_SECTION +
     LIST_HEADING +
     list
+  )
+}
+
+export function sheetLayout(input: SheetLayoutInput): SheetLayout {
+  const used = fixedHeight(input) + MAP_MIN_HEIGHT + TIMELINE_PLOT
   const spare = Math.max(0, CONTENT_HEIGHT - SLACK - used)
   const mapHeight = Math.floor(Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare))
   const left = spare - (mapHeight - MAP_MIN_HEIGHT)
   return { mapHeight, timelineExtra: Math.floor(Math.min(TIMELINE_MAX_EXTRA, Math.max(0, left))) }
+}
+
+/**
+ * The content height the sheet takes for this season and layout, in px, from
+ * the measured heights above. One page holds `CONTENT_HEIGHT`.
+ */
+export function sheetContentHeight(input: SheetLayoutInput, layout: SheetLayout): number {
+  return fixedHeight(input) + layout.mapHeight + TIMELINE_PLOT + layout.timelineExtra
 }
 
 /** Rides split into the two ride record columns, filling the first column first, in date order. */

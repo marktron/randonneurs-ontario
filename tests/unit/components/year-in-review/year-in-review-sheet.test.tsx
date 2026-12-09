@@ -7,6 +7,13 @@ import { RideRecord } from '@/components/year-in-review/ride-record'
 import { ReviewHeader } from '@/components/year-in-review/review-header'
 import { SeasonOverview } from '@/components/year-in-review/season-overview'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
+import {
+  AWARDS_INK,
+  META_SIZE_PT,
+  PART_BREAK,
+  SPACE_PT,
+  TYPE,
+} from '@/components/year-in-review/typography'
 import { MAP_MAX_HEIGHT, MAP_MIN_HEIGHT } from '@/lib/year-in-review/layout'
 import { awardLines, longestRide, seasonTotals } from '@/lib/year-in-review/summary'
 import type { ReviewRide, SeasonReview } from '@/lib/year-in-review/types'
@@ -18,6 +25,59 @@ vi.mock('next/image', () => ({
     <img src={src} alt={alt} />
   ),
 }))
+
+/** True when the element carries every class of `classes` (a type style, say). */
+function hasClasses(el: Element, classes: string): boolean {
+  return classes
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((c) => el.classList.contains(c))
+}
+
+/** WCAG contrast of a #rrggbb colour against white. */
+function contrastOnWhite(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+}
+
+describe('type and spacing', () => {
+  const points = (classes: string) =>
+    [...classes.matchAll(/text-\[([\d.]+)pt\]/g)].map((m) => Number(m[1]))
+
+  it('has six type styles and none prints under 8 pt', () => {
+    expect(Object.keys(TYPE)).toHaveLength(6)
+    for (const style of Object.values(TYPE)) {
+      for (const size of points(style)) expect(size).toBeGreaterThanOrEqual(8)
+    }
+  })
+
+  it('sets the timeline text at the meta size', () => {
+    expect(points(TYPE.meta)).toEqual([META_SIZE_PT])
+  })
+
+  it('sets secondary text in the muted grey and primary text in ink', () => {
+    expect(TYPE.meta).toMatch(/\btext-muted-foreground\b/)
+    for (const style of [TYPE.display, TYPE.hero, TYPE.stat, TYPE.heading, TYPE.body]) {
+      expect(style).not.toMatch(/text-muted-foreground/)
+      expect(style).toMatch(/\btext-neutral-800\b/)
+    }
+  })
+
+  it('sets the awards colour at 4.5:1 or better on white', () => {
+    const hex = AWARDS_INK.match(/#[0-9a-f]{6}/i)![0]
+    expect(contrastOnWhite(hex)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('spaces the parts further apart than anything inside a part', () => {
+    const steps = Object.values(SPACE_PT)
+    expect(steps).toEqual([...steps].sort((a, b) => a - b))
+    expect(Math.max(...steps)).toBe(SPACE_PT.part)
+    expect(SPACE_PT.part).toBeGreaterThan(SPACE_PT.section)
+  })
+})
 
 /** The fixture as the loader returns it: award titles already counted. */
 function review(slug: FixtureRiderSlug): SeasonReview {
@@ -69,6 +129,32 @@ describe('ReviewHeader', () => {
       '·Ontario Rover',
     ])
     expect(list.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2)
+  })
+
+  it('sets the name in the display style', () => {
+    render(<ReviewHeader name="Fred Chagnon" year={2026} riderNumber={833} awards={[]} />)
+    expect(hasClasses(screen.getByRole('heading', { level: 1 }), TYPE.display)).toBe(true)
+  })
+
+  it('sets the awards line in the body style and the awards colour, with muted separators', () => {
+    render(
+      <ReviewHeader
+        name="Fred Chagnon"
+        year={2026}
+        riderNumber={833}
+        awards={['Super Randonneur × 2', 'O-5000']}
+      />
+    )
+    const list = screen.getByRole('list', { name: 'Awards' })
+    // The body style with its ink swapped for the awards colour.
+    expect(hasClasses(list, TYPE.body.replace('text-neutral-800', ''))).toBe(true)
+    expect(list).toHaveClass(AWARDS_INK)
+    expect(list).not.toHaveClass('text-neutral-800')
+    const dot = list.querySelector('[aria-hidden="true"]')!
+    expect(dot).toHaveClass('text-muted-foreground')
+    // An award never breaks across lines; the line may break after a dot.
+    expect(within(list).getByText('O-5000')).toHaveClass('whitespace-nowrap')
+    expect(list.querySelector('wbr')).not.toBeNull()
   })
 
   it('has no awards line when the rider has no awards', () => {
@@ -194,6 +280,24 @@ describe('RideRecord', () => {
     expect(row.querySelector('svg')).toHaveAttribute('data-glyph', 'route')
   })
 
+  it('sets name and distance as primary text, date, type and town and time as secondary', () => {
+    render(<RideRecord rides={fred.rides} />)
+    const row = screen.getByText('Much Ado About Nothing').closest('li')!
+    const primary = ['Much Ado About Nothing', '200 km']
+    const secondary = ['Jul 11', 'Brevet · London', '12:20']
+    for (const text of primary) {
+      expect(hasClasses(within(row).getByText(text), TYPE.body)).toBe(true)
+    }
+    for (const text of secondary) {
+      expect(hasClasses(within(row).getByText(text), TYPE.meta)).toBe(true)
+    }
+  })
+
+  it('sets the rows the row gap apart', () => {
+    render(<RideRecord rides={fred.rides} />)
+    for (const list of screen.getAllByRole('list')) expect(list).toHaveClass('gap-(--yir-row)')
+  })
+
   it('shows the flèche with its dashed arrow and team name', () => {
     render(<RideRecord rides={fred.rides} />)
     const row = screen.getByText('Flèche/Trace').closest('li')!
@@ -260,6 +364,23 @@ describe('YearInReviewSheet', () => {
     expect(season.className).toBe(record.className)
     const section = season.closest('section')!
     expect(within(section).getByRole('region', { name: 'Season timeline' })).toBeInTheDocument()
+  })
+
+  it('reads as three parts: the summary, then the season and the ride record, each opened by a rule', () => {
+    const { container } = render(<YearInReviewSheet review={review('fred-chagnon')} />)
+    const sections = [...container.querySelectorAll('article > section')]
+    expect(
+      sections.map((s) => s.getAttribute('aria-label') ?? s.getAttribute('aria-labelledby'))
+    ).toEqual(['Season overview', 'season-timeline-heading', 'ride-record-heading'])
+    const [summary, season, record] = sections
+    expect(summary.className).not.toMatch(/\bborder/)
+    expect(summary).not.toHaveClass('mt-(--yir-part)')
+    for (const part of [season, record]) {
+      expect(hasClasses(part, PART_BREAK)).toBe(true)
+      expect(part).toHaveClass('border-t')
+      expect(part.firstElementChild!.tagName).toBe('H2')
+      expect(hasClasses(part.firstElementChild!, TYPE.heading)).toBe(true)
+    }
   })
 
   it('gives a short season a taller map and keeps its ride record in two columns', () => {

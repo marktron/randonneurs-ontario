@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { classOf } from '@/lib/year-in-review/summary'
-import { buildTimeline, type TimelineRide } from '@/lib/year-in-review/timeline'
+import {
+  buildTimeline,
+  TIMELINE_MIN_PLOT_HEIGHT,
+  TIMELINE_PLOT_HEIGHT,
+  type TimelineRide,
+} from '@/lib/year-in-review/timeline'
 
 function ride(date: string, km: number, extra: Partial<TimelineRide> = {}): TimelineRide {
   return {
@@ -165,5 +170,19 @@ describe('buildTimeline', () => {
     expect(tall.bars[1].height).toBe(plain.bars[1].height + 50)
     // Its label stays above the bar.
     expect(tall.annotations[0].y).toBe(plain.annotations[0].y)
+  })
+
+  it('shortens the plot for a negative extra height, but never below its minimum', () => {
+    const rides = [ride('2026-05-02', 200), ride('2026-09-26', 400)]
+    const args = { rides, year: 2026, longest: rides[1], devilWeekCompleted: false }
+    const plain = buildTimeline(args)
+    const short = buildTimeline({ ...args, extraHeight: -20 })
+    expect(short.plot.yBottom - short.plot.yTop).toBe(TIMELINE_PLOT_HEIGHT - 20)
+    expect(short.height).toBe(plain.height - 20)
+    // The longest bar still spans the whole plot.
+    expect(short.bars[1].height).toBeCloseTo(short.plot.yBottom - short.plot.yTop, 1)
+    const floor = buildTimeline({ ...args, extraHeight: -1000 })
+    expect(floor.plot.yBottom - floor.plot.yTop).toBe(TIMELINE_MIN_PLOT_HEIGHT)
+    expect(floor.bars.every((b) => b.height > 0)).toBe(true)
   })
 })

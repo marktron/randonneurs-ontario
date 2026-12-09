@@ -14,8 +14,8 @@ import { CONTENT_WIDTH } from '@/lib/year-in-review/layout'
 import type { TimelineModel } from '@/lib/year-in-review/timeline'
 import { META_SIZE_PT, PX_PER_PT } from './typography'
 
-/** Gridlines: hairlines, light enough to sit behind the bars. */
-const GRID = '#e3e6ea'
+/** Gridlines: hairlines, light enough to sit well behind the bars. */
+const GRID = '#eceef1'
 /** The zero line, a step darker so the bars stand on something. */
 const BASELINE = '#c3c8cf'
 const SANS = "var(--font-sans, 'Noto Sans'), system-ui, sans-serif"
@@ -28,8 +28,9 @@ export function SeasonTimelineSvg({ model }: { model: TimelineModel }) {
   const fontSize = Number((META_SIZE_PT * PX_PER_PT * unit).toFixed(2))
   const ascent = fontSize * 0.8
   const topGrid = model.gridlines[0]?.y ?? plot.yTop
+  // Crop to the highest text: the top gridline's label or an annotation.
   const top = Math.floor(
-    Math.min(model.top, topGrid - 3 - ascent, ...model.annotations.map((a) => a.y - ascent)) - 1
+    Math.min(topGrid - 3 - ascent, ...model.annotations.map((a) => a.y - ascent)) - 1
   )
   const monthBaseline = plot.yBottom + 4 + fontSize
   const bottom = Math.ceil(monthBaseline + fontSize * 0.3)

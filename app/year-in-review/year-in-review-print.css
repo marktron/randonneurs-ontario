@@ -12,9 +12,17 @@
   margin: 0;
 }
 
-/* Landscape: shrink the portrait sheet to the height of the page. */
-@media print and (orientation: landscape) {
+/*
+ * Fit the 816 x 1056 sheet to the page the browser lays out. `100vw` and
+ * `100vh` are the page box in print; `tan(atan2(a, b))` turns the ratio of two
+ * lengths into a number. Chromium lays Letter portrait out at 816 px wide, so
+ * the zoom is 1. WebKit (Safari) lays the page out about 1.25 times wider and
+ * scales the result to 80%, and the zoom of about 1.25 cancels that. In
+ * landscape the height ratio is the smaller one, so the sheet shrinks to the
+ * height of the page.
+ */
+@media print {
   .year-in-review-sheet {
-    zoom: 0.77;
+    zoom: min(tan(atan2(100vw, 816px)), tan(atan2(100vh, 1056px)));
   }
 }

@@ -51,10 +51,11 @@ Pure parts in `lib/year-in-review/`: `timeline.ts` (port of `timeline` in
 rules below), and `formatRideDate`, `formatKm`, `rideDisplayName` and
 `rideSubtitle` in `summary.ts`.
 
-Colours follow `docs/plans/year-in-review-reference/boards/page-fred-chagnon.html`
-(`text-foreground` is the board's `#404040`, `text-muted-foreground` its
-`#6a7282`, 4.8:1 on white, `border-border` its `#e5e7eb`). The layout and type
-were reset on 2026-12-08 to the grid and styles below.
+Colours: primary text is `text-neutral-800` (`#262626`), secondary text
+`text-muted-foreground` (`#6a7282`, 4.8:1 on white), rules `border-border`
+(`#e5e7eb`). The awards line is the blue of the club logo, `#105e9e` (6.7:1 on
+white). The layout and type were reset on 2026-12-08 to the grid below, and
+the type made larger and stronger on 2026-12-09.
 
 ### Page typography and grid
 
@@ -72,38 +73,51 @@ layout, so the screen is a preview of the print.
 - **Type** (`TYPE` in `components/year-in-review/typography.ts`). Six styles
   and nothing else:
 
-  | Style     | Set in                               | Used for                                                              |
-  | --------- | ------------------------------------ | --------------------------------------------------------------------- |
-  | `display` | Serif 32 pt (26 pt on phones)        | The rider's name.                                                     |
-  | `hero`    | Serif 52 pt (44 pt from 10,000 km)   | Total distance.                                                       |
-  | `stat`    | Serif 18 pt                          | Rides, elapsed time, the longest ride's km, the unit after the total. |
-  | `heading` | Sans 8 pt semibold, uppercase, 0.1em | Eyebrow, "Total distance", "Longest brevet", section headings.        |
-  | `body`    | Sans 9.5 pt medium                   | Ride names, the awards line.                                          |
-  | `meta`    | Sans 8.5 pt, muted                   | Dates, ride type and town, km and times, chart labels, legend.        |
+  | Style     | Set in                                        | Used for                                                               |
+  | --------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+  | `display` | Serif 40 pt, leading 1 (26 pt on phones), ink | The rider's name.                                                      |
+  | `hero`    | Serif 52 pt (44 pt from 10,000 km), ink       | Total distance.                                                        |
+  | `stat`    | Serif 18 pt, ink                              | Rides, elapsed time, the longest ride's km, the unit after the total.  |
+  | `heading` | Sans 9 pt semibold, uppercase, 0.08em, ink    | Eyebrow, "Total distance", "Longest brevet", section headings.         |
+  | `body`    | Sans 10 pt semibold, ink                      | Ride names and distances, the longest ride's name, the awards line.    |
+  | `meta`    | Sans 9 pt regular, muted grey                 | Dates, ride type and town, times, figure labels, chart labels, legend. |
 
-  Every distance and time uses tabular numerals. The timeline sets its text
-  in SVG units that print at the `meta` size when the drawing is the content
-  width (`META_SIZE_PT`). Map lettering (italic serif lake names, town labels)
+  Primary and secondary text differ in weight and colour: ink and semibold
+  against grey and regular. The awards line is `body` in the logo blue
+  (`AWARDS_INK`), with grey separators; it is not a seventh style. Every
+  distance and time uses tabular numerals. The timeline sets its text in SVG
+  units that print at the `meta` size when the drawing is the content width
+  (`META_SIZE_PT`). Map lettering (italic serif lake names, town labels)
   belongs to the map and is outside these six.
 
+- **Three parts.** The sheet reads as a summary (header, map, statistics),
+  the season ("The season" timeline) and the record ("Ride record"). The
+  last two open with `PART_BREAK`: the 24 pt `part` gap, a full-width
+  hairline, 4 pt, then the heading. Nothing inside a part is spaced as far
+  apart.
 - **Spacing** (`SPACE_PT`, set on the sheet as `--yir-*` custom properties and
   used as `mt-(--yir-section)` and so on). `tight` 4 pt for closely related
-  text and between ride record rows, `related` 8 pt between related parts
-  (map and legend, a heading and its content), `inside` 12 pt between groups
-  inside a part, `section` 20 pt between major sections, `header` 24 pt from
-  the header to the map. There are no flexible gaps.
-- **Rules.** One, in the statistics panel above the longest ride. The ride
-  record has no rules between rows.
+  text (a figure and its label, a rule and the heading under it), `row` 6 pt
+  between ride record rows, `related` 8 pt between related parts (map and
+  legend, a heading and its content), `inside` 12 pt between groups inside a
+  part, `section` 16 pt from the header to the map and statistics, `part`
+  24 pt between the three parts. There are no flexible gaps.
+- **Rules.** One above each of the two part headings, and one in the
+  statistics panel above the longest ride. The ride record has no rules
+  between rows.
 
 ### Layout rules
 
 - **Map and timeline height** (`sheetLayout` in `lib/year-in-review/layout.ts`).
-  The map grows from 264 px towards 340 px with whatever height the ride
-  record leaves free. Height still free after that makes the timeline's plot
-  taller, by up to 104 px (`extraHeight` on `buildTimeline`; bars and grid
-  stretch, text does not). The heights it adds up are measured from the
-  rendered sheet; change them when the type or spacing changes. A name longer
-  than 26 characters is counted as wrapping to a second line. The statistics
+  The timeline's plot is a compact 40 px (`TIMELINE_PLOT`; `buildTimeline`
+  takes a negative `extraHeight` to draw it shorter than generate.py's). The
+  map grows from 264 px towards 340 px with whatever height the ride record
+  leaves free. Height still free after that makes the timeline's plot
+  taller, by up to 40 px (bars and grid stretch, text does not). The heights
+  it adds up are measured from the rendered sheet; change them when the type
+  or spacing changes, and `sheetContentHeight` plus its tests check that an
+  18 ride season with awards still fits. A name longer than 24 characters is
+  counted as wrapping to a second line. The statistics
   panel is top-aligned with the map and keeps its natural height. The map cap
   keeps the map from standing much taller than the panel, which left a hole
   beside it on short seasons.
@@ -118,7 +132,8 @@ layout, so the screen is a preview of the print.
   "Devil Week · Grimsby" instead of "Brevet · Grimsby" (`rideDisplayName`,
   `rideSubtitle`). The stored name is unchanged.
 - **Long seasons.** Two columns fit 18 rides with an awards line (Fred's
-  season fills the page). The sheet has a minimum height, not a fixed one, so
+  season fills the page, with the map at its 264 px minimum and the timeline
+  at 40 px). The sheet has a minimum height, not a fixed one, so
   a longer season makes the sheet taller on screen and prints on two pages
   instead of losing rows. There is no design yet for more rides.
 
@@ -130,18 +145,32 @@ layout, so the screen is a preview of the print.
 - Narrower screens get a reflow, not a scaled-down sheet: smaller logo and
   name, map above the statistics, one list. The map scales to the width. The
   timeline keeps a readable size (656 px minimum) and scrolls sideways inside
-  a focusable region.
-- Print: `app/year-in-review/year-in-review-print.css`, loaded only by
-  `app/year-in-review/layout.tsx`, sets `@page { margin: 0 }`. The sheet keeps
-  its own 0.55 in padding, and with no page margin the browser has no room
-  to print its header and footer, which would otherwise print the URL with the
-  key. There is no `@page size` rule (see `docs/calendar-views.md`,
-  "Printing"). Colours print because the sheet sets `print-color-adjust:
-exact`. In landscape the sheet is zoomed to 0.77 so it still fits one page.
-  The page wrapper's side padding is forced off in print (`print:p-0!`):
-  without it the 816 px sheet plus padding was wider than the page and the
-  browser shrank the whole sheet to fit.
-  The root layout adds no visible chrome, so only the toolbar needs hiding.
+  a focusable region. The awards line breaks only after a separator.
+
+### Printing
+
+`app/year-in-review/year-in-review-print.css`, loaded only by
+`app/year-in-review/layout.tsx`, holds the print rules.
+
+- `@page { margin: 0 }`. The sheet keeps its own 0.55 in padding, and with no
+  page margin the browser has no room to print its header and footer, which
+  would otherwise print the URL with the key. There is no `@page size` rule
+  (see `docs/calendar-views.md`, "Printing"). Colours print because the sheet
+  sets `print-color-adjust: exact`.
+- The sheet is zoomed to the page the browser lays out:
+  `zoom: min(tan(atan2(100vw, 816px)), tan(atan2(100vh, 1056px)))`.
+  `tan(atan2(a, b))` turns two lengths into a plain number. Browsers do not
+  all lay a printed page out at 816 px. Chromium does, so the zoom is 1 and
+  the page prints at true size. WebKit (Safari) lays it out about 1.25 times
+  wider (about 1020 px for Letter) and scales the result to 80%, which
+  printed the fixed sheet at 80% with wide side margins; the zoom of about
+  1.25 cancels that. In landscape the height ratio is the smaller (about
+  0.77), so the sheet shrinks to fit one page. A browser that ignores
+  `@page { margin: 0 }` and adds its own margins gets a sheet zoomed down to
+  the narrower page: one page, smaller type.
+- The page wrapper's side padding is forced off in print (`print:p-0!`), so
+  nothing is wider than the page. The root layout adds no visible chrome, so
+  only the toolbar needs hiding.
 
 ## Loader
 
@@ -276,7 +305,9 @@ finishes only its own four. Run `npx tsx scripts/seed-year-in-review-local.ts
    preview, or a throwaway Playwright script run from the repo root that calls
    `page.emulateMedia({ media: 'print' })` and `page.pdf({ format: 'Letter' })`
    and counts `/Type /Page` entries in the PDF. Both riders print on one page,
-   portrait and landscape.
+   portrait and landscape. To imitate Safari's wider print layout in
+   Chromium, print to `{ width: '10.625in', height: '13.75in' }`: the sheet
+   should fill that page edge to edge at 1.25 times the size.
 
 ## Tests
 

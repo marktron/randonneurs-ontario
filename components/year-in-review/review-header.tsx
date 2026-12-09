@@ -2,11 +2,12 @@
  * Year in review header. On the left edge: the eyebrow with season and rider
  * number, the rider's name, and the season's awards as one line of plain text
  * separated by middle dots (no awards line when the rider has none). The club
- * logo sits in the top-right corner.
+ * logo sits in the top-right corner. The awards line is the body style in the
+ * club logo's blue, with muted separators.
  */
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
-import { TYPE } from './typography'
+import { AWARDS_INK, TYPE } from './typography'
 
 interface ReviewHeaderProps {
   name: string
@@ -26,15 +27,25 @@ export function ReviewHeader({ name, year, riderNumber, awards }: ReviewHeaderPr
         </p>
         <h1 className={cn(TYPE.display, 'mt-(--yir-tight)')}>{name}</h1>
         {awards.length > 0 && (
-          <ul aria-label="Awards" className={cn(TYPE.body, 'mt-(--yir-related) list-none p-0')}>
+          <ul
+            aria-label="Awards"
+            className={cn(TYPE.body, AWARDS_INK, 'mt-(--yir-related) list-none p-0')}
+          >
             {awards.map((award, i) => (
               <li key={award} className="inline">
                 {i > 0 && (
-                  <span aria-hidden="true" className="mx-(--yir-tight) text-muted-foreground">
-                    ·
-                  </span>
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="mx-(--yir-tight) font-normal text-muted-foreground"
+                    >
+                      ·
+                    </span>
+                    {/* A narrow line breaks after a dot, never inside an award. */}
+                    <wbr />
+                  </>
                 )}
-                {award}
+                <span className="whitespace-nowrap">{award}</span>
               </li>
             ))}
           </ul>
