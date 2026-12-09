@@ -37,7 +37,6 @@ export const START_LOCATIONS: StartLocation[] = [
   // Toronto chapter
   { name: 'Maple', lat: 43.861, lng: -79.5138 },
   { name: 'Concord', lat: 43.8365, lng: -79.5081 },
-  { name: 'Concord', lat: 43.7955, lng: -79.5276 },
   { name: 'Kleinburg', lat: 43.8441, lng: -79.6293 },
   { name: 'Thornhill', lat: 43.8128, lng: -79.3614 },
   { name: 'Erin Mills', lat: 43.5556, lng: -79.7105 },
