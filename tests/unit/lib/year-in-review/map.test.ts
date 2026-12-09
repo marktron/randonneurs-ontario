@@ -1,3 +1,4 @@
+import { LEGEND_CLASSES } from '@/lib/year-in-review/colours'
 import { describe, expect, it } from 'vitest'
 import type { LatLng } from '@/lib/route-geometry'
 import {
@@ -444,6 +445,10 @@ describe('buildSeasonMap: lakes', () => {
 })
 
 describe('buildSeasonMap: legend', () => {
+  it('labels the longest class "1000+ km", since it covers every longer ride', () => {
+    expect(LEGEND_CLASSES.find((c) => c.cls === '1000')?.label).toBe('1000+ km')
+  })
+
   it('lists the classes the rider rode in legend order, never the flèche', () => {
     const cls = (c: DistanceClass, line: LatLng[][] | null) => ride({ cls: c, line })
     const model = buildSeasonMap([

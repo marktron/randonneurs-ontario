@@ -27,7 +27,7 @@ export const LEGEND_CLASSES: ReadonlyArray<{
   { cls: '300', label: '300 km' },
   { cls: '400', label: '400 km' },
   { cls: '600', label: '600 km' },
-  { cls: '1000', label: '1000 km' },
+  { cls: '1000', label: '1000+ km' },
 ]
 
 export const MAP_COLOURS = {
