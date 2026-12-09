@@ -112,7 +112,7 @@ layout, so the screen is a preview of the print.
 - **Map and timeline height** (`sheetLayout` in `lib/year-in-review/layout.ts`).
   The timeline's plot is a compact 40 px (`TIMELINE_PLOT`; `buildTimeline`
   takes a negative `extraHeight` to draw it shorter than generate.py's). The
-  map grows from 264 px towards 340 px with whatever height the ride record
+  map grows from 226 px towards 340 px with whatever height the ride record
   leaves free. Height still free after that makes the timeline's plot
   taller, by up to 40 px (bars and grid stretch, text does not). The heights
   it adds up are measured from the rendered sheet; change them when the type
@@ -139,14 +139,15 @@ layout, so the screen is a preview of the print.
 - **The timeline's axis** stops at 1200 km (`AXIS_CAP_KM`). A longer ride's
   bar is drawn at that height and the top gridline reads "1200+ km", so one
   very long ride does not flatten the rest of the season.
-- **Long seasons.** The full row fits 18 rides with an awards line (Fred's
-  season fills the page, with the map near its 264 px minimum and the
-  timeline at 40 px). A season that does not fit with the full row uses the
+- **Long seasons.** The full row fits 20 rides with an awards line and 22
+  without, with the map shrunk to its 226 px minimum and the timeline at
+  40 px. The map gives up height first so the outlines, ride type and start
+  town survive two more rides before the row changes. A season that does not fit with the full row uses the
   compact row (`sheetLayout` returns `compact`, `RideRecord` takes it): one
   line per ride with date, name, distance and time, 4 pt apart. The route
   outline, ride type and start town are left out; an outline small enough
   for a one-line row is unreadable. A name longer than 24 characters is
-  counted as wrapping. The compact row fits about 32 rides; 30 is the club record
+  counted as wrapping. The compact row fits about 36 rides; 30 is the club record
   for a season (Karl Caris, 2026). Past that the sheet has a minimum height,
   not a fixed one, so the season makes the sheet taller on screen and prints
   on two pages instead of losing rows.

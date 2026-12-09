@@ -377,7 +377,10 @@ describe('YearInReviewSheet', () => {
     expect(container.querySelector('article')).toHaveAttribute('data-one-page')
     const long = {
       ...fred,
-      rides: [...fred.rides, ...fred.rides].map((r, i) => ({ ...r, resultId: `r${i}` })),
+      rides: [...fred.rides, ...fred.rides, ...fred.rides].map((r, i) => ({
+        ...r,
+        resultId: `r${i}`,
+      })),
     }
     rerender(<YearInReviewSheet review={long} />)
     expect(container.querySelector('article')).not.toHaveAttribute('data-one-page')

@@ -39,8 +39,8 @@ describe('sheet grid', () => {
 })
 
 describe('sheetLayout', () => {
-  it('keeps the smallest map for a full season of 18 rides with awards', () => {
-    const { mapHeight } = sheetLayout({ names: names(18), hasAwards: true })
+  it('keeps the smallest map for a full season of 20 rides with awards', () => {
+    const { mapHeight } = sheetLayout({ names: names(20), hasAwards: true })
     expect(mapHeight).toBeGreaterThanOrEqual(MAP_MIN_HEIGHT)
     expect(mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 20)
   })
@@ -74,9 +74,10 @@ describe('sheetLayout', () => {
     expect(long).toBeLessThan(short)
   })
 
-  it('fits an 18 ride season with an awards line on one page, the tightest season with a design', () => {
-    const input = { names: names(18, 'Autumnal Equinox Audax'), hasAwards: true }
+  it('fits a 20 ride season with an awards line on one page with the full row, the tightest it gets', () => {
+    const input = { names: names(20, 'Autumnal Equinox Audax'), hasAwards: true }
     const layout = sheetLayout(input)
+    expect(layout.compact).toBe(false)
     // Little to spare: the map stays near its minimum and the timeline compact.
     expect(layout.mapHeight).toBeGreaterThanOrEqual(MAP_MIN_HEIGHT)
     expect(layout.mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 16)
@@ -85,8 +86,11 @@ describe('sheetLayout', () => {
   })
 
   it('keeps the full row for a season that fits, and switches to the compact row when it does not', () => {
-    expect(sheetLayout({ names: names(18), hasAwards: true }).compact).toBe(false)
-    expect(sheetLayout({ names: names(20), hasAwards: true }).compact).toBe(true)
+    // The map shrinks to its minimum first, which keeps the full row to 20 rides.
+    expect(sheetLayout({ names: names(20), hasAwards: true }).compact).toBe(false)
+    expect(sheetLayout({ names: names(22), hasAwards: true }).compact).toBe(true)
+    expect(sheetLayout({ names: names(22), hasAwards: false }).compact).toBe(false)
+    expect(sheetLayout({ names: names(24), hasAwards: false }).compact).toBe(true)
   })
 
   it('fits 30 rides, the club record for a season, on one page with the compact row', () => {
@@ -106,8 +110,8 @@ describe('sheetLayout', () => {
     expect(wrapped).toBeLessThan(plain)
   })
 
-  it('does not fit 36 rides on one page even with the compact row', () => {
-    const input = { names: names(36), hasAwards: true }
+  it('does not fit 40 rides on one page even with the compact row', () => {
+    const input = { names: names(40), hasAwards: true }
     const layout = sheetLayout(input)
     expect(layout.compact).toBe(true)
     expect(sheetContentHeight(input, layout)).toBeGreaterThan(CONTENT_HEIGHT)
@@ -117,7 +121,7 @@ describe('sheetLayout', () => {
     expect(fitsOnePage({ names: names(1), hasAwards: false })).toBe(true)
     expect(fitsOnePage({ names: names(18), hasAwards: true })).toBe(true)
     expect(fitsOnePage({ names: names(30), hasAwards: true })).toBe(true)
-    expect(fitsOnePage({ names: names(36), hasAwards: true })).toBe(false)
+    expect(fitsOnePage({ names: names(40), hasAwards: true })).toBe(false)
   })
 
   it('fills the page exactly when there is spare room, up to the caps', () => {
@@ -134,7 +138,7 @@ describe('sheetLayout', () => {
   })
 
   it('never shrinks the map below its minimum when there is no spare room', () => {
-    expect(sheetLayout({ names: names(36), hasAwards: true }).mapHeight).toBe(MAP_MIN_HEIGHT)
+    expect(sheetLayout({ names: names(40), hasAwards: true }).mapHeight).toBe(MAP_MIN_HEIGHT)
   })
 })
 

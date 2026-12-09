@@ -38,7 +38,12 @@ export function gridSpan(columns: number): number {
 
 /** The map spans four of the six columns. Built at whole pixels; the SVG scales the last fraction. */
 export const MAP_WIDTH = Math.round(gridSpan(4))
-export const MAP_MIN_HEIGHT = 264
+/**
+ * The smallest the map gets. Low enough that a 20 ride season with an awards
+ * line keeps the full ride record row (one more row a column than a 264 px
+ * map allowed) before the page falls back to the compact row.
+ */
+export const MAP_MIN_HEIGHT = 226
 /**
  * About a quarter taller than the statistics panel beside it. Past this the
  * panel looks stranded next to the map.
