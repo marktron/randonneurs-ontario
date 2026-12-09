@@ -14,7 +14,7 @@ import {
   NOTO_SANS_500_ADVANCES,
   NOTO_SERIF_400_ADVANCES,
 } from './postcard-metrics'
-import { formatKm, formatPostcardHours, longestRide, seasonTotals } from './summary'
+import { LONGEST_LABEL, formatKm, formatPostcardHours, longestRide, seasonTotals } from './summary'
 import type { SeasonReview } from './types'
 
 export const CARD_WIDTH = 1080
@@ -159,8 +159,7 @@ export function postcardFigures(
         unit: 'h',
         label: 'Elapsed time',
       },
-      // Whatever kind of ride it was: a permanent or flèche can be the longest.
-      { value: formatKm(longest.distanceKm), unit: 'km', label: 'Longest ride' },
+      { value: formatKm(longest.distanceKm), unit: 'km', label: LONGEST_LABEL },
     ],
   }
 }

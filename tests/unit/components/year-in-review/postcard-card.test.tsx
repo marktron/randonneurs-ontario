@@ -33,7 +33,7 @@ describe('postcardCard', () => {
     expect(text).toContain('6,006km')
     expect(text).toContain('18Rides')
     expect(text).toContain('342hElapsed time')
-    expect(text).toContain('1,000kmLongest ride')
+    expect(text).toContain('1,000kmLongest brevet')
   })
 
   it("sets each award in its badge's colour with dots between", () => {

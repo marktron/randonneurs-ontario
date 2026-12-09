@@ -11,6 +11,7 @@
  */
 import { cn } from '@/lib/utils'
 import {
+  LONGEST_LABEL,
   formatKm,
   formatListTime,
   formatOverviewTime,
@@ -31,7 +32,6 @@ interface SeasonOverviewProps {
 }
 
 export function SeasonOverview({ totals, longest }: SeasonOverviewProps) {
-  const longestLabel = longest.eventType === 'brevet' ? 'Longest brevet' : 'Longest ride'
   const when = [formatRideDate(longest.date), formatListTime(longest.minutes)]
     .filter(Boolean)
     .join(' · ')
@@ -53,7 +53,7 @@ export function SeasonOverview({ totals, longest }: SeasonOverviewProps) {
         <dd className={TYPE.stat}>{formatOverviewTime(totals.totalMinutes)}</dd>
       </div>
       <div className="col-span-2 mt-(--yir-inside) border-t border-border pt-(--yir-inside)">
-        <dt className={TYPE.heading}>{longestLabel}</dt>
+        <dt className={TYPE.heading}>{LONGEST_LABEL}</dt>
         <dd className={cn(TYPE.stat, 'mt-(--yir-tight)')}>{formatKm(longest.distanceKm)} km</dd>
         <dd className="m-0 mt-(--yir-tight)">
           <span className={cn(TYPE.body, 'block')}>{rideDisplayName(longest)}</span>

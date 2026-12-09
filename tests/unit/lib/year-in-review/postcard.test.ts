@@ -119,7 +119,7 @@ describe('postcardFigures', () => {
       figures: [
         { value: '18', unit: null, label: 'Rides' },
         { value: '342', unit: 'h', label: 'Elapsed time' },
-        { value: '1,000', unit: 'km', label: 'Longest ride' },
+        { value: '1,000', unit: 'km', label: 'Longest brevet' },
       ],
     })
   })
@@ -132,7 +132,7 @@ describe('postcardFigures', () => {
     const numbers = postcardFigures({
       rides: [ride(400, 1500), ride(1200, 5000, 'permanent'), ride(360, 1440, 'fleche')],
     })
-    expect(numbers?.figures[2]).toEqual({ value: '1,200', unit: 'km', label: 'Longest ride' })
+    expect(numbers?.figures[2]).toEqual({ value: '1,200', unit: 'km', label: 'Longest brevet' })
   })
 
   it('formats totals of 10,000 km and more with separators', () => {

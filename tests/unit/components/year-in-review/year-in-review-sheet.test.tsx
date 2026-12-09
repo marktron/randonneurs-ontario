@@ -233,10 +233,10 @@ describe('SeasonOverview', () => {
     expect(size(TYPE.display)).toBe('40')
   })
 
-  it('says "Longest ride" when the longest ride is not a brevet', () => {
+  it('says "Longest brevet" even when the longest ride is not a brevet', () => {
     const populaire: ReviewRide = { ...longest, eventType: 'populaire', distanceKm: 120 }
     render(<SeasonOverview totals={seasonTotals([populaire])} longest={populaire} />)
-    expect(screen.getByText('Longest ride', { selector: 'dt' })).toBeInTheDocument()
+    expect(screen.getByText('Longest brevet', { selector: 'dt' })).toBeInTheDocument()
   })
 })
 

@@ -41,6 +41,12 @@ export function seasonTotals(rides: Measured[]): SeasonTotals {
 }
 
 /** Greatest distance; on a tie the longer elapsed time wins. Null for no rides. */
+/**
+ * Label for the longest ride on the page and the postcard. Always "brevet",
+ * whatever kind of ride it was: the club uses the word for any certified ride.
+ */
+export const LONGEST_LABEL = 'Longest brevet'
+
 export function longestRide<T extends Measured>(rides: T[]): T | null {
   let best: T | null = null
   for (const r of rides) {

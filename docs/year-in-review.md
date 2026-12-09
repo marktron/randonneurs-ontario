@@ -125,8 +125,8 @@ layout, so the screen is a preview of the print.
   beside it on short seasons.
 - **Ride record** is always two columns on the sheet, the first filled first,
   so a short season keeps the same row width as a long one.
-- **Longest ride label** reads "Longest brevet" when that ride is a brevet and
-  "Longest ride" otherwise.
+- **Longest ride label** always reads "Longest brevet", whatever kind of ride
+  it was (`LONGEST_LABEL` in `lib/year-in-review/summary.ts`).
 - **Names** wrap to a second line rather than being cut.
 - **Devil Week rides** show without their leading label wherever the sheet
   shows the name, and their second line reads "Devil Week · Grimsby" instead
@@ -234,9 +234,8 @@ bottom changes. The rules, all in `lib/year-in-review/postcard.ts`:
   Widths come from the fonts' advance widths in
   `lib/year-in-review/postcard-metrics.ts`, without kerning, so they err a
   little wide.
-- **Longest ride** is labelled "Longest ride" whatever kind of ride it was,
-  so a permanent or flèche can be it. The page says "Longest brevet" when it
-  is a brevet.
+- **Longest ride** is labelled "Longest brevet", as on the page, whatever
+  kind of ride it was, so a permanent or flèche can be it.
 - **Totals of 10,000 km and more** fit at the headline size (a five-digit
   total with its unit is about 660 of the 936 px), so the headline never shrinks.
 - **Awards** that do not fit one row wrap between awards, never inside one,
