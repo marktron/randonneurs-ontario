@@ -96,16 +96,38 @@ export function awardLines(titles: string[]): string[] {
     .map(([title, count]) => (count > 1 ? `${title} × ${count}` : title))
 }
 
-/** A Devil Week ride's leading "DW: " (any case, space optional). */
-const DEVIL_WEEK_PREFIX = /^dw:\s?/i
+/**
+ * A Devil Week ride's leading label, in the spellings the database has:
+ * "DW", "Devil Week" and "Devil's Week", any case, with or without a colon
+ * or dash after it. The canonical name is "Devil Week".
+ */
+const DEVIL_WEEK_PREFIX = /^(?:dw|devil['’]?s?\s+week)\b\s*[:–-]?\s*/i
 
 /**
- * The ride name as the sheet shows it. A Devil Week ride loses its leading
- * "DW: " because its second line already says Devil Week. The stored name is
- * not changed.
+ * A distance at the end of a name ("Four Ports 200", "Waffle 1200 km"), or
+ * just before a closing parenthetical ("Linda's Loop 300 (Weekend)").
  */
-export function rideDisplayName(ride: Pick<ReviewRide, 'name' | 'devilWeek'>): string {
-  return ride.devilWeek ? ride.name.replace(DEVIL_WEEK_PREFIX, '') : ride.name
+const NAME_DISTANCE = /\s+(\d{2,4})(?:\s*(?:km|k))?(?=$|\s+\([^)]*\)$)/i
+
+/**
+ * The ride name as the sheet shows it. The stored name is not changed.
+ * - A Devil Week ride loses its leading "DW:", "Devil Week:" or "Devil's
+ *   Week:", because its second line already says Devil Week.
+ * - A distance in the name is dropped, because the row shows the distance on
+ *   its own. A number counts as a distance when it is 100 or more, or equals
+ *   the ride's distance, so "Route 66" keeps its number.
+ */
+export function rideDisplayName(
+  ride: Pick<ReviewRide, 'name' | 'devilWeek'> & { distanceKm?: number }
+): string {
+  const base = ride.devilWeek ? ride.name.replace(DEVIL_WEEK_PREFIX, '') : ride.name
+  const short = base
+    .replace(NAME_DISTANCE, (match, digits: string) => {
+      const n = Number(digits)
+      return n >= 100 || n === ride.distanceKm ? '' : match
+    })
+    .trim()
+  return short || base || ride.name
 }
 
 const TYPE_LABEL: Record<ReviewEventType, string> = {

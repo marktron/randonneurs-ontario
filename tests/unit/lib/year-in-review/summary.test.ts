@@ -184,8 +184,40 @@ describe('rideDisplayName', () => {
     )
   })
 
-  it('only strips the prefix at the start of the name', () => {
-    expect(rideDisplayName({ name: 'Grimsby DW: 600', devilWeek: true })).toBe('Grimsby DW: 600')
+  it('drops every spelling of the Devil Week label', () => {
+    const show = (name: string) => rideDisplayName({ name, devilWeek: true })
+    expect(show("Devil's Week: The Great Grimsby Gambit 600")).toBe('The Great Grimsby Gambit')
+    expect(show('Devil Week: Niagara Peninsula 400')).toBe('Niagara Peninsula')
+    expect(show('Devils Week - Lakes and Vines')).toBe('Lakes and Vines')
+    expect(show('DW Niagara Ramble')).toBe('Niagara Ramble')
+  })
+
+  it('only strips the label at the start of the name, as a whole word', () => {
+    expect(rideDisplayName({ name: 'Grimsby DW: Gambit', devilWeek: true })).toBe(
+      'Grimsby DW: Gambit'
+    )
+    expect(rideDisplayName({ name: 'Dwight Loop', devilWeek: true })).toBe('Dwight Loop')
+  })
+
+  it('drops a distance from the name, since the row shows it on its own', () => {
+    const show = (name: string, distanceKm: number) =>
+      rideDisplayName({ name, devilWeek: false, distanceKm })
+    expect(show('Four Ports 200', 200)).toBe('Four Ports')
+    expect(show('Waffle 1200 km', 1200)).toBe('Waffle')
+    expect(show('Griddlecake 1000', 1000)).toBe('Griddlecake')
+    expect(show('Little Falls 80', 80)).toBe('Little Falls')
+    // The name's distance need not match the ride's (a 2000 on a 1900 km route).
+    expect(show('Cottage Country Explorer 1900', 2000)).toBe('Cottage Country Explorer')
+    expect(show("Linda's Loop 300 (Weekend)", 300)).toBe("Linda's Loop (Weekend)")
+  })
+
+  it('keeps a number that is not a distance, and never empties the name', () => {
+    const show = (name: string, distanceKm: number) =>
+      rideDisplayName({ name, devilWeek: false, distanceKm })
+    expect(show('Route 66', 200)).toBe('Route 66')
+    expect(show('Highway 7 Ramble', 200)).toBe('Highway 7 Ramble')
+    expect(show('200', 200)).toBe('200')
+    expect(show('Autumnal Equinox Audax (UAF)', 200)).toBe('Autumnal Equinox Audax (UAF)')
   })
 
   it('leaves the name alone when the ride is not part of Devil Week', () => {

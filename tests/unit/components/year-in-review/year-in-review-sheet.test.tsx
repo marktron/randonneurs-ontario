@@ -172,7 +172,7 @@ describe('SeasonOverview', () => {
     expect(value('Completed rides')).toBe('18')
     expect(value('Elapsed time')).toBe('341h 42m')
     expect(value('Longest brevet')).toBe('1,000 km')
-    expect(screen.getByText('Griddlecake 1000')).toBeInTheDocument()
+    expect(screen.getByText('Griddlecake')).toBeInTheDocument()
     expect(screen.getByText('Sep 5 · 65:25')).toBeInTheDocument()
   })
 

@@ -127,10 +127,19 @@ layout, so the screen is a preview of the print.
 - **Longest ride label** reads "Longest brevet" when that ride is a brevet and
   "Longest ride" otherwise.
 - **Names** wrap to a second line rather than being cut.
-- **Devil Week rides** show without their leading "DW: " (any case, space
-  optional) wherever the sheet shows the name, and their second line reads
-  "Devil Week · Grimsby" instead of "Brevet · Grimsby" (`rideDisplayName`,
-  `rideSubtitle`). The stored name is unchanged.
+- **Devil Week rides** show without their leading label wherever the sheet
+  shows the name, and their second line reads "Devil Week · Grimsby" instead
+  of "Brevet · Grimsby" (`rideDisplayName`, `rideSubtitle`). The database
+  spells the label "DW", "Devil Week" and "Devil's Week"; all three are
+  dropped, with or without a colon. "Devil Week" is the canonical name. The
+  stored name is unchanged.
+- **Distances in names** are dropped ("Four Ports 200" shows as "Four
+  Ports", "Linda's Loop 300 (Weekend)" as "Linda's Loop (Weekend)"), because
+  the row shows the distance on its own. A number counts as a distance when
+  it is 100 or more or equals the ride's distance.
+- **The timeline's axis** stops at 1200 km (`AXIS_CAP_KM`). A longer ride's
+  bar is drawn at that height and the top gridline reads "1200+ km", so one
+  very long ride does not flatten the rest of the season.
 - **Long seasons.** Two columns fit 18 rides with an awards line (Fred's
   season fills the page, with the map at its 264 px minimum and the timeline
   at 40 px). The sheet has a minimum height, not a fixed one, so

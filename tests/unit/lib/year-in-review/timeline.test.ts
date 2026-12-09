@@ -70,6 +70,24 @@ describe('buildTimeline', () => {
     expect(long.gridlines[0].y).toBe(26)
   })
 
+  it('stops the axis at 1200 km and draws a longer ride at that height', () => {
+    const exact = build([ride('2026-05-01', 200), ride('2026-09-05', 1200)])
+    expect(exact.gridlines.map((g) => g.label)).toEqual(['1200 km', '600', ''])
+    const over = build([
+      ride('2026-05-01', 200),
+      ride('2026-08-04', 2000),
+      ride('2026-09-05', 1200),
+    ])
+    expect(over.gridlines.map((g) => g.label)).toEqual(['1200+ km', '600', ''])
+    const [short, longest, twelve] = over.bars
+    expect(longest.y).toBe(over.gridlines[0].y)
+    expect(longest.height).toBe(twelve.height)
+    // The 200 keeps a sixth of the plot, not a tenth.
+    expect(short.height / twelve.height).toBeCloseTo(1 / 6, 1)
+    // The real distance stays in the bar's title.
+    expect(longest.title).toContain('2000 km')
+  })
+
   it('makes the longest bar reach the top line', () => {
     const model = build([ride('2026-05-01', 200), ride('2026-06-01', 300)])
     expect(model.bars[1].y).toBe(26)

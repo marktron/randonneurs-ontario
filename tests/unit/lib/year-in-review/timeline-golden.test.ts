@@ -11,8 +11,9 @@
  * wider bars; its height and centre are still compared), where the gridline
  * labels are drawn (now inside the plot, a renderer choice; the label text
  * and gridline heights are still compared), and the "DW: " at the start of
- * Devil Week ride names in bar titles (dropped by `rideDisplayName`; the
- * reference titles are compared with it removed).
+ * Devil Week ride names and the distance at the end of a name, in bar titles
+ * and the longest ride's label (both dropped by `rideDisplayName`; the
+ * reference text is compared with them removed).
  */
 import { readFileSync } from 'fs'
 import path from 'path'
@@ -106,7 +107,7 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
         y: b.y,
         height: b.height,
         fill: b.fill,
-        title: b.title.replace(/^DW: /, ''),
+        title: b.title.replace(/^DW: /, '').replace(/ \d{3,4}(?=, )/, ''),
       }))
       // Both sides round x to 0.1, so a centre can differ by one rounding step.
       mine.forEach((m, i) => {
@@ -118,7 +119,7 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
 
     it('has the same annotations', () => {
       expect(model.annotations.map((a) => ({ text: a.text, x: a.x, y: a.y }))).toEqual(
-        ref.annotations
+        ref.annotations.map((a) => ({ ...a, text: a.text.replace(/ \d{3,4}$/, '') }))
       )
       // A bracket is "M xa,y+3 L xa,y L xb,y L xb,y+3": compare its heights and centre.
       const shape = (d: string) => {

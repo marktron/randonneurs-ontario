@@ -34,6 +34,8 @@ export const TIMELINE_PLOT_HEIGHT = BASE_YB - YT
 export const TIMELINE_MIN_PLOT_HEIGHT = 24
 /** Candidate gridline steps in km, smallest first. The first giving at most three steps wins. */
 const STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+/** The tallest distance the axis shows, a common randonneuring distance. Longer rides are drawn at this height. */
+export const AXIS_CAP_KM = 1200
 /**
  * Bar widths. Wider than generate.py's 5 and 3.5 on purpose: the sheet
  * restyle asked for slightly heavier bars.
@@ -136,12 +138,18 @@ export function buildTimeline({
   const span = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000
   const fx = (date: string) => X0 + ((dayOfYear(date, year) + 0.5) / span) * (X1 - X0)
 
+  // The axis stops at 1200 km. A longer ride's bar runs to the top and the
+  // top gridline reads "1200+", so one 2000 km ride does not flatten the rest.
   const most = Math.max(...rides.map((r) => r.distanceKm), 1)
-  const step = STEPS.find((s) => most / s <= 3) ?? STEPS[STEPS.length - 1]
-  const TOP = Math.ceil(most / step) * step
-  const fy = (km: number) => YB - (km / TOP) * (YB - YT)
+  const capped = most >= AXIS_CAP_KM
+  const step = capped
+    ? AXIS_CAP_KM / 2
+    : (STEPS.find((s) => most / s <= 3) ?? STEPS[STEPS.length - 1])
+  const TOP = capped ? AXIS_CAP_KM : Math.ceil(most / step) * step
+  const fy = (km: number) => YB - (Math.min(km, TOP) / TOP) * (YB - YT)
 
-  const gridlines: TimelineModel['gridlines'] = [{ y: round1(fy(TOP)), label: `${TOP} km` }]
+  const topLabel = most > AXIS_CAP_KM ? `${TOP}+ km` : `${TOP} km`
+  const gridlines: TimelineModel['gridlines'] = [{ y: round1(fy(TOP)), label: topLabel }]
   for (let v = TOP - step; v > 0; v -= step) gridlines.push({ y: round1(fy(v)), label: String(v) })
   gridlines.push({ y: round1(fy(0)), label: '' })
 
