@@ -107,26 +107,18 @@ const DEVIL_WEEK_PREFIX = /^(?:dw|devil['’]?s?\s+week)\b\s*[:–-]?\s*/i
  * A distance at the end of a name ("Four Ports 200", "Waffle 1200 km"), or
  * just before a closing parenthetical ("Linda's Loop 300 (Weekend)").
  */
-const NAME_DISTANCE = /\s+(\d{2,4})(?:\s*(?:km|k))?(?=$|\s+\([^)]*\)$)/i
+const NAME_DISTANCE = /\s+\d{2,4}(?:\s*(?:km|k))?(?=$|\s+\([^)]*\)$)/i
 
 /**
  * The ride name as the sheet shows it. The stored name is not changed.
  * - A Devil Week ride loses its leading "DW:", "Devil Week:" or "Devil's
  *   Week:", because its second line already says Devil Week.
- * - A distance in the name is dropped, because the row shows the distance on
- *   its own. A number counts as a distance when it is 100 or more, or equals
- *   the ride's distance, so "Route 66" keeps its number.
+ * - A number at the end of the name is dropped, because it is the distance
+ *   and the row shows the distance on its own.
  */
-export function rideDisplayName(
-  ride: Pick<ReviewRide, 'name' | 'devilWeek'> & { distanceKm?: number }
-): string {
+export function rideDisplayName(ride: Pick<ReviewRide, 'name' | 'devilWeek'>): string {
   const base = ride.devilWeek ? ride.name.replace(DEVIL_WEEK_PREFIX, '') : ride.name
-  const short = base
-    .replace(NAME_DISTANCE, (match, digits: string) => {
-      const n = Number(digits)
-      return n >= 100 || n === ride.distanceKm ? '' : match
-    })
-    .trim()
+  const short = base.replace(NAME_DISTANCE, '').trim()
   return short || base || ride.name
 }
 

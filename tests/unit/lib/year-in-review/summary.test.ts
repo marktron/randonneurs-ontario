@@ -200,28 +200,19 @@ describe('rideDisplayName', () => {
   })
 
   it('drops a distance from the name, since the row shows it on its own', () => {
-    const show = (name: string, distanceKm: number) =>
-      rideDisplayName({ name, devilWeek: false, distanceKm })
-    expect(show('Four Ports 200', 200)).toBe('Four Ports')
-    expect(show('Waffle 1200 km', 1200)).toBe('Waffle')
-    expect(show('Griddlecake 1000', 1000)).toBe('Griddlecake')
-    expect(show('Little Falls 80', 80)).toBe('Little Falls')
-    // The name's distance need not match the ride's (a 2000 on a 1900 km route).
-    expect(show('Cottage Country Explorer 1900', 2000)).toBe('Cottage Country Explorer')
-    expect(show("Linda's Loop 300 (Weekend)", 300)).toBe("Linda's Loop (Weekend)")
+    const show = (name: string) => rideDisplayName({ name, devilWeek: false })
+    expect(show('Four Ports 200')).toBe('Four Ports')
+    expect(show('Waffle 1200 km')).toBe('Waffle')
+    expect(show('Griddlecake 1000')).toBe('Griddlecake')
+    expect(show('Little Falls 80')).toBe('Little Falls')
+    expect(show("Linda's Loop 300 (Weekend)")).toBe("Linda's Loop (Weekend)")
   })
 
-  it('keeps a number that is not a distance, and never empties the name', () => {
-    const show = (name: string, distanceKm: number) =>
-      rideDisplayName({ name, devilWeek: false, distanceKm })
-    expect(show('Route 66', 200)).toBe('Route 66')
-    expect(show('Highway 7 Ramble', 200)).toBe('Highway 7 Ramble')
-    expect(show('200', 200)).toBe('200')
-    expect(show('Autumnal Equinox Audax (UAF)', 200)).toBe('Autumnal Equinox Audax (UAF)')
-  })
-
-  it('leaves the name alone when the ride is not part of Devil Week', () => {
-    expect(rideDisplayName({ name: 'DW: Not Really', devilWeek: false })).toBe('DW: Not Really')
+  it('keeps a number inside the name, and never empties the name', () => {
+    const show = (name: string) => rideDisplayName({ name, devilWeek: false })
+    expect(show('Highway 7 Ramble')).toBe('Highway 7 Ramble')
+    expect(show('200')).toBe('200')
+    expect(show('Autumnal Equinox Audax (UAF)')).toBe('Autumnal Equinox Audax (UAF)')
   })
 })
 

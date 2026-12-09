@@ -135,8 +135,7 @@ layout, so the screen is a preview of the print.
   stored name is unchanged.
 - **Distances in names** are dropped ("Four Ports 200" shows as "Four
   Ports", "Linda's Loop 300 (Weekend)" as "Linda's Loop (Weekend)"), because
-  the row shows the distance on its own. A number counts as a distance when
-  it is 100 or more or equals the ride's distance.
+  the row shows the distance on its own.
 - **The timeline's axis** stops at 1200 km (`AXIS_CAP_KM`). A longer ride's
   bar is drawn at that height and the top gridline reads "1200+ km", so one
   very long ride does not flatten the rest of the season.
