@@ -14,7 +14,7 @@
  *
  * The sheet reads as three parts: the summary (header, map, statistics), the
  * season's timeline, and the ride record. The last two open with `PART_BREAK`
- * (a larger gap and a hairline rule above the heading).
+ * (a larger gap above the heading, no rule).
  *
  * Type styles and the spacing scale are in ./typography.ts. The sheet has a
  * minimum height, not a fixed one, so a season too long for one page grows

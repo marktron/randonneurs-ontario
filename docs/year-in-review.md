@@ -83,8 +83,10 @@ layout, so the screen is a preview of the print.
   | `meta`    | Sans 9 pt regular, muted grey                 | Dates, ride type and town, times, figure labels, chart labels, legend. |
 
   Primary and secondary text differ in weight and colour: ink and semibold
-  against grey and regular. The awards line is `body` in the logo blue
-  (`AWARDS_INK`), with grey separators; it is not a seventh style. Every
+  against grey and regular. The awards line is `body` with each award in
+  its badge's text colour (`awardTextClass` in `components/award-badge.tsx`,
+  the colours listed in `docs/awards.md`), with grey separators; it is not a
+  seventh style. Every
   distance and time uses tabular numerals. The timeline sets its text in SVG
   units that print at the `meta` size when the drawing is the content width
   (`META_SIZE_PT`). Map lettering (italic serif lake names, town labels)
@@ -92,12 +94,11 @@ layout, so the screen is a preview of the print.
 
 - **Three parts.** The sheet reads as a summary (header, map, statistics),
   the season ("The season" timeline) and the record ("Ride record"). The
-  last two open with `PART_BREAK`: the 24 pt `part` gap, a full-width
-  hairline, 4 pt, then the heading. Nothing inside a part is spaced as far
-  apart.
+  last two open with `PART_BREAK`: the 24 pt `part` gap above the heading,
+  with no rule. Nothing inside a part is spaced as far apart.
 - **Spacing** (`SPACE_PT`, set on the sheet as `--yir-*` custom properties and
   used as `mt-(--yir-section)` and so on). `tight` 4 pt for closely related
-  text (a figure and its label, a rule and the heading under it), `row` 6 pt
+  text (a figure and its label), `row` 6 pt
   between ride record rows, `related` 8 pt between related parts (map and
   legend, a heading and its content), `inside` 12 pt between groups inside a
   part, `section` 16 pt from the header to the map and statistics, `part`

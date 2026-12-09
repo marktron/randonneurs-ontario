@@ -57,16 +57,16 @@ export const TIMELINE_MAX_EXTRA = 40
  * Rendered heights in px, measured on the sheet in Chromium on 2026-12-09.
  * Header without the awards line, and the awards line with the 8 pt above
  * it; the 16 pt gap under the header; the legend with the 8 pt above it; the
- * timeline part without its plot (24 pt gap, rule, 4 pt, heading, 8 pt, the
+ * timeline part without its plot (24 pt gap, heading, 8 pt, the
  * labels above the plot and the month row below it); the ride record's
- * opening (24 pt gap, rule, 4 pt, heading, 8 pt).
+ * opening (24 pt gap, heading, 8 pt).
  */
 const HEADER = 73.33
 const AWARDS_LINE = 26
 const HEADER_GAP = 21.33
 const LEGEND = 24.66
-const TIMELINE_SECTION = 103.8
-const LIST_HEADING = 63.65
+const TIMELINE_SECTION = 97.47
+const LIST_HEADING = 57.32
 /** One ride record row (name line and type line), a second name line when the name wraps, and the 6 pt gap between rows. */
 export const LIST_ROW_HEIGHT = 29.33
 const NAME_LINE = 15.33

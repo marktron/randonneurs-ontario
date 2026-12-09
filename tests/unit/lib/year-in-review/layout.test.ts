@@ -44,10 +44,10 @@ describe('sheetLayout', () => {
   })
 
   it('grows the map with the room the ride record leaves, up to its cap', () => {
-    const sixteen = sheetLayout({ names: names(16), hasAwards: false }).mapHeight
-    const ten = sheetLayout({ names: names(10), hasAwards: false }).mapHeight
-    expect(sixteen).toBeGreaterThan(MAP_MIN_HEIGHT)
-    expect(ten).toBeGreaterThan(sixteen)
+    const eighteen = sheetLayout({ names: names(18), hasAwards: true }).mapHeight
+    const sixteen = sheetLayout({ names: names(16), hasAwards: true }).mapHeight
+    expect(eighteen).toBeGreaterThan(MAP_MIN_HEIGHT)
+    expect(sixteen).toBeGreaterThan(eighteen)
     expect(sheetLayout({ names: names(1), hasAwards: false }).mapHeight).toBe(MAP_MAX_HEIGHT)
   })
 
@@ -75,9 +75,9 @@ describe('sheetLayout', () => {
   it('fits an 18 ride season with an awards line on one page, the tightest season with a design', () => {
     const input = { names: names(18, 'Autumnal Equinox Audax'), hasAwards: true }
     const layout = sheetLayout(input)
-    // Next to nothing to spare: the map stays at (about) its minimum and the timeline compact.
+    // Little to spare: the map stays near its minimum and the timeline compact.
     expect(layout.mapHeight).toBeGreaterThanOrEqual(MAP_MIN_HEIGHT)
-    expect(layout.mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 4)
+    expect(layout.mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 16)
     expect(layout.timelineExtra).toBe(0)
     expect(sheetContentHeight(input, layout)).toBeLessThanOrEqual(CONTENT_HEIGHT)
   })

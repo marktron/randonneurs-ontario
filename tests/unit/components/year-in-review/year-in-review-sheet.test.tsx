@@ -7,13 +7,7 @@ import { RideRecord } from '@/components/year-in-review/ride-record'
 import { ReviewHeader } from '@/components/year-in-review/review-header'
 import { SeasonOverview } from '@/components/year-in-review/season-overview'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
-import {
-  AWARDS_INK,
-  META_SIZE_PT,
-  PART_BREAK,
-  SPACE_PT,
-  TYPE,
-} from '@/components/year-in-review/typography'
+import { META_SIZE_PT, PART_BREAK, SPACE_PT, TYPE } from '@/components/year-in-review/typography'
 import { MAP_MAX_HEIGHT, MAP_MIN_HEIGHT } from '@/lib/year-in-review/layout'
 import { awardLines, longestRide, seasonTotals } from '@/lib/year-in-review/summary'
 import type { ReviewRide, SeasonReview } from '@/lib/year-in-review/types'
@@ -32,15 +26,6 @@ function hasClasses(el: Element, classes: string): boolean {
     .split(/\s+/)
     .filter(Boolean)
     .every((c) => el.classList.contains(c))
-}
-
-/** WCAG contrast of a #rrggbb colour against white. */
-function contrastOnWhite(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
 }
 
 describe('type and spacing', () => {
@@ -64,11 +49,6 @@ describe('type and spacing', () => {
       expect(style).not.toMatch(/text-muted-foreground/)
       expect(style).toMatch(/\btext-neutral-800\b/)
     }
-  })
-
-  it('sets the awards colour at 4.5:1 or better on white', () => {
-    const hex = AWARDS_INK.match(/#[0-9a-f]{6}/i)![0]
-    expect(contrastOnWhite(hex)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('spaces the parts further apart than anything inside a part', () => {
@@ -136,7 +116,7 @@ describe('ReviewHeader', () => {
     expect(hasClasses(screen.getByRole('heading', { level: 1 }), TYPE.display)).toBe(true)
   })
 
-  it('sets the awards line in the body style and the awards colour, with muted separators', () => {
+  it('sets the awards line in the body style, each award in its badge colour', () => {
     render(
       <ReviewHeader
         name="Fred Chagnon"
@@ -146,10 +126,27 @@ describe('ReviewHeader', () => {
       />
     )
     const list = screen.getByRole('list', { name: 'Awards' })
-    // The body style with its ink swapped for the awards colour.
-    expect(hasClasses(list, TYPE.body.replace('text-neutral-800', ''))).toBe(true)
-    expect(list).toHaveClass(AWARDS_INK)
-    expect(list).not.toHaveClass('text-neutral-800')
+    expect(hasClasses(list, TYPE.body)).toBe(true)
+    // Each award takes its badge's text colour, count included.
+    expect(within(list).getByText('Super Randonneur × 2')).toHaveClass('text-amber-800')
+    expect(within(list).getByText('O-5000')).toHaveClass('text-cyan-800')
+  })
+
+  it('sets an award with no badge colour of its own in the default badge colour', () => {
+    render(<ReviewHeader name="Fred" year={2026} riderNumber={1} awards={['Some New Award']} />)
+    expect(screen.getByText('Some New Award')).toHaveClass('text-zinc-800')
+  })
+
+  it('keeps each award on one line and lets the line break after a dot', () => {
+    render(
+      <ReviewHeader
+        name="Fred Chagnon"
+        year={2026}
+        riderNumber={833}
+        awards={['Super Randonneur × 2', 'O-5000']}
+      />
+    )
+    const list = screen.getByRole('list', { name: 'Awards' })
     const dot = list.querySelector('[aria-hidden="true"]')!
     expect(dot).toHaveClass('text-muted-foreground')
     // An award never breaks across lines; the line may break after a dot.
@@ -366,7 +363,7 @@ describe('YearInReviewSheet', () => {
     expect(within(section).getByRole('region', { name: 'Season timeline' })).toBeInTheDocument()
   })
 
-  it('reads as three parts: the summary, then the season and the ride record, each opened by a rule', () => {
+  it('reads as three parts: the summary, then the season and the ride record, each opened by a gap and no rule', () => {
     const { container } = render(<YearInReviewSheet review={review('fred-chagnon')} />)
     const sections = [...container.querySelectorAll('article > section')]
     expect(
@@ -377,7 +374,7 @@ describe('YearInReviewSheet', () => {
     expect(summary).not.toHaveClass('mt-(--yir-part)')
     for (const part of [season, record]) {
       expect(hasClasses(part, PART_BREAK)).toBe(true)
-      expect(part).toHaveClass('border-t')
+      expect(part.className).not.toMatch(/\bborder/)
       expect(part.firstElementChild!.tagName).toBe('H2')
       expect(hasClasses(part.firstElementChild!, TYPE.heading)).toBe(true)
     }

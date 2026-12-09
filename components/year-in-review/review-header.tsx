@@ -2,12 +2,14 @@
  * Year in review header. On the left edge: the eyebrow with season and rider
  * number, the rider's name, and the season's awards as one line of plain text
  * separated by middle dots (no awards line when the rider has none). The club
- * logo sits in the top-right corner. The awards line is the body style in the
- * club logo's blue, with muted separators.
+ * logo sits in the top-right corner. The awards line is the body style, each
+ * award in its badge's text colour (components/award-badge.tsx), with muted
+ * separators.
  */
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
-import { AWARDS_INK, TYPE } from './typography'
+import { awardTextClass } from '@/components/award-badge'
+import { TYPE } from './typography'
 
 interface ReviewHeaderProps {
   name: string
@@ -16,6 +18,9 @@ interface ReviewHeaderProps {
   /** Award lines as `awardLines` gives them, e.g. "Super Randonneur × 2". */
   awards: string[]
 }
+
+/** The ` × N` that `awardLines` adds to an award earned more than once. */
+const COUNT_SUFFIX = / × \d+$/
 
 export function ReviewHeader({ name, year, riderNumber, awards }: ReviewHeaderProps) {
   return (
@@ -27,10 +32,7 @@ export function ReviewHeader({ name, year, riderNumber, awards }: ReviewHeaderPr
         </p>
         <h1 className={cn(TYPE.display, 'mt-(--yir-tight)')}>{name}</h1>
         {awards.length > 0 && (
-          <ul
-            aria-label="Awards"
-            className={cn(TYPE.body, AWARDS_INK, 'mt-(--yir-related) list-none p-0')}
-          >
+          <ul aria-label="Awards" className={cn(TYPE.body, 'mt-(--yir-related) list-none p-0')}>
             {awards.map((award, i) => (
               <li key={award} className="inline">
                 {i > 0 && (
@@ -45,7 +47,14 @@ export function ReviewHeader({ name, year, riderNumber, awards }: ReviewHeaderPr
                     <wbr />
                   </>
                 )}
-                <span className="whitespace-nowrap">{award}</span>
+                <span
+                  className={cn(
+                    'whitespace-nowrap',
+                    awardTextClass(award.replace(COUNT_SUFFIX, ''))
+                  )}
+                >
+                  {award}
+                </span>
               </li>
             ))}
           </ul>
