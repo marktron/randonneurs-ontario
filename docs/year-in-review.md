@@ -108,12 +108,33 @@ exact`. In landscape the sheet is zoomed to 0.77 so it still fits one page.
   is never called. A flèche never has a line.
 - `start` is the event's `start_lat`/`start_lng` if set, else the end of the
   last segment when `direction = 'reversed'`, else the geometry's start.
-  `startTown` is the geometry's `start_locality`, null when the event has its
-  own start coordinates.
+  `startTown` comes from `startTownFor` (see "Start labels" below).
 - `awards` are the season's result awards plus `rider_awards` for the year,
   counted (`Super Randonneur × 2`), with First Brevet dropped and Devil Week
   counted once.
 - A query error throws. No partial page is returned.
+
+### Start labels
+
+`lib/year-in-review/start-locations.ts` decides the town printed for a start,
+when the page is built:
+
+1. The nearest entry in `START_LOCATIONS` within its radius (2 km unless the
+   entry says otherwise) gives the name.
+2. Otherwise the stored RideWithGPS locality is used, unless it is blank,
+   "Ont.", contains a comma or is longer than 24 characters. Two spellings are
+   corrected (LaSalle, St. Thomas).
+3. Otherwise the ride has no start label.
+
+The locality is only trusted when the ride's start is within 2 km of the
+route's posted start. An alternate start, or the far end of a reversed
+point-to-point route, is named from the list alone.
+
+The list holds only the starts where the locality is wrong or blank (Maple and
+Concord are both "Vaughan" to RideWithGPS, Ilderton is "Middlesex Centre"). It
+was drafted from the production start points on 2026-12-08. To fix a label, add
+an entry with the start's coordinate and the name to print. Nothing is stored,
+so the change shows on the next page load.
 
 Pure helpers (distance class, totals, longest ride, time formats, award lines)
 are in `lib/year-in-review/summary.ts`; geometry resolution is in

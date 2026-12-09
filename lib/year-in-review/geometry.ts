@@ -5,6 +5,7 @@
  */
 import { decodePolyline, sourceRefFor } from '@/lib/route-geometry'
 import type { LatLng } from '@/lib/route-geometry'
+import { distanceKm, startTownFor } from './start-locations'
 
 export interface StoredGeometry {
   source_ref: string
@@ -61,6 +62,9 @@ export function resolveRideGeometry({
     start = { lat: geometry.start_lat, lng: geometry.start_lng }
   }
 
-  // The locality describes the posted start, not an alternate one.
-  return { line, start, startTown: hasOwnStart ? null : geometry.start_locality }
+  // The locality describes the posted start. An alternate start, or the far
+  // end of a reversed point-to-point route, is named from the start list alone.
+  const posted = { lat: geometry.start_lat, lng: geometry.start_lng }
+  const locality = distanceKm(start, posted) <= 2 ? geometry.start_locality : null
+  return { line, start, startTown: startTownFor(start, locality) }
 }

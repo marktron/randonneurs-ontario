@@ -77,7 +77,7 @@ describe('resolveRideGeometry', () => {
     expect(resolveRideGeometry(input({ geometry: { ...g, segments: [5] } })).line).toBeNull()
   })
 
-  it('uses the event start coordinates and drops the town', () => {
+  it('uses the event start coordinates and drops the posted locality', () => {
     const r = resolveRideGeometry(
       input({ event: { direction: 'as_posted', start_lat: 43.05, start_lng: -81.05 } })
     )
@@ -101,7 +101,8 @@ describe('resolveRideGeometry', () => {
     )
     expect(r.start!.lat).toBeCloseTo(43.3, 4)
     expect(r.start!.lng).toBeCloseTo(-81.3, 4)
-    expect(r.startTown).toBe('Test Town')
+    // The far end is not where the locality describes.
+    expect(r.startTown).toBeNull()
   })
 
   it('lets alternate start coordinates win over a reversed direction', () => {
@@ -109,5 +110,29 @@ describe('resolveRideGeometry', () => {
       input({ event: { direction: 'reversed', start_lat: 43.05, start_lng: -81.05 } })
     )
     expect(r.start).toEqual({ lat: 43.05, lng: -81.05 })
+  })
+
+  it('names an alternate start from the start list', () => {
+    const r = resolveRideGeometry(
+      input({ event: { direction: 'as_posted', start_lat: 43.0812, start_lng: -81.3755 } })
+    )
+    expect(r.startTown).toBe('Ilderton')
+  })
+
+  it('keeps the locality for a reversed loop', () => {
+    const loop = [...seg1, seg1[0]]
+    const r = resolveRideGeometry(
+      input({
+        geometry: {
+          source_ref: 'route:111',
+          segments: [encodePolyline(loop)],
+          start_lat: seg1[0].lat,
+          start_lng: seg1[0].lng,
+          start_locality: 'Test Town',
+        },
+        event: { direction: 'reversed', start_lat: null, start_lng: null },
+      })
+    )
+    expect(r.startTown).toBe('Test Town')
   })
 })

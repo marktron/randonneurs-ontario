@@ -69,12 +69,10 @@ enough to follow a road. Do not use these lines for navigation or distance.
 - An edit made on RideWithGPS under the same route id is not detected, because
   the reference has not changed. Rerun the backfill with `--all` before each
   season's pages go out.
-- `start_locality` is whatever RideWithGPS reports. It can be a municipality
-  rather than a town, and for a route that starts in a small place it may name a
-  nearby city. Check the distinct list the backfill prints.
-  The production findings and the plan for better labels are in the
-  "Start town names" section of
-  `docs/plans/2026-12-05-year-in-review-design.md`.
+- `start_locality` is whatever RideWithGPS reports. It is usually a
+  municipality rather than the town the club would name, and is sometimes
+  blank. The year in review page corrects this with its own start list; see
+  "Start labels" in `docs/year-in-review.md`.
 - Routes whose RideWithGPS id no longer resolves (deleted or made private)
   fail with a 404 and keep any old row. They show up under Failures in the
   backfill summary.

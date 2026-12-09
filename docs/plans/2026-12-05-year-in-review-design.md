@@ -278,6 +278,11 @@ Mark correct it. Decide then whether the result is stored in
 `start_locality` at refresh time or resolved when the page is built. Nothing
 reads `start_locality` yet, so this does not block the page layout work.
 
+Done 2026-12-08. Production has 99 start clusters at 2 km, 49 of them used by
+one route. The locality was already right for most, so the list holds only the
+starts where it is wrong or blank (about 40 entries), and the name is resolved
+when the page is built. See "Start labels" in `docs/year-in-review.md`.
+
 ## Short seasons (proposal)
 
 With eight or fewer rides the ride record has spare height. Proposed rule:
