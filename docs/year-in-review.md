@@ -157,17 +157,33 @@ layout, so the screen is a preview of the print.
   would otherwise print the URL with the key. There is no `@page size` rule
   (see `docs/calendar-views.md`, "Printing"). Colours print because the sheet
   sets `print-color-adjust: exact`.
-- The sheet is zoomed to the page the browser lays out:
-  `zoom: min(tan(atan2(100vw, 816px)), tan(atan2(100vh, 1056px)))`.
-  `tan(atan2(a, b))` turns two lengths into a plain number. Browsers do not
-  all lay a printed page out at 816 px. Chromium does, so the zoom is 1 and
-  the page prints at true size. WebKit (Safari) lays it out about 1.25 times
-  wider (about 1020 px for Letter) and scales the result to 80%, which
-  printed the fixed sheet at 80% with wide side margins; the zoom of about
-  1.25 cancels that. In landscape the height ratio is the smaller (about
-  0.77), so the sheet shrinks to fit one page. A browser that ignores
-  `@page { margin: 0 }` and adds its own margins gets a sheet zoomed down to
-  the narrower page: one page, smaller type.
+- Portrait has no scaling rule. The sheet is 816 px wide, Letter at 96 px an
+  inch, and with no page margin both engines print it at true size: 0.55 in
+  margins and type at its stated point size. Chromium lays the page out at
+  816 px. WebKit (Safari) starts at 1.25 times the page width in points
+  (765 px for Letter) and widens the layout to fit content that overflows, so
+  the sheet sets the layout width itself.
+- In WebKit print, `100vw`, `100vh` and media queries such as `orientation`
+  and `min-width` describe the browser window, not the paper. Two earlier
+  rules broke on this: a landscape `zoom: 0.77` fired on portrait pages
+  printed from a wide Safari window (the sheet printed at 82% with 1.2 in
+  margins), and a `zoom` computed from `100vw` and `100vh` changed with the
+  window's size. Do not size the printed sheet with either.
+- A season that fits one page (`fitsOnePage` in `lib/year-in-review/layout.ts`,
+  set on the sheet as `data-one-page`) prints as `display: inline-flex`, one
+  unbreakable box. WebKit places page breaks for its first 765 px layout, a
+  page 990 px tall, and keeps them after widening, so a line of text crossing
+  990 px moved down about 8 px. On a full page that pushed the last ride
+  record row onto a second sheet. A longer season stays breakable and flows
+  onto a second page between rows.
+- Landscape: Chromium and Firefox shrink the sheet to the page height
+  (`zoom: 0.77`) so it stays on one page. The rule sits inside
+  `@supports not (font: -apple-system-body)`, a value only WebKit supports,
+  to keep it away from Safari. Safari prints landscape on two pages.
+- To check Safari's output, use `scripts/webkit-print.swift`. It prints a URL
+  to PDF through WKWebView's print operation, the path Safari uses, at a
+  window size you give it. Print at more than one window size. Chromium is
+  checked with Playwright's `page.pdf()`.
 - The page wrapper's side padding is forced off in print (`print:p-0!`), so
   nothing is wider than the page. The root layout adds no visible chrome, so
   only the toolbar needs hiding.

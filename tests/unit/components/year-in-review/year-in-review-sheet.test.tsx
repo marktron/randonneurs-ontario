@@ -352,6 +352,18 @@ describe('YearInReviewSheet', () => {
     expect(within(section).getByRole('region', { name: 'Season timeline' })).toBeInTheDocument()
   })
 
+  it('marks a season that fits one page, and not a longer one, for the print stylesheet', () => {
+    const fred = review('fred-chagnon')
+    const { container, rerender } = render(<YearInReviewSheet review={fred} />)
+    expect(container.querySelector('article')).toHaveAttribute('data-one-page')
+    const long = {
+      ...fred,
+      rides: [...fred.rides, ...fred.rides].map((r, i) => ({ ...r, resultId: `r${i}` })),
+    }
+    rerender(<YearInReviewSheet review={long} />)
+    expect(container.querySelector('article')).not.toHaveAttribute('data-one-page')
+  })
+
   it('reads as three parts: the summary, then the season and the ride record, each opened by a gap and no rule', () => {
     const { container } = render(<YearInReviewSheet review={review('fred-chagnon')} />)
     const sections = [...container.querySelectorAll('article > section')]

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CONTENT_HEIGHT,
   CONTENT_WIDTH,
+  fitsOnePage,
   GRID_COLUMN,
   GRID_GUTTER,
   gridSpan,
@@ -85,6 +86,12 @@ describe('sheetLayout', () => {
   it('does not fit 20 rides with an awards line on one page, so the measured heights add up', () => {
     const input = { names: names(20), hasAwards: true }
     expect(sheetContentHeight(input, sheetLayout(input))).toBeGreaterThan(CONTENT_HEIGHT)
+  })
+
+  it('says whether the season fits one page', () => {
+    expect(fitsOnePage({ names: names(1), hasAwards: false })).toBe(true)
+    expect(fitsOnePage({ names: names(18), hasAwards: true })).toBe(true)
+    expect(fitsOnePage({ names: names(20), hasAwards: true })).toBe(false)
   })
 
   it('fills the page exactly when there is spare room, up to the caps', () => {

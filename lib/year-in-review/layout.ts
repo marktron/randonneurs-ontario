@@ -132,6 +132,14 @@ export function sheetContentHeight(input: SheetLayoutInput, layout: SheetLayout)
   return fixedHeight(input) + layout.mapHeight + TIMELINE_PLOT + layout.timelineExtra
 }
 
+/**
+ * Whether the season fits one printed page. The print stylesheet makes a
+ * one-page sheet a single unbreakable box (see year-in-review-print.css).
+ */
+export function fitsOnePage(input: SheetLayoutInput): boolean {
+  return sheetContentHeight(input, sheetLayout(input)) <= CONTENT_HEIGHT
+}
+
 /** Rides split into the two ride record columns, filling the first column first, in date order. */
 export function listColumns<T>(rides: readonly T[]): T[][] {
   const half = Math.ceil(rides.length / 2)

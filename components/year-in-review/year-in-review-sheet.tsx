@@ -23,7 +23,14 @@
  */
 import { cn } from '@/lib/utils'
 import { buildSeasonMap, PAGE_MAP_OPTIONS } from '@/lib/year-in-review/map'
-import { CONTENT_WIDTH, MAP_WIDTH, sheetLayout, TIMELINE_PLOT } from '@/lib/year-in-review/layout'
+import {
+  CONTENT_WIDTH,
+  fitsOnePage,
+  MAP_WIDTH,
+  sheetLayout,
+  type SheetLayoutInput,
+  TIMELINE_PLOT,
+} from '@/lib/year-in-review/layout'
 import { longestRide, rideDisplayName, seasonTotals } from '@/lib/year-in-review/summary'
 import {
   buildTimeline,
@@ -43,9 +50,11 @@ const DEVIL_WEEK_AWARD = 'Completed Devil Week'
 export function YearInReviewSheet({ review }: { review: SeasonReview }) {
   const { rider, year, awards, rides } = review
   const longest = longestRide(rides)
+  const onePage = fitsOnePage(layoutInput(review))
 
   return (
     <article
+      data-one-page={onePage ? '' : undefined}
       aria-label={`${rider.name}: ${year} season in review`}
       style={SPACE_VARS}
       className="year-in-review-sheet mx-auto flex w-full flex-col bg-white px-5 py-8 font-sans text-foreground [-webkit-print-color-adjust:exact] [print-color-adjust:exact] sheet:min-h-[1056px] sheet:w-[816px] sheet:p-[0.55in] sheet:shadow-[0_1px_3px_rgb(0_0_0/0.12),0_8px_24px_rgb(0_0_0/0.06)] print:min-h-[1048px]! print:shadow-none!"
@@ -62,14 +71,18 @@ export function YearInReviewSheet({ review }: { review: SeasonReview }) {
   )
 }
 
-function SeasonBody({ review, longest }: { review: SeasonReview; longest: ReviewRide }) {
-  const { year, awards, rides } = review
-  const layout = sheetLayout({
+function layoutInput({ awards, rides }: SeasonReview): SheetLayoutInput {
+  return {
     names: rides.map(rideDisplayName),
     hasAwards: awards.length > 0,
     // The legend lists every class but the flèche (see `buildSeasonMap`).
     hasLegend: rides.some((r) => r.cls !== 'fleche'),
-  })
+  }
+}
+
+function SeasonBody({ review, longest }: { review: SeasonReview; longest: ReviewRide }) {
+  const { year, awards, rides } = review
+  const layout = sheetLayout(layoutInput(review))
   const model = buildSeasonMap(rides, {
     ...PAGE_MAP_OPTIONS,
     width: MAP_WIDTH,

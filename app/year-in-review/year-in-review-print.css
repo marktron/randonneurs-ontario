@@ -13,16 +13,43 @@
 }
 
 /*
- * Fit the 816 x 1056 sheet to the page the browser lays out. `100vw` and
- * `100vh` are the page box in print; `tan(atan2(a, b))` turns the ratio of two
- * lengths into a number. Chromium lays Letter portrait out at 816 px wide, so
- * the zoom is 1. WebKit (Safari) lays the page out about 1.25 times wider and
- * scales the result to 80%, and the zoom of about 1.25 cancels that. In
- * landscape the height ratio is the smaller one, so the sheet shrinks to the
- * height of the page.
+ * Portrait needs no scaling: the sheet is 816 px wide, the width of Letter at
+ * 96 px an inch, and with no page margin both engines print it at true size.
+ * Chromium lays the page out at 816 px. WebKit (Safari) starts at 1.25 times
+ * the page width in points (765 px for Letter) and widens the layout to fit
+ * content that overflows, so the 816 px sheet sets the layout width itself.
+ *
+ * Do not scale the sheet by viewport units, and do not use an `orientation`
+ * query without the guard further down. In WebKit print, `100vw`, `100vh` and
+ * `orientation` describe the browser window, not the paper, so the result
+ * changes with the size of the window the rider prints from.
+ *
+ * A season that fits one page prints as one unbreakable box. WebKit places
+ * page breaks for its first, 765 px wide layout (a page 990 px tall) and
+ * keeps them after widening, so a line of text that crosses 990 px is pushed
+ * down by about 8 px. On a full page that tips the last ride record row onto
+ * a second sheet. An inline-level box is never broken across pages, so
+ * nothing inside it moves. A longer season stays breakable and flows onto a
+ * second page between rows.
  */
 @media print {
-  .year-in-review-sheet {
-    zoom: min(tan(atan2(100vw, 816px)), tan(atan2(100vh, 1056px)));
+  .year-in-review-sheet[data-one-page] {
+    display: inline-flex;
+    vertical-align: top;
+  }
+}
+
+/*
+ * Landscape, Chromium and Firefox only: shrink the sheet to the height of the
+ * page so it stays on one sheet of paper. `font: -apple-system-body` is a
+ * value only WebKit supports, which keeps the rule away from Safari, where a
+ * wide window would trigger it on a portrait page. Safari prints landscape on
+ * two pages.
+ */
+@supports not (font: -apple-system-body) {
+  @media print and (orientation: landscape) {
+    .year-in-review-sheet {
+      zoom: 0.77;
+    }
   }
 }
