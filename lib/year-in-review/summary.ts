@@ -1,6 +1,7 @@
 /**
  * Pure helpers for the year in review page: distance class, season totals,
- * the longest ride and the three time formats. No I/O.
+ * the longest ride, the three time formats and the two lines that name a ride
+ * in the ride record. No I/O.
  * See docs/plans/2026-12-05-year-in-review-design.md.
  */
 import type { DistanceClass, ReviewEventType, ReviewRide } from './types'
@@ -93,6 +94,38 @@ export function awardLines(titles: string[]): string[] {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([title, count]) => (count > 1 ? `${title} × ${count}` : title))
+}
+
+/** A Devil Week ride's leading "DW: " (any case, space optional). */
+const DEVIL_WEEK_PREFIX = /^dw:\s?/i
+
+/**
+ * The ride name as the sheet shows it. A Devil Week ride loses its leading
+ * "DW: " because its second line already says Devil Week. The stored name is
+ * not changed.
+ */
+export function rideDisplayName(ride: Pick<ReviewRide, 'name' | 'devilWeek'>): string {
+  return ride.devilWeek ? ride.name.replace(DEVIL_WEEK_PREFIX, '') : ride.name
+}
+
+const TYPE_LABEL: Record<ReviewEventType, string> = {
+  brevet: 'Brevet',
+  populaire: 'Populaire',
+  permanent: 'Permanent',
+  fleche: 'Flèche',
+}
+
+/**
+ * Second line under a ride's name in the ride record: "Brevet · London", or
+ * "Devil Week · Grimsby" for a Devil Week ride, or the flèche team. The town
+ * is left out when unknown.
+ */
+export function rideSubtitle(
+  ride: Pick<ReviewRide, 'eventType' | 'startTown' | 'teamName' | 'devilWeek'>
+): string {
+  if (ride.eventType === 'fleche') return ride.teamName ?? TYPE_LABEL.fleche
+  const kind = ride.devilWeek ? 'Devil Week' : TYPE_LABEL[ride.eventType]
+  return ride.startTown ? `${kind} · ${ride.startTown}` : kind
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

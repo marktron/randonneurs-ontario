@@ -1,84 +1,103 @@
 /**
- * Layout rules for the year in review sheet that depend on the rider's
- * season. Pure. The sheet is laid out to fixed pixel sizes (Letter portrait at
- * 96 px per inch), so the heights below are the rendered heights of each
- * part as built in components/year-in-review/.
+ * The year in review sheet's grid, and the one layout rule that depends on
+ * the rider's season. Pure.
  *
- * Short seasons (eight or fewer rides) get the proposal in
- * docs/plans/2026-12-05-year-in-review-design.md ("Short seasons"): a single
- * full-width list column, and a taller map row with the overview matching it,
- * using the height the list no longer needs. The flexible gaps between
- * sections are filled first, so the map only grows once they are at their caps.
+ * The sheet is US Letter portrait at 96 px per inch (816 x 1056) with 0.55 in
+ * margins on every side, so the content is 710.4 x 950.4 px. It is a
+ * six-column grid with 18 pt (24 px) gutters: the map spans four columns, the
+ * statistics panel two, each ride record column three, and the header and
+ * timeline all six. The heights below are the rendered heights of each part
+ * as built in components/year-in-review/, measured in Chromium.
+ *
+ * The map grows from `MAP_MIN_HEIGHT` towards `MAP_MAX_HEIGHT` with whatever
+ * height the ride record leaves free, so a short season gets a taller map
+ * rather than an empty foot of the page. The ride record always uses two
+ * columns, filled first column first.
  */
 
-/** Seasons with this many rides or fewer use the short season layout. */
-export const SHORT_SEASON_MAX_RIDES = 8
-export const MAP_WIDTH = 476
-export const MAP_MIN_HEIGHT = 288
+export const SHEET_WIDTH = 816
+export const SHEET_HEIGHT = 1056
+/** 0.55 in on every side. */
+export const SHEET_MARGIN = 0.55 * 96
+export const CONTENT_WIDTH = SHEET_WIDTH - 2 * SHEET_MARGIN
+export const CONTENT_HEIGHT = SHEET_HEIGHT - 2 * SHEET_MARGIN
+export const GRID_COLUMNS = 6
+/** 18 pt. */
+export const GRID_GUTTER = 24
+export const GRID_COLUMN = (CONTENT_WIDTH - (GRID_COLUMNS - 1) * GRID_GUTTER) / GRID_COLUMNS
+
+/** Width of `columns` grid columns and the gutters between them. */
+export function gridSpan(columns: number): number {
+  return columns * GRID_COLUMN + (columns - 1) * GRID_GUTTER
+}
+
+/** The map spans four of the six columns. Built at whole pixels; the SVG scales the last fraction. */
+export const MAP_WIDTH = Math.round(gridSpan(4))
+export const MAP_MIN_HEIGHT = 264
 export const MAP_MAX_HEIGHT = 400
 
-/** Content height of the sheet: 1056 px Letter height less 48 px padding top and bottom. */
-export const SHEET_CONTENT_HEIGHT = 960
-/** Caps of the three flexible gaps between sections, as on the boards. */
-export const GAP_CAPS = [28, 28, 20] as const
-
-/** Header without and with the awards line (12 px margin and an 18 px line). */
-const HEADER = 66
-const AWARDS_LINE = 30
-/** Margin above the map row, and the legend row under the map (8 px margin, 16 px line). */
-const MAP_ROW_MARGIN = 16
-const LEGEND = 24
-/** Margin above the timeline, and the timeline itself. */
-const TIMELINE = 10 + 116
-/** "Ride record" heading with its margins. */
-const LIST_HEADING = 12 + 16 + 6
-/** Top border of a list column, and one row: 34 px outline, 3 px padding each side, 1 px rule. */
-const LIST_BORDER = 1
-export const LIST_ROW_HEIGHT = 41
+/**
+ * Rendered heights in px, measured on the sheet in Chromium. Header without
+ * the awards line, and the awards line with the 8 pt above it; the 24 pt gap
+ * under the header; the legend with the 8 pt above it; the timeline section
+ * (heading, 8 pt, drawing) with the 20 pt gap above it; the ride record
+ * heading with the 20 pt above it and 8 pt below.
+ */
+const HEADER = 63.4
+const AWARDS_LINE = 26
+const HEADER_GAP = 32
+const LEGEND = 24.7
+const TIMELINE_SECTION = 171
+const LIST_HEADING = 50.7
+/** One ride record row (name line and type line), a second name line when the name wraps, and the 4 pt gap between rows. */
+export const LIST_ROW_HEIGHT = 29.33
+const NAME_LINE = 15.33
+const ROW_GAP = 5.33
+/**
+ * A name longer than this many characters is taken to wrap to a second line
+ * in a ride record column (about 185 px of 9.5 pt medium sans).
+ */
+export const LONG_NAME_CHARS = 26
+/** Room kept free at the foot of the page so rounding never pushes a row onto a second sheet. */
+const SLACK = 4
 
 export interface SheetLayoutInput {
-  rideCount: number
+  /** The ride names as the ride record shows them, in date order. */
+  names: readonly string[]
   hasAwards: boolean
   /** Whether the legend row shows (false only when every ride is a flèche). */
   hasLegend?: boolean
 }
 
 export interface SheetLayout {
-  /** Columns in the ride record. */
-  listColumns: 1 | 2
-  /** Height of the map and of the overview column beside it. */
+  /** Height of the map. */
   mapHeight: number
 }
 
-export function sheetLayout({
-  rideCount,
-  hasAwards,
-  hasLegend = true,
-}: SheetLayoutInput): SheetLayout {
-  if (rideCount > SHORT_SEASON_MAX_RIDES) {
-    return { listColumns: 2, mapHeight: MAP_MIN_HEIGHT }
-  }
+/** Height of one ride record column. */
+function columnHeight(names: readonly string[]): number {
+  if (names.length === 0) return 0
+  const wrapped = names.filter((n) => n.length > LONG_NAME_CHARS).length
+  return names.length * LIST_ROW_HEIGHT + wrapped * NAME_LINE + (names.length - 1) * ROW_GAP
+}
+
+export function sheetLayout({ names, hasAwards, hasLegend = true }: SheetLayoutInput): SheetLayout {
+  const list = Math.max(...listColumns(names).map(columnHeight), 0)
   const used =
     HEADER +
     (hasAwards ? AWARDS_LINE : 0) +
-    MAP_ROW_MARGIN +
+    HEADER_GAP +
     MAP_MIN_HEIGHT +
     (hasLegend ? LEGEND : 0) +
-    TIMELINE +
+    TIMELINE_SECTION +
     LIST_HEADING +
-    LIST_BORDER +
-    rideCount * LIST_ROW_HEIGHT +
-    GAP_CAPS.reduce((sum, g) => sum + g, 0)
-  const spare = Math.max(0, SHEET_CONTENT_HEIGHT - used)
-  return {
-    listColumns: 1,
-    mapHeight: Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare),
-  }
+    list
+  const spare = Math.max(0, CONTENT_HEIGHT - SLACK - used)
+  return { mapHeight: Math.floor(Math.min(MAP_MAX_HEIGHT, MAP_MIN_HEIGHT + spare)) }
 }
 
-/** Rides split into list columns, filling the first column first, in date order. */
-export function listColumns<T>(rides: readonly T[], columns: 1 | 2): T[][] {
-  if (columns === 1) return [[...rides]]
+/** Rides split into the two ride record columns, filling the first column first, in date order. */
+export function listColumns<T>(rides: readonly T[]): T[][] {
   const half = Math.ceil(rides.length / 2)
-  return [rides.slice(0, half), rides.slice(half)]
+  return [rides.slice(0, half), rides.slice(half)].filter((col) => col.length > 0)
 }

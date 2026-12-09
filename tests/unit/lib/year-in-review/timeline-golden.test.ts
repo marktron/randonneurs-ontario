@@ -4,6 +4,15 @@
  * docs/plans/year-in-review-reference/generate.py, saved in
  * tests/fixtures/year-in-review-generated/. How to refresh them is in
  * docs/year-in-review.md ("Tests").
+ *
+ * The sheet's restyle departs from generate.py on purpose, so these are no
+ * longer compared: bar widths (bars are compared by their centre instead),
+ * the ends of the Devil Week bracket (they sit on the outer edges of the
+ * wider bars; its height and centre are still compared), where the gridline
+ * labels are drawn (now inside the plot, a renderer choice; the label text
+ * and gridline heights are still compared), and the "DW: " at the start of
+ * Devil Week ride names in bar titles (dropped by `rideDisplayName`; the
+ * reference titles are compared with it removed).
  */
 import { readFileSync } from 'fs'
 import path from 'path'
@@ -73,9 +82,9 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
 
     it('has the same gridlines and labels', () => {
       expect(model.gridlines.map((g) => g.y)).toEqual(ref.gridlines)
-      expect(
-        model.gridlines.filter((g) => g.label).map((g) => ({ y: g.y + 4, label: g.label }))
-      ).toEqual(ref.gridLabels)
+      expect(model.gridlines.filter((g) => g.label).map((g) => g.label)).toEqual(
+        ref.gridLabels.map((g) => g.label)
+      )
     })
 
     it('has the same month ticks and labels', () => {
@@ -84,23 +93,47 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
     })
 
     it('has the same bars', () => {
-      expect(
-        model.bars.map((b) => ({
-          x: b.x,
-          y: b.y,
-          width: model.barWidth,
-          height: b.height,
-          fill: DISTANCE_INK[b.cls],
-          title: b.title,
-        }))
-      ).toEqual(ref.bars)
+      const centre = (x: number, width: number) => Number((x + width / 2).toFixed(1))
+      const mine = model.bars.map((b) => ({
+        centre: centre(b.x, model.barWidth),
+        y: b.y,
+        height: b.height,
+        fill: DISTANCE_INK[b.cls],
+        title: b.title,
+      }))
+      const theirs = ref.bars.map((b) => ({
+        centre: centre(b.x, b.width),
+        y: b.y,
+        height: b.height,
+        fill: b.fill,
+        title: b.title.replace(/^DW: /, ''),
+      }))
+      // Both sides round x to 0.1, so a centre can differ by one rounding step.
+      mine.forEach((m, i) => {
+        expect(Math.abs(m.centre - theirs[i].centre)).toBeLessThanOrEqual(0.1 + 1e-9)
+        expect({ ...m, centre: 0 }).toEqual({ ...theirs[i], centre: 0 })
+      })
+      expect(mine).toHaveLength(theirs.length)
     })
 
     it('has the same annotations', () => {
       expect(model.annotations.map((a) => ({ text: a.text, x: a.x, y: a.y }))).toEqual(
         ref.annotations
       )
-      expect(model.annotations.flatMap((a) => (a.bracket ? [a.bracket] : []))).toEqual(ref.brackets)
+      // A bracket is "M xa,y+3 L xa,y L xb,y L xb,y+3": compare its heights and centre.
+      const shape = (d: string) => {
+        const pts = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [
+          Number(m[1]),
+          Number(m[2]),
+        ])
+        return { ys: pts.map((p) => p[1]), centre: (pts[0][0] + pts[3][0]) / 2 }
+      }
+      const mine = model.annotations.flatMap((a) => (a.bracket ? [shape(a.bracket)] : []))
+      const theirs = ref.brackets.map(shape)
+      expect(mine.map((b) => b.ys)).toEqual(theirs.map((b) => b.ys))
+      mine.forEach((b, i) =>
+        expect(Math.abs(b.centre - theirs[i].centre)).toBeLessThanOrEqual(0.1 + 1e-9)
+      )
       expect(model.top).toBe(0)
     })
   }

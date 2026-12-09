@@ -64,7 +64,7 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
   if (!review) notFound()
 
   return (
-    <main className="min-h-screen bg-neutral-100 px-0 pb-10 sheet:px-6 print:min-h-0 print:bg-white print:p-0">
+    <main className="min-h-screen bg-neutral-100 px-0 pb-10 sheet:px-6 print:min-h-0 print:bg-white print:p-0!">
       <div className="mx-auto flex w-full items-center justify-end px-5 py-4 sheet:w-[816px] sheet:px-0 print:hidden">
         <PrintButton />
       </div>

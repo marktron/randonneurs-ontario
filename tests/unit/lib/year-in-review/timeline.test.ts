@@ -71,16 +71,23 @@ describe('buildTimeline', () => {
     expect(model.bars[1].height).toBe(66)
   })
 
-  it('uses 5px bars when no two rides are on neighbouring days', () => {
-    expect(build([ride('2026-05-01', 200), ride('2026-05-08', 200)]).barWidth).toBe(5)
+  it('uses 6px bars when no two rides are on neighbouring days', () => {
+    expect(build([ride('2026-05-01', 200), ride('2026-05-08', 200)]).barWidth).toBe(6)
   })
 
-  it('narrows bars to 3.5px when two rides are on neighbouring days', () => {
-    expect(build([ride('2026-05-01', 200), ride('2026-05-02', 200)]).barWidth).toBe(3.5)
+  it('narrows bars to 4px when two rides are on neighbouring days', () => {
+    expect(build([ride('2026-05-01', 200), ride('2026-05-02', 200)]).barWidth).toBe(4)
   })
 
   it('ignores two rides on the same day when choosing the bar width', () => {
-    expect(build([ride('2026-05-01', 200), ride('2026-05-01', 300)]).barWidth).toBe(5)
+    expect(build([ride('2026-05-01', 200), ride('2026-05-01', 300)]).barWidth).toBe(6)
+  })
+
+  it('drops the "DW: " from a Devil Week ride in its bar title and label', () => {
+    const longest = ride('2026-06-15', 600, { name: 'DW: Great Grimsby Gambit', devilWeek: true })
+    const model = build([ride('2026-05-01', 200), longest])
+    expect(model.bars[1].title).toBe('Great Grimsby Gambit, Jun 15, 600 km')
+    expect(model.annotations[0].text).toBe('Great Grimsby Gambit')
   })
 
   it('always labels the longest ride above its bar', () => {

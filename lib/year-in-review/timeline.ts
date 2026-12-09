@@ -7,9 +7,16 @@
  * which is the specification. The rules are in
  * docs/plans/2026-12-05-year-in-review-design.md ("Rules that must be computed
  * per rider"). Coordinates are SVG units with y pointing down.
+ *
+ * Two deliberate departures from generate.py, from the sheet's restyle: bars
+ * are a little wider (`MAX_BAR_WIDTH`, `MIN_BAR_WIDTH`), and a Devil Week
+ * ride's name drops its "DW: " (`rideDisplayName`). Positions, heights and
+ * the month and gridline coordinates are unchanged. The renderer crops the
+ * drawing to the plot's left and right edges and puts the gridline labels
+ * inside the plot.
  */
 import { fixed } from './map'
-import { formatRideDate } from './summary'
+import { formatRideDate, rideDisplayName } from './summary'
 import type { DistanceClass, ReviewRide } from './types'
 
 export const TIMELINE_WIDTH = 720
@@ -21,8 +28,12 @@ const YT = 26
 const YB = 92
 /** Candidate gridline steps in km, smallest first. The first giving at most three steps wins. */
 const STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-const MAX_BAR_WIDTH = 5
-const MIN_BAR_WIDTH = 3.5
+/**
+ * Bar widths. Wider than generate.py's 5 and 3.5 on purpose: the sheet
+ * restyle asked for slightly heavier bars.
+ */
+const MAX_BAR_WIDTH = 6
+const MIN_BAR_WIDTH = 4
 /** Estimated width of one character of a 12px, weight 500 annotation. */
 const LABEL_CHAR_WIDTH = 6.6
 /** Height of a 12px annotation above its baseline, and how far it hangs below. */
@@ -61,7 +72,7 @@ export interface TimelineModel {
     y: number
     height: number
     cls: DistanceClass
-    /** e.g. "Pancake, Nov 7, 400 km". */
+    /** e.g. "Pancake, Nov 7, 400 km". Devil Week names lose their "DW: " (see `rideDisplayName`). */
     title: string
   }>
   /** At most three: the longest ride always, Devil Week when completed. */
@@ -141,7 +152,7 @@ export function buildTimeline({
       y: round1(y),
       height: round1(YB - y),
       cls: r.cls,
-      title: `${r.name}, ${formatRideDate(r.date)}, ${r.distanceKm} km`,
+      title: `${rideDisplayName(r)}, ${formatRideDate(r.date)}, ${r.distanceKm} km`,
     }
   })
 
@@ -168,20 +179,21 @@ export function buildTimeline({
     boxes.push(textBox('Devil Week', x, y), { x0: xa, x1: xb, y0: yb, y1: yb + 3 })
   }
 
-  const tw = longest.name.length * LABEL_CHAR_WIDTH
+  const longestName = rideDisplayName(longest)
+  const tw = longestName.length * LABEL_CHAR_WIDTH
   const lx = Math.min(Math.max(fx(longest.date), X0 + tw / 2), X1 - tw / 2)
   let ly = fy(longest.distanceKm) - 8
   // When the longest ride is inside Devil Week the two labels would collide:
   // stack the ride's name above whatever it hits. Each pass moves it up past
   // one box, so this ends.
   for (let pass = 0; pass < boxes.length; pass++) {
-    const clash = boxes.filter((b) => overlaps(textBox(longest.name, lx, ly), b))
+    const clash = boxes.filter((b) => overlaps(textBox(longestName, lx, ly), b))
     if (clash.length === 0) break
     ly = Math.min(...clash.map((b) => b.y0)) - LABEL_DESCENT - 1
   }
   annotations.unshift({
     kind: 'longest',
-    text: longest.name,
+    text: longestName,
     x: round1(lx),
     y: round1(ly),
     bracket: null,

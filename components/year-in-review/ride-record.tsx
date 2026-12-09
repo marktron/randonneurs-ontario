@@ -1,93 +1,72 @@
 /**
- * The ride record: every completed ride in date order, in one or two
- * columns. Each row: date, route outline (or the flèche arrow, or a dashed
- * placeholder when the route line is missing), name, ride type and start town
- * (a flèche shows its team), distance and time. On narrow screens it is always
- * one column. On the sheet, long names are cut short with an ellipsis so a
- * row never wraps and the page stays one sheet.
+ * The ride record: every completed ride in date order, in two columns on the
+ * sheet (three grid columns each) and one stacked list on narrow screens.
+ * Each row has four alignment points, the same in both columns: date, route
+ * outline (or the flèche arrow, or a dashed placeholder when the route line is
+ * missing), name over ride type and start town (a flèche shows its team), and
+ * distance over time, right-aligned. No rules between rows: alignment and
+ * a 4 pt gap set them apart (8 pt does not leave room for an 18 ride season
+ * on one page). Names wrap to a second line rather than being cut.
  */
 import { cn } from '@/lib/utils'
 import { listColumns } from '@/lib/year-in-review/layout'
-import { formatKm, formatListTime, formatRideDate } from '@/lib/year-in-review/summary'
-import type { ReviewEventType, ReviewRide } from '@/lib/year-in-review/types'
-import { EYEBROW } from './review-header'
+import {
+  formatKm,
+  formatListTime,
+  formatRideDate,
+  rideDisplayName,
+  rideSubtitle,
+} from '@/lib/year-in-review/summary'
+import type { ReviewRide } from '@/lib/year-in-review/types'
 import { RouteGlyph } from './route-glyph'
+import { SHEET_GRID, TYPE } from './typography'
 
-const RULE = 'border-[#eceef1]'
+/** The outline's box in a row. Every outline is centred in a box this size. */
+export const ROW_GLYPH = { width: 40, height: 28 } as const
 
-const TYPE_LABEL: Record<ReviewEventType, string> = {
-  brevet: 'Brevet',
-  populaire: 'Populaire',
-  permanent: 'Permanent',
-  fleche: 'Flèche',
-}
-
-/** Second line under the ride name: "Brevet · London", or the flèche team. */
-export function rideSubtitle(ride: Pick<ReviewRide, 'eventType' | 'startTown' | 'teamName'>) {
-  if (ride.eventType === 'fleche') return ride.teamName ?? TYPE_LABEL.fleche
-  return ride.startTown
-    ? `${TYPE_LABEL[ride.eventType]} · ${ride.startTown}`
-    : TYPE_LABEL[ride.eventType]
-}
+/**
+ * Row columns: date, outline, name and type (takes the rest), distance and
+ * time. Date, name and distance share a first baseline; the outline is
+ * centred on the row.
+ */
+const ROW =
+  'grid grid-cols-[28pt_40px_minmax(0,1fr)_auto] items-baseline gap-x-(--yir-related) break-inside-avoid'
 
 function RideRow({ ride }: { ride: ReviewRide }) {
   return (
-    <li className={cn('flex min-w-0 items-center gap-2.5 border-b py-[3px]', RULE)}>
-      <time
-        dateTime={ride.date}
-        className="w-[46px] shrink-0 text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted-foreground tabular-nums"
-      >
+    <li className={ROW}>
+      <time dateTime={ride.date} className={cn(TYPE.meta, 'whitespace-nowrap')}>
         {formatRideDate(ride.date)}
       </time>
-      <span className="shrink-0">
-        <RouteGlyph ride={ride} width={44} height={34} />
+      <span className="flex justify-center self-center">
+        <RouteGlyph ride={ride} width={ROW_GLYPH.width} height={ROW_GLYPH.height} />
       </span>
-      <span className="min-w-0 grow">
-        <span
-          className="block text-[13px] leading-[18px] font-medium sheet:truncate"
-          title={ride.name}
-        >
-          {ride.name}
-        </span>
-        <span className="block text-xs leading-4 text-muted-foreground sheet:truncate">
-          {rideSubtitle(ride)}
-        </span>
+      <span className="min-w-0">
+        <span className={cn(TYPE.body, 'block')}>{rideDisplayName(ride)}</span>
+        <span className={cn(TYPE.meta, 'block')}>{rideSubtitle(ride)}</span>
       </span>
-      <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-        <span className="block text-[13px] leading-[18px] font-medium">
-          {formatKm(ride.distanceKm)} km
-        </span>
-        <span className="block text-xs leading-4 text-muted-foreground">
-          {formatListTime(ride.minutes)}
-        </span>
+      <span className="text-right whitespace-nowrap">
+        <span className={cn(TYPE.meta, 'block')}>{formatKm(ride.distanceKm)} km</span>
+        <span className={cn(TYPE.meta, 'block')}>{formatListTime(ride.minutes)}</span>
       </span>
     </li>
   )
 }
 
-interface RideRecordProps {
-  rides: readonly ReviewRide[]
-  columns: 1 | 2
-}
-
-export function RideRecord({ rides, columns }: RideRecordProps) {
-  const cols = listColumns(rides, columns)
+export function RideRecord({ rides }: { rides: readonly ReviewRide[] }) {
+  const cols = listColumns(rides)
   return (
-    <section aria-labelledby="ride-record-heading">
-      <h2 id="ride-record-heading" className={cn(EYEBROW, 'mt-3')}>
+    <section aria-labelledby="ride-record-heading" className="mt-(--yir-section)">
+      <h2 id="ride-record-heading" className={TYPE.heading}>
         Ride record
       </h2>
-      <div className="mt-1.5 flex flex-col sheet:flex-row sheet:gap-10">
+      <div className={cn('mt-(--yir-related) flex flex-col gap-(--yir-tight)', SHEET_GRID)}>
         {cols.map((col, i) => (
           // The columns continue one list in date order; the second carries on the numbering.
           <ol
             key={i}
             start={i === 0 ? undefined : cols[0].length + 1}
-            className={cn(
-              'm-0 min-w-0 flex-1 list-none p-0',
-              // Stacked on narrow screens, the second column joins the first without a second top rule.
-              i === 0 ? cn('border-t', RULE) : cn('sheet:border-t', RULE)
-            )}
+            className="m-0 flex min-w-0 list-none flex-col gap-(--yir-tight) p-0 sheet:col-span-3"
           >
             {col.map((ride) => (
               <RideRow key={ride.resultId} ride={ride} />

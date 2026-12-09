@@ -1,67 +1,90 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CONTENT_WIDTH,
+  GRID_COLUMN,
+  GRID_GUTTER,
+  gridSpan,
   listColumns,
+  LONG_NAME_CHARS,
   MAP_MAX_HEIGHT,
   MAP_MIN_HEIGHT,
+  MAP_WIDTH,
+  SHEET_MARGIN,
   sheetLayout,
-  SHORT_SEASON_MAX_RIDES,
 } from '@/lib/year-in-review/layout'
 
+const names = (n: number, name = 'Ride') => Array.from({ length: n }, () => name)
+
+describe('sheet grid', () => {
+  it('fills Letter width at 0.55in margins', () => {
+    expect(SHEET_MARGIN).toBeCloseTo(52.8)
+    expect(CONTENT_WIDTH).toBeCloseTo(710.4)
+  })
+
+  it('is six columns with 18pt gutters that add up to the content width', () => {
+    expect(GRID_GUTTER).toBe(24)
+    expect(6 * GRID_COLUMN + 5 * GRID_GUTTER).toBeCloseTo(CONTENT_WIDTH)
+    expect(gridSpan(6)).toBeCloseTo(CONTENT_WIDTH)
+  })
+
+  it('gives the map four of the six columns', () => {
+    expect(MAP_WIDTH).toBe(Math.round(gridSpan(4)))
+    expect(gridSpan(4) + GRID_GUTTER + gridSpan(2)).toBeCloseTo(CONTENT_WIDTH)
+  })
+})
+
 describe('sheetLayout', () => {
-  it('uses two list columns and the 288px map for more than eight rides', () => {
-    expect(sheetLayout({ rideCount: 9, hasAwards: false })).toEqual({
-      listColumns: 2,
-      mapHeight: MAP_MIN_HEIGHT,
-    })
-    expect(sheetLayout({ rideCount: 18, hasAwards: true })).toEqual({
-      listColumns: 2,
-      mapHeight: 288,
-    })
+  it('keeps the smallest map for a full season of 18 rides with awards', () => {
+    const { mapHeight } = sheetLayout({ names: names(18), hasAwards: true })
+    expect(mapHeight).toBeGreaterThanOrEqual(MAP_MIN_HEIGHT)
+    expect(mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 20)
   })
 
-  it('uses one full-width list column for eight rides or fewer', () => {
-    expect(SHORT_SEASON_MAX_RIDES).toBe(8)
-    for (const rideCount of [1, 5, 8]) {
-      expect(sheetLayout({ rideCount, hasAwards: true }).listColumns).toBe(1)
-    }
+  it('grows the map with the room the ride record leaves, up to 400px', () => {
+    const sixteen = sheetLayout({ names: names(16), hasAwards: false }).mapHeight
+    const ten = sheetLayout({ names: names(10), hasAwards: false }).mapHeight
+    expect(sixteen).toBeGreaterThan(MAP_MIN_HEIGHT)
+    expect(ten).toBeGreaterThan(sixteen)
+    expect(sheetLayout({ names: names(1), hasAwards: false }).mapHeight).toBe(MAP_MAX_HEIGHT)
   })
 
-  it('grows the map with the room left over, up to 400px', () => {
-    const five = sheetLayout({ rideCount: 5, hasAwards: false }).mapHeight
-    const three = sheetLayout({ rideCount: 3, hasAwards: false }).mapHeight
-    expect(five).toBeGreaterThan(MAP_MIN_HEIGHT)
-    expect(three).toBeGreaterThanOrEqual(five)
-    expect(sheetLayout({ rideCount: 1, hasAwards: false }).mapHeight).toBe(MAP_MAX_HEIGHT)
-  })
-
-  it('gives each ride row of height (41px) back to the map once the gaps are full', () => {
-    const five = sheetLayout({ rideCount: 5, hasAwards: true }).mapHeight
-    const six = sheetLayout({ rideCount: 6, hasAwards: true }).mapHeight
-    expect(five - six).toBe(41)
+  it('counts rows in the longer of two columns, so one more ride only costs a row every other ride', () => {
+    const at = (n: number) => sheetLayout({ names: names(n), hasAwards: true }).mapHeight
+    expect(at(13)).toBe(at(14))
+    expect(at(14)).toBeGreaterThan(at(15))
   })
 
   it('leaves less room for the map when the header has an awards line', () => {
-    const without = sheetLayout({ rideCount: 6, hasAwards: false }).mapHeight
-    const withAwards = sheetLayout({ rideCount: 6, hasAwards: true }).mapHeight
-    expect(without - withAwards).toBe(30)
+    const without = sheetLayout({ names: names(14), hasAwards: false }).mapHeight
+    const withAwards = sheetLayout({ names: names(14), hasAwards: true }).mapHeight
+    expect(withAwards).toBeLessThan(without)
   })
 
-  it('never shrinks the map below 288px when a short season has no spare room', () => {
-    expect(sheetLayout({ rideCount: 8, hasAwards: true }).mapHeight).toBe(MAP_MIN_HEIGHT)
+  it('leaves room for a name long enough to wrap to a second line', () => {
+    const short = sheetLayout({ names: names(14), hasAwards: true }).mapHeight
+    const long = sheetLayout({
+      names: [...names(13), 'x'.repeat(LONG_NAME_CHARS + 1)],
+      hasAwards: true,
+    }).mapHeight
+    expect(long).toBeLessThan(short)
+  })
+
+  it('never shrinks the map below its minimum when there is no spare room', () => {
+    expect(sheetLayout({ names: names(30), hasAwards: true }).mapHeight).toBe(MAP_MIN_HEIGHT)
   })
 })
 
 describe('listColumns', () => {
   const rides = ['a', 'b', 'c', 'd', 'e']
 
-  it('fills the first column first, in order', () => {
-    expect(listColumns(rides, 2)).toEqual([
+  it('fills the first column first, in order, for any season', () => {
+    expect(listColumns(rides)).toEqual([
       ['a', 'b', 'c'],
       ['d', 'e'],
     ])
   })
 
-  it('keeps every ride in one column for a short season', () => {
-    expect(listColumns(rides, 1)).toEqual([rides])
+  it('has no empty second column for a one-ride season', () => {
+    expect(listColumns(['a'])).toEqual([['a']])
   })
 })

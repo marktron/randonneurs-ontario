@@ -167,7 +167,8 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
 
 /**
  * The row of distance colours under the page map. Spreads out when five or
- * more show. `className` is for layout only, e.g. letting it wrap on a phone.
+ * more show. `className` sets the type and the space above it (the sheet
+ * passes its secondary body style), and layout such as wrapping on a phone.
  */
 export function SeasonMapLegend({
   classes,
@@ -186,13 +187,7 @@ export function SeasonMapLegend({
       style={{
         display: 'flex',
         justifyContent: wide ? 'space-between' : 'flex-start',
-        gap: wide ? 8 : 18,
-        marginTop: 8,
-        fontSize: 12,
-        lineHeight: '16px',
-        fontWeight: 500,
-        color: MAP_COLOURS.muted,
-        fontVariantNumeric: 'tabular-nums',
+        columnGap: wide ? '4pt' : '12pt',
         whiteSpace: 'nowrap',
       }}
     >
@@ -241,7 +236,9 @@ export function SeasonMap({ rides, options, label, legend = true }: SeasonMapPro
       >
         <SeasonMapSvg model={model} label={label} />
       </figure>
-      {legend && <SeasonMapLegend classes={model.legend} />}
+      {legend && (
+        <SeasonMapLegend classes={model.legend} className="mt-2 text-xs text-muted-foreground" />
+      )}
     </div>
   )
 }

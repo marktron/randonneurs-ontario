@@ -29,8 +29,9 @@ below, and the golden test no longer compares them.
 // Page: 476 x 288 with the legend under it.
 <SeasonMap rides={review.rides} />
 
-// Year in review sheet: the map height comes from sheetLayout, and the sheet
-// draws SeasonMapSvg and SeasonMapLegend itself so the map can scale on phones.
+// Year in review sheet: built at MAP_WIDTH (four of the six grid columns, 466)
+// with the height from sheetLayout, and the sheet draws SeasonMapSvg and
+// SeasonMapLegend itself so the map can scale on phones.
 // See components/year-in-review/year-in-review-sheet.tsx.
 
 // Postcard: 468 x 250 drawn at 936 x 500, no legend.

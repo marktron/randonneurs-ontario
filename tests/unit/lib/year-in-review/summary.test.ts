@@ -9,6 +9,8 @@ import {
   awardLines,
   formatRideDate,
   formatKm,
+  rideDisplayName,
+  rideSubtitle,
 } from '@/lib/year-in-review/summary'
 
 describe('classOf', () => {
@@ -165,5 +167,60 @@ describe('formatKm', () => {
     expect(formatKm(6006)).toBe('6,006')
     expect(formatKm(200)).toBe('200')
     expect(formatKm(426.5)).toBe('426.5')
+  })
+})
+
+describe('rideDisplayName', () => {
+  it('drops a leading "DW: " from a Devil Week ride', () => {
+    expect(rideDisplayName({ name: 'DW: Great Grimsby Gambit', devilWeek: true })).toBe(
+      'Great Grimsby Gambit'
+    )
+  })
+
+  it('matches the prefix in any case and with or without the space', () => {
+    expect(rideDisplayName({ name: 'dw:Niagara Ramble', devilWeek: true })).toBe('Niagara Ramble')
+    expect(rideDisplayName({ name: 'Dw: Lakes and Vines', devilWeek: true })).toBe(
+      'Lakes and Vines'
+    )
+  })
+
+  it('only strips the prefix at the start of the name', () => {
+    expect(rideDisplayName({ name: 'Grimsby DW: 600', devilWeek: true })).toBe('Grimsby DW: 600')
+  })
+
+  it('leaves the name alone when the ride is not part of Devil Week', () => {
+    expect(rideDisplayName({ name: 'DW: Not Really', devilWeek: false })).toBe('DW: Not Really')
+  })
+})
+
+describe('rideSubtitle', () => {
+  const base = {
+    eventType: 'brevet' as const,
+    startTown: 'London',
+    teamName: null,
+    devilWeek: false,
+  }
+
+  it('gives the ride type and start town', () => {
+    expect(rideSubtitle(base)).toBe('Brevet · London')
+  })
+
+  it('gives the type alone when the start town is unknown', () => {
+    expect(rideSubtitle({ ...base, eventType: 'permanent', startTown: null })).toBe('Permanent')
+  })
+
+  it('says Devil Week instead of the ride type for a Devil Week ride', () => {
+    expect(rideSubtitle({ ...base, startTown: 'Grimsby', devilWeek: true })).toBe(
+      'Devil Week · Grimsby'
+    )
+    expect(rideSubtitle({ ...base, startTown: null, devilWeek: true })).toBe('Devil Week')
+  })
+
+  it('gives the team for a flèche, falling back to "Flèche" with no team name', () => {
+    const fleche = { ...base, eventType: 'fleche' as const, startTown: null }
+    expect(rideSubtitle({ ...fleche, teamName: 'Chamois & Shenanigans' })).toBe(
+      'Chamois & Shenanigans'
+    )
+    expect(rideSubtitle(fleche)).toBe('Flèche')
   })
 })
