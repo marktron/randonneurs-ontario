@@ -64,8 +64,10 @@ layout, so the screen is a preview of the print.
 - **Page and grid** (`lib/year-in-review/layout.ts`). 816 x 1056 px with 0.55 in
   margins on every side, so the content is 710.4 px (7.4 in) wide. Six
   columns with 18 pt (24 px) gutters, defined once as `SHEET_GRID` in
-  `typography.ts`. The map spans four columns, the statistics panel two, each
-  ride record column three, and the header and timeline all six. Every block
+  `typography.ts`. The map spans four columns, the statistics panel two, and
+  the header and timeline all six. The ride record is two equal columns with
+  a wider 30 pt gutter, the one break from the grid, so one column's times
+  stand clear of the next column's dates. Every block
   starts on the same left edge; nothing has its own inset.
 - **Type** (`TYPE` in `components/year-in-review/typography.ts`). Six styles
   and nothing else:
@@ -96,11 +98,12 @@ layout, so the screen is a preview of the print.
 ### Layout rules
 
 - **Map height** (`sheetLayout` in `lib/year-in-review/layout.ts`). The map
-  grows from 264 px towards 400 px with whatever height the ride record
-  leaves free. The heights it adds up are measured from the rendered sheet;
+  grows from 264 px with whatever height the ride record leaves free, until
+  it is square (466 px). The heights it adds up are measured from the rendered sheet;
   change them when the type or spacing changes. A name longer than 26
   characters is counted as wrapping to a second line. The statistics panel
-  is top-aligned with the map and keeps its natural height.
+  is as tall as the map: the totals sit at its top and the longest ride at
+  its foot, level with the map's bottom edge.
 - **Ride record** is always two columns on the sheet, the first filled first,
   so a short season keeps the same row width as a long one.
 - **Total distance** steps down from 52 pt to 44 pt at 10,000 km.

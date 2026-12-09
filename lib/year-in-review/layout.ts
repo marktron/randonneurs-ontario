@@ -11,8 +11,11 @@
  *
  * The map grows from `MAP_MIN_HEIGHT` towards `MAP_MAX_HEIGHT` with whatever
  * height the ride record leaves free, so a short season gets a taller map
- * rather than an empty foot of the page. The ride record always uses two
- * columns, filled first column first.
+ * rather than an empty foot of the page; at most it is square. The statistics
+ * panel is as tall as the map, with the longest ride set at its foot. The ride
+ * record always uses two columns, filled first column first, with a 30 pt
+ * gutter between them (wider than the grid's, to part one column's times from
+ * the next column's dates).
  */
 
 export const SHEET_WIDTH = 816
@@ -34,7 +37,8 @@ export function gridSpan(columns: number): number {
 /** The map spans four of the six columns. Built at whole pixels; the SVG scales the last fraction. */
 export const MAP_WIDTH = Math.round(gridSpan(4))
 export const MAP_MIN_HEIGHT = 264
-export const MAP_MAX_HEIGHT = 400
+/** A short season's map grows until it is square. */
+export const MAP_MAX_HEIGHT = MAP_WIDTH
 
 /**
  * Rendered heights in px, measured on the sheet in Chromium. Header without

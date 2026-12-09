@@ -40,7 +40,7 @@ describe('sheetLayout', () => {
     expect(mapHeight).toBeLessThan(MAP_MIN_HEIGHT + 20)
   })
 
-  it('grows the map with the room the ride record leaves, up to 400px', () => {
+  it('grows the map with the room the ride record leaves, until it is square', () => {
     const sixteen = sheetLayout({ names: names(16), hasAwards: false }).mapHeight
     const ten = sheetLayout({ names: names(10), hasAwards: false }).mapHeight
     expect(sixteen).toBeGreaterThan(MAP_MIN_HEIGHT)

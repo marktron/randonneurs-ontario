@@ -16,6 +16,7 @@
  * minimum height, not a fixed one, so a season too long for one page grows
  * instead of losing rows.
  */
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { buildSeasonMap, PAGE_MAP_OPTIONS } from '@/lib/year-in-review/map'
 import { MAP_WIDTH, sheetLayout } from '@/lib/year-in-review/layout'
@@ -88,7 +89,11 @@ function SeasonBody({ review, longest }: { review: SeasonReview; longest: Review
             className={cn(TYPE.meta, 'mt-(--yir-related) flex-wrap sheet:flex-nowrap')}
           />
         </div>
-        <div className="min-w-0 sheet:col-span-2">
+        {/* As tall as the map (not the legend under it), so the panel's foot meets the map's. */}
+        <div
+          className="min-w-0 sheet:col-span-2 sheet:flex sheet:min-h-(--yir-map-height) sheet:flex-col sheet:self-start"
+          style={{ '--yir-map-height': `${layout.mapHeight}px` } as CSSProperties}
+        >
           <SeasonOverview totals={seasonTotals(rides)} longest={longest} />
         </div>
       </section>
