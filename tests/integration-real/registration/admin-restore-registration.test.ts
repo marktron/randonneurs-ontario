@@ -71,10 +71,15 @@ async function cleanup(supabase: ReturnType<typeof getTestSupabase>) {
 describe('admin membership-aware registration writes (real DB)', () => {
   const supabase = getTestSupabase()
   const eventDate = daysFromNow(21)
-  const otherEventDate = daysFromNow(25)
   // Membership is checked for the season of the event's date, not the
   // displayed season, which rolls to next year before this year's rides end.
   const eventSeason = seasonOfEventDate(eventDate)
+  // The trial-used evidence only counts within the event's season, so the
+  // other event must be upcoming AND in that season. In mid-December a later
+  // date crosses into the next year; fall back to the day before the event,
+  // which is always upcoming and in the same year as a same-year event date.
+  const otherEventDate =
+    seasonOfEventDate(daysFromNow(25)) === eventSeason ? daysFromNow(25) : daysFromNow(20)
 
   let searchCCNMembership: ReturnType<typeof vi.fn>
 
