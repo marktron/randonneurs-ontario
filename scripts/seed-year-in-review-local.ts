@@ -12,7 +12,12 @@
  * - a route per distinct RideWithGPS id (a ride with several ids becomes one
  *   route with `rwgps_collection_id` = "yir-" and the ids joined by "-", a
  *   made-up value, with one stored segment per id)
- * - an event per ride (status completed) and a finished result for the rider
+ * - an event per distinct ride (status completed), shared by every rider who
+ *   rode it: rides on the same date, of the same type and on the same
+ *   RideWithGPS ids are one event, named after the first rider's entry. A
+ *   series the award triggers count per season (Devil Week) therefore exists
+ *   once, however many fixture riders finished it
+ * - a finished result per rider per ride
  * - a route_geometries row per route, source_ref matching sourceRefFor
  *
  * Inserting results fires the award triggers, so the riders also get whatever
@@ -156,7 +161,9 @@ async function main() {
   if (remove) return
 
   const routeIds = new Map<string, string>()
-  let events = 0
+  // One event per distinct ride, keyed by date, type and route ids.
+  const eventIds = new Map<string, string>()
+  let results = 0
 
   for (const rider of data.riders) {
     const [riderRow] =
@@ -219,33 +226,40 @@ async function main() {
 
       const type = eventType(ride.kind)
       const date = isoDate(ride.date, rider.year)
-      const event = check(
-        `insert event ${ride.name}`,
-        await supabase
-          .from('events')
-          .insert({
-            slug: `${PREFIX}${rider.slug}-${date}`,
-            name: ride.name,
-            chapter_id: TORONTO_CHAPTER_ID,
-            route_id: routeId,
-            event_type: type,
-            // A flèche's distance is per team, so the event carries a nominal
-            // 360 km and the result carries the real figure.
-            distance_km: type === 'fleche' ? 360 : ride.km,
-            event_date: date,
-            status: 'completed',
-            collection: ride.devil_week ? 'devil-week' : null,
-          })
-          .select('id')
-          .single()
-      )
-      events += 1
+      // Riders who rode the same event share one row, as they do in real data.
+      // A ride with no route (a flèche) is shared by date and type alone.
+      const eventKey = `${date}|${type}|${key}`
+      let eventId = eventIds.get(eventKey) ?? null
+      if (!eventId) {
+        const event = check(
+          `insert event ${ride.name}`,
+          await supabase
+            .from('events')
+            .insert({
+              slug: `${PREFIX}${date}-${type}${key ? `-${key}` : ''}`,
+              name: ride.name,
+              chapter_id: TORONTO_CHAPTER_ID,
+              route_id: routeId,
+              event_type: type,
+              // A flèche's distance is per team, so the event carries a nominal
+              // 360 km and the result carries the real figure.
+              distance_km: type === 'fleche' ? 360 : ride.km,
+              event_date: date,
+              status: 'completed',
+              collection: ride.devil_week ? 'devil-week' : null,
+            })
+            .select('id')
+            .single()
+        )
+        eventId = event!.id
+        eventIds.set(eventKey, eventId)
+      }
 
       const [h, m] = ride.time.split(':')
       check(
         `insert result ${ride.name}`,
         await supabase.from('results').insert({
-          event_id: event!.id,
+          event_id: eventId,
           rider_id: riderRow.id,
           status: 'finished',
           finish_time: `${h}:${m}:00`,
@@ -254,9 +268,10 @@ async function main() {
           team_name: type === 'fleche' ? (ride.team ?? null) : null,
         })
       )
+      results += 1
     }
   }
-  console.log(`Created ${routeIds.size} routes, ${events} events and ${events} results.`)
+  console.log(`Created ${routeIds.size} routes, ${eventIds.size} events and ${results} results.`)
 }
 
 main().catch((err) => {
