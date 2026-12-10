@@ -72,6 +72,8 @@ function getEventDuration(
   return { hours, minutes }
 }
 
+const ALL_CHAPTERS_SLUG = 'all'
+
 interface RouteParams {
   params: Promise<{ chapter: string }>
 }
@@ -82,6 +84,7 @@ interface RouteParams {
  * Usage:
  * - /api/calendar/toronto.ics -> Toronto chapter events
  * - /api/calendar/simcoe-muskoka.ics -> Simcoe-Muskoka chapter events
+ * - /api/calendar/all.ics -> events from every chapter
  *
  * Subscribe URL for Google Calendar:
  * https://calendar.google.com/calendar/r?cid=webcal://[SITE_URL]/api/calendar/toronto.ics
@@ -92,44 +95,60 @@ export async function GET(request: Request, { params }: RouteParams) {
   // Strip .ics extension if present
   const chapter = chapterParam.replace(/\.ics$/, '')
 
-  // Validate chapter
-  const chapterInfo = getChapterInfo(chapter)
-  if (!chapterInfo) {
-    return NextResponse.json(
-      { error: 'Invalid chapter. Valid chapters: ' + getAllChapterSlugs().join(', ') },
-      { status: 404 }
-    )
+  // 'all' is the feed behind the Subscribe button on /calendar: every
+  // chapter's events, with no chapter filter.
+  let chapterId: string | null = null
+  let chapterName = 'All Chapters'
+
+  if (chapter !== ALL_CHAPTERS_SLUG) {
+    // Validate chapter
+    const chapterInfo = getChapterInfo(chapter)
+    if (!chapterInfo) {
+      return NextResponse.json(
+        {
+          error:
+            'Invalid chapter. Valid chapters: ' +
+            [ALL_CHAPTERS_SLUG, ...getAllChapterSlugs()].join(', '),
+        },
+        { status: 404 }
+      )
+    }
+
+    const dbSlug = getDbSlug(chapter)
+    if (!dbSlug) {
+      return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
+    }
+
+    // Get chapter ID
+    const { data: chapterData, error: chapterError } = await getSupabase()
+      .from('chapters')
+      .select('id')
+      .eq('slug', dbSlug)
+      .single()
+
+    if (chapterError || !chapterData) {
+      return NextResponse.json({ error: 'Chapter not found in database' }, { status: 404 })
+    }
+
+    chapterId = (chapterData as ChapterId).id
+    chapterName = chapterInfo.name
   }
-
-  const dbSlug = getDbSlug(chapter)
-  if (!dbSlug) {
-    return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
-  }
-
-  // Get chapter ID
-  const { data: chapterData, error: chapterError } = await getSupabase()
-    .from('chapters')
-    .select('id')
-    .eq('slug', dbSlug)
-    .single()
-
-  if (chapterError || !chapterData) {
-    return NextResponse.json({ error: 'Chapter not found in database' }, { status: 404 })
-  }
-
-  const typedChapter = chapterData as ChapterId
-  const chapterId = typedChapter.id
 
   // Fetch upcoming events for this chapter (with cache tags)
   const events = await unstable_cache(
     async () => {
       const today = new Date().toISOString().split('T')[0]
-      const { data: events, error: eventsError } = await getSupabase()
+      let query = getSupabase()
         .from('events')
         .select(
           'id, slug, name, event_date, start_time, start_location, distance_km, event_type, description, status'
         )
-        .eq('chapter_id', chapterId)
+      if (chapterId) {
+        // Fleche events appear on every chapter feed, whichever chapter owns
+        // them, to match the chapter calendar pages (getEventsByChapter).
+        query = query.or(`chapter_id.eq.${chapterId},event_type.eq.fleche`)
+      }
+      const { data: events, error: eventsError } = await query
         .in('status', ['scheduled', 'completed', 'submitted', 'cancelled'])
         .neq('event_type', 'permanent')
         .gte('event_date', today)
@@ -208,20 +227,18 @@ export async function GET(request: Request, { params }: RouteParams) {
       duration,
       location: event.start_location || undefined,
       description: descriptionParts.join('\n'),
-      url: `${siteUrl}/event/${event.slug}`,
+      url: `${siteUrl}/register/${event.slug}`,
       categories: [eventType, 'Cycling', 'Randonneuring'],
       status: (event.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED') satisfies EventStatus,
       busyStatus: 'BUSY' as const,
-      organizer: {
-        name: `Randonneurs Ontario - ${chapterInfo.name}`,
-        email: `info@${siteHostname}`,
-      },
+      // No ORGANIZER: calendar apps treat an event with one as an invitation,
+      // which makes one-time imported copies read-only for the rider.
     }
   })
 
   // Generate iCal content
   const { error: icsError, value: icsContent } = createEvents(icsEvents, {
-    calName: `Randonneurs Ontario - ${chapterInfo.name}`,
+    calName: `Randonneurs Ontario - ${chapterName}`,
     productId: '-//Randonneurs Ontario//Calendar//EN',
   })
 
