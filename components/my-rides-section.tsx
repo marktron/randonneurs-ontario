@@ -26,11 +26,15 @@ export function MyRidesSection() {
 
     setFirstName(data.firstName || '')
 
-    getMyUpcomingRides(data.email).then((result) => {
-      if (result.success && result.data && result.data.length > 0) {
-        setRides(result.data)
-      }
-    })
+    getMyUpcomingRides(data.email)
+      .then((result) => {
+        if (result.success && result.data && result.data.length > 0) {
+          setRides(result.data)
+        }
+      })
+      .catch(() => {
+        // A failed lookup just means the section stays hidden.
+      })
   }, [])
 
   if (!rides || rides.length === 0) return null

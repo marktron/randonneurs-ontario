@@ -70,6 +70,34 @@ describe('MyRidesSection', () => {
     expect(container.querySelector('section')).not.toBeInTheDocument()
   })
 
+  it('renders nothing and leaves no unhandled rejection when the lookup fails (JAVASCRIPT-NEXTJS-30)', async () => {
+    // Safari rejects the server action fetch with TypeError("Load failed") when
+    // the connection drops or the page is suspended. The section is optional,
+    // so the failure must be swallowed, not surface as an unhandled rejection.
+    localStorage.setItem(
+      'ro-registration',
+      JSON.stringify({ email: 'test@example.com', firstName: 'John' })
+    )
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    mockGetMyUpcomingRides.mockRejectedValue(new TypeError('Load failed'))
+
+    try {
+      const { container } = render(<MyRidesSection />)
+
+      await waitFor(() => {
+        expect(mockGetMyUpcomingRides).toHaveBeenCalledWith('test@example.com')
+      })
+      // unhandledRejection fires after the microtask queue drains.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(unhandled).not.toHaveBeenCalled()
+      expect(container.querySelector('section')).not.toBeInTheDocument()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+
   it('renders ride list when server returns rides', async () => {
     localStorage.setItem(
       'ro-registration',

@@ -14,6 +14,20 @@ describe('isIgnoredClientError', () => {
     expect(isIgnoredClientError('Connection closed.')).toBe(true)
   })
 
+  it('ignores Safari "Load failed" with the SDK hostname suffix (JAVASCRIPT-NEXTJS-30)', () => {
+    // Safari's wording for a fetch() that died at the network layer. The SDK's
+    // enhanceFetchErrorMessages appends the request host, so the value reaches
+    // ignoreErrors as "Load failed (www.randonneursontario.ca)".
+    expect(isIgnoredClientError('Load failed')).toBe(true)
+    expect(isIgnoredClientError('Load failed (www.randonneursontario.ca)')).toBe(true)
+    expect(isIgnoredClientError('TypeError: Load failed (www.randonneursontario.ca)')).toBe(true)
+  })
+
+  it('still reports a first-party error that merely quotes "Load failed"', () => {
+    expect(isIgnoredClientError('Route import: Load failed for control 3')).toBe(false)
+    expect(isIgnoredClientError('Load failed (host) while saving card')).toBe(false)
+  })
+
   it('still ignores the existing stale-tab Server Action error', () => {
     expect(isIgnoredClientError('Server Action "abc123" was not found on the server')).toBe(true)
   })
