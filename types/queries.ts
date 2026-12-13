@@ -176,11 +176,9 @@ export type ChapterId = Pick<Chapter, 'id'>
 export type EventSlug = Pick<Event, 'slug' | 'updated_at'>
 
 /**
- * Event with season and results for year queries
+ * Row of the results_chapter_seasons view (year navigation on results pages)
  */
-export type EventWithSeasonAndResults = Pick<Event, 'id' | 'season'> & {
-  results: Array<Pick<Result, 'season'>> | null
-}
+export type ResultsChapterSeasonsRow = Database['public']['Views']['results_chapter_seasons']['Row']
 
 /**
  * RPC function return types

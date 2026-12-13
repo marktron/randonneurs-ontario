@@ -55,6 +55,9 @@ vi.mock('@/lib/supabase', () => ({
       if (table === 'events') {
         return createChainableMock([]) // Empty array for events
       }
+      if (table === 'results_chapter_seasons') {
+        return createChainableMock([])
+      }
       return createChainableMock()
     }),
   })),
@@ -158,29 +161,11 @@ describe('Data Layer - Permanent Event Filtering', () => {
   })
 
   describe('getAvailableYears', () => {
-    it('queries by event_type for permanent years', async () => {
+    it('reads permanent years from the seasons view, not per-chapter event queries', async () => {
       await getAvailableYears('permanent')
 
-      const eventsFromIndex = queryCalls.findIndex(
-        (c) => c.method === 'from' && c.args[0] === 'events'
-      )
-      const callsAfterEvents = queryCalls.slice(eventsFromIndex + 1)
-
-      // Should query by event_type = 'permanent'
-      const eqCalls = callsAfterEvents.filter((c) => c.method === 'eq')
-      const eventTypeCall = eqCalls.find(
-        (c) => c.args[0] === 'event_type' && c.args[1] === 'permanent'
-      )
-      expect(eventTypeCall).toBeDefined()
-    })
-
-    it('does not look up chapter for permanent years', async () => {
-      await getAvailableYears('permanent')
-
-      const chaptersFromCall = queryCalls.find(
-        (c) => c.method === 'from' && c.args[0] === 'chapters'
-      )
-      expect(chaptersFromCall).toBeUndefined()
+      const tables = queryCalls.filter((c) => c.method === 'from').map((c) => c.args[0])
+      expect(tables).toEqual(['results_chapter_seasons'])
     })
   })
 })

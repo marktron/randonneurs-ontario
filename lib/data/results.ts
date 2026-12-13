@@ -25,7 +25,7 @@ import {
   type ChapterInfo,
 } from '@/lib/chapter-config'
 import type {
-  EventWithSeasonAndResults,
+  ResultsChapterSeasonsRow,
   EventWithPublicResults,
   PublicRider,
   ResultWithEvent,
@@ -75,109 +75,103 @@ export function getAllChapterSlugs(): string[] {
   return getAllResultsChapterSlugs()
 }
 
-const getAvailableYearsInner = cache(async (urlSlug: string): Promise<number[]> => {
-  if (!getResultsChapterInfo(urlSlug)) return []
+/**
+ * One row of the `results_chapter_seasons` view: the seasons that have events,
+ * grouped by the columns the results-chapter rules below filter on.
+ */
+export type ChapterSeasonsRow = Pick<
+  ResultsChapterSeasonsRow,
+  'chapter_slug' | 'event_type' | 'collection' | 'is_pbp' | 'seasons'
+>
+
+function isPermanentOrFleche(eventType: string | null): boolean {
+  return eventType === 'permanent' || eventType === 'fleche'
+}
+
+/**
+ * Does a view row belong to the given results chapter?
+ *
+ * - Collection chapters (dbSlug null, e.g. granite-anvil) match on `collection`.
+ * - `permanent` / `fleche` match on event_type across every chapter.
+ * - Real chapters match on the chapter slug. `pbp` is the Paris-Brest-Paris
+ *   events stored in the `other` chapter.
+ *
+ * Permanents and fleches have their own results pages, so they are excluded
+ * from chapter and collection years; otherwise a season with only permanents
+ * becomes a phantom year link (getChapterResults excludes them too, so the
+ * page would be empty).
+ */
+function rowBelongsToChapter(row: ChapterSeasonsRow, urlSlug: string): boolean {
+  if (urlSlug === 'permanent' || urlSlug === 'fleche') return row.event_type === urlSlug
+  if (isPermanentOrFleche(row.event_type)) return false
+
   const dbSlug = getDbSlug(urlSlug)
+  if (dbSlug === null) return row.collection === urlSlug
+  if (row.chapter_slug !== dbSlug) return false
+  return urlSlug === 'pbp' ? row.is_pbp === true : true
+}
 
-  let events: EventWithSeasonAndResults[] | null = null
-  let eventsError: { message?: string; code?: string } | null = null
-
-  // Collection-based query (e.g., granite-anvil)
-  if (dbSlug === null) {
-    const result = await queryWithRetry(() =>
-      getSupabase()
-        .from('events')
-        .select('id, season, results(season)')
-        .eq('collection', urlSlug)
-        .neq('event_type', 'permanent')
-        .neq('event_type', 'fleche')
-        .limit(2000)
-    )
-    events = result.data
-    eventsError = result.error
-  } else if (urlSlug === 'permanent' || urlSlug === 'fleche') {
-    // Permanent/Fleche results: query by event_type instead of chapter
-    const result = await queryWithRetry(() =>
-      getSupabase()
-        .from('events')
-        .select('id, season, results(season)')
-        .eq('event_type', urlSlug)
-        .limit(2000)
-    )
-    events = result.data
-    eventsError = result.error
-  } else {
-    // Chapter-based query using a join. Rebuilt inside the thunk so a retry
-    // doesn't append filters to a reused builder.
-    const result = await queryWithRetry(() => {
-      let query = getSupabase()
-        .from('events')
-        .select('id, season, results(season), chapters!inner(slug)')
-        .eq('chapters.slug', dbSlug)
-        // Permanents and fleches have their own results pages; without this a
-        // season with only permanents becomes a phantom year link on the
-        // chapter page (getChapterResults excludes them, so the page is empty).
-        .neq('event_type', 'permanent')
-        .neq('event_type', 'fleche')
-
-      // Filter for PBP events if requested
-      if (urlSlug === 'pbp') {
-        query = query.eq('name', 'Paris-Brest-Paris')
-      }
-
-      return query.limit(2000)
-    })
-    events = result.data
-    eventsError = result.error
+/**
+ * Turn the view rows into `{ [urlSlug]: years }` for every results chapter,
+ * years newest first. Chapters with no seasons get an empty array.
+ */
+export function bucketChapterSeasons(rows: ChapterSeasonsRow[]): Record<string, number[]> {
+  const bySlug: Record<string, number[]> = {}
+  for (const urlSlug of getAllResultsChapterSlugs()) {
+    const seasons = new Set<number>()
+    for (const row of rows) {
+      if (!rowBelongsToChapter(row, urlSlug)) continue
+      for (const season of row.seasons ?? []) seasons.add(season)
+    }
+    bySlug[urlSlug] = [...seasons].sort((a, b) => b - a)
   }
+  return bySlug
+}
 
-  if (eventsError) {
+const getChapterSeasonsInner = cache(async (): Promise<Record<string, number[]>> => {
+  const { data, error } = await queryWithRetry(() =>
+    getSupabase()
+      .from('results_chapter_seasons')
+      .select('chapter_slug, event_type, collection, is_pbp, seasons')
+  )
+
+  if (error || !data) {
     // Don't cache an empty fallback on failure — unstable_cache would persist
-    // it and hide a chapter's years until revalidation (see getChapterResults
-    // / JAVASCRIPT-NEXTJS-25). Retries are exhausted, so throw.
-    logError(eventsError, {
+    // it and hide every chapter's years until revalidation (see
+    // getChapterResults / JAVASCRIPT-NEXTJS-25). Retries are exhausted, so throw.
+    logError(error ?? new Error('No rows returned'), {
       operation: 'getAvailableYears',
-      context: { urlSlug },
       skipSentry: true,
     })
-    throw new Error(
-      `getAvailableYears failed for ${urlSlug}: ${eventsError.message ?? 'query error'}`
-    )
+    throw new Error(`getAvailableYears failed: ${error?.message ?? 'no rows returned'}`)
   }
 
-  if (!events || events.length === 0) return []
-
-  // Extract unique seasons from:
-  // 1. Events with results (historical data)
-  // 2. Scheduled events (current/future seasons without results yet)
-  const allSeasons = new Set<number>()
-  for (const event of events) {
-    // Add the event's season (for scheduled events without results)
-    if (event.season) {
-      allSeasons.add(event.season)
-    }
-    // Add seasons from results
-    if (event.results && Array.isArray(event.results)) {
-      for (const result of event.results) {
-        if (result.season) {
-          allSeasons.add(result.season)
-        }
-      }
-    }
-  }
-
-  // Sort descending
-  return [...allSeasons].sort((a, b) => b - a)
+  return bucketChapterSeasons(data)
 })
 
+/**
+ * Seasons per results chapter, from a single query.
+ *
+ * Every year-navigation read goes through this one cache entry. It used to be
+ * one cached query per chapter, wrapped in a second unstable_cache for the
+ * index page; Next skips cache reads for a nested unstable_cache, so the index
+ * re-ran all ten queries each hour (Sentry JAVASCRIPT-NEXTJS-2Y). Keep this
+ * un-nested.
+ *
+ * Tagged with every `chapter-<slug>` tag because event create/update busts
+ * only its own chapter tag, and a new event can add a season.
+ */
+function getChapterSeasons(): Promise<Record<string, number[]>> {
+  return unstable_cache(async () => getChapterSeasonsInner(), ['results-chapter-seasons'], {
+    revalidate: 3600, // DB-side writes (triggers, migrations) bust no tags
+    tags: ['results', 'chapters', ...getAllResultsChapterSlugs().map((slug) => `chapter-${slug}`)],
+  })()
+}
+
 export async function getAvailableYears(urlSlug: string): Promise<number[]> {
-  return unstable_cache(
-    async () => getAvailableYearsInner(urlSlug),
-    [`available-years-${urlSlug}`],
-    {
-      tags: ['results', `chapter-${urlSlug}`],
-    }
-  )()
+  if (!getResultsChapterInfo(urlSlug)) return []
+  const seasons = await getChapterSeasons()
+  return seasons[urlSlug] ?? []
 }
 
 const getChapterResultsInner = cache(
@@ -710,39 +704,14 @@ export async function getRiderResults(slug: string): Promise<RiderYearResults[]>
   })()
 }
 
-const getAllChaptersWithYearsInner = cache(
-  async (): Promise<Array<{ slug: string; name: string; years: number[] }>> => {
-    const chapters = getAllChapterSlugs()
-
-    // Parallelize all async calls instead of sequential await in loop
-    const chapterData = await Promise.all(
-      chapters.map(async (slug) => {
-        const meta = getChapterMeta(slug)
-        const years = await getAvailableYears(slug)
-
-        if (meta && years.length > 0) {
-          return {
-            slug,
-            name: meta.name,
-            years,
-          }
-        }
-        return null
-      })
-    )
-
-    // Filter out null entries and return
-    return chapterData.filter(
-      (item): item is { slug: string; name: string; years: number[] } => item !== null
-    )
-  }
-)
-
 export async function getAllChaptersWithYears(): Promise<
   Array<{ slug: string; name: string; years: number[] }>
 > {
-  return unstable_cache(async () => getAllChaptersWithYearsInner(), ['all-chapters-with-years'], {
-    revalidate: 3600, // Cache for 1 hour
-    tags: ['results', 'chapters'],
-  })()
+  const seasons = await getChapterSeasons()
+
+  return getAllChapterSlugs().flatMap((slug) => {
+    const meta = getChapterMeta(slug)
+    const years = seasons[slug] ?? []
+    return meta && years.length > 0 ? [{ slug, name: meta.name, years }] : []
+  })
 }

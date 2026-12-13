@@ -117,7 +117,13 @@ vi.mock('@/lib/chapter-config', () => ({
     return mapping[slug] || slug
   }),
   getResultsChapterInfo: vi.fn((slug: string) => ({ name: 'Test Chapter', slug })),
-  getAllResultsChapterSlugs: vi.fn(() => ['toronto', 'ottawa', 'simcoe-muskoka', 'huron']),
+  getAllResultsChapterSlugs: vi.fn(() => [
+    'toronto',
+    'ottawa',
+    'simcoe-muskoka',
+    'huron',
+    'granite-anvil',
+  ]),
   getResultsDescription: vi.fn(() => 'Test description'),
 }))
 
@@ -138,6 +144,7 @@ vi.mock('@/lib/errors', () => ({
 
 // Import after mocks
 import {
+  getAllChaptersWithYears,
   getAvailableYears,
   getChapterResults,
   getRiderBySlug,
@@ -153,6 +160,17 @@ const mockModule = await vi.importMock<{
   __mockQueryError: (error: unknown) => void
 }>('@/lib/supabase')
 
+/** A results_chapter_seasons view row; defaults to a chapter's brevets. */
+function seasonsRow(overrides: {
+  chapter_slug: string
+  seasons: number[]
+  event_type?: string
+  collection?: string | null
+  is_pbp?: boolean
+}) {
+  return { event_type: 'brevet', collection: null, is_pbp: false, ...overrides }
+}
+
 describe('getAvailableYears', () => {
   beforeEach(() => {
     mockModule.__reset()
@@ -165,7 +183,7 @@ describe('getAvailableYears', () => {
     expect(result).toEqual([])
   })
 
-  it('returns empty array when no events found', async () => {
+  it('returns empty array when the view has no rows', async () => {
     mockModule.__mockEventsFound([])
 
     const result = await getAvailableYears('toronto')
@@ -173,64 +191,63 @@ describe('getAvailableYears', () => {
     expect(result).toEqual([])
   })
 
-  it('extracts unique seasons from events', async () => {
-    const mockEvents = [
-      {
-        id: 'event-1',
-        season: 2025,
-        results: [{ season: 2025 }],
-      },
-      {
-        id: 'event-2',
-        season: 2024,
-        results: [{ season: 2024 }],
-      },
-    ]
-
-    mockModule.__mockEventsFound(mockEvents)
+  it("merges seasons across a chapter's rows, newest first, without duplicates", async () => {
+    mockModule.__mockEventsFound([
+      seasonsRow({ chapter_slug: 'toronto', event_type: 'populaire', seasons: [2024, 2023] }),
+      seasonsRow({ chapter_slug: 'toronto', seasons: [2025, 2024] }),
+      seasonsRow({ chapter_slug: 'ottawa', seasons: [2019] }),
+    ])
 
     const result = await getAvailableYears('toronto')
 
-    expect(result).toContain(2025)
-    expect(result).toContain(2024)
-    expect(result.length).toBeGreaterThanOrEqual(2)
+    expect(result).toEqual([2025, 2024, 2023])
   })
 
-  it('sorts years descending', async () => {
-    const mockEvents = [
-      { id: 'event-1', season: 2023, results: [] },
-      { id: 'event-2', season: 2025, results: [] },
-      { id: 'event-3', season: 2024, results: [] },
-    ]
+  it('maps the url slug to the db slug', async () => {
+    mockModule.__mockEventsFound([seasonsRow({ chapter_slug: 'simcoe', seasons: [2025] })])
 
-    mockModule.__mockEventsFound(mockEvents)
-
-    const result = await getAvailableYears('toronto')
-
-    expect(result[0]).toBeGreaterThanOrEqual(result[1])
+    expect(await getAvailableYears('simcoe-muskoka')).toEqual([2025])
   })
 
   it('excludes permanent and fleche events from chapter year navigation', async () => {
     // Permanents/fleches have their own results pages (/results/[year]/permanent,
     // /results/[year]/fleche). Without this filter, a season where a chapter has
     // only permanents produces a phantom year link whose page shows no results.
-    mockModule.__mockEventsFound([])
+    mockModule.__mockEventsFound([
+      seasonsRow({ chapter_slug: 'toronto', seasons: [2025] }),
+      seasonsRow({ chapter_slug: 'toronto', event_type: 'permanent', seasons: [2021] }),
+      seasonsRow({ chapter_slug: 'toronto', event_type: 'fleche', seasons: [2020] }),
+    ])
 
-    await getAvailableYears('toronto')
-
-    expect(mockModule.__queryBuilder.neq).toHaveBeenCalledWith('event_type', 'permanent')
-    expect(mockModule.__queryBuilder.neq).toHaveBeenCalledWith('event_type', 'fleche')
+    expect(await getAvailableYears('toronto')).toEqual([2025])
   })
 
   it('excludes permanent and fleche events from collection year navigation', async () => {
     // 'granite-anvil' maps to dbSlug null in the mock, exercising the collection branch.
-    mockModule.__mockEventsFound([])
+    mockModule.__mockEventsFound([
+      seasonsRow({ chapter_slug: 'ottawa', collection: 'granite-anvil', seasons: [2022] }),
+      seasonsRow({
+        chapter_slug: 'ottawa',
+        collection: 'granite-anvil',
+        event_type: 'permanent',
+        seasons: [2021],
+      }),
+      seasonsRow({ chapter_slug: 'ottawa', seasons: [2019] }),
+    ])
 
-    await getAvailableYears('granite-anvil')
+    expect(await getAvailableYears('granite-anvil')).toEqual([2022])
+  })
 
-    expect(mockModule.__queryBuilder.eq).toHaveBeenCalledWith('collection', 'granite-anvil')
-    expect(mockModule.__queryBuilder.neq).toHaveBeenCalledWith('event_type', 'permanent')
-    expect(mockModule.__queryBuilder.neq).toHaveBeenCalledWith('event_type', 'fleche')
+  it('reads every chapter from one query', async () => {
+    // Regression: Sentry JAVASCRIPT-NEXTJS-2Y — one request per chapter.
+    mockModule.__mockEventsFound([seasonsRow({ chapter_slug: 'toronto', seasons: [2025] })])
+    const { getSupabase } = await import('@/lib/supabase')
+
+    const chapters = await getAllChaptersWithYears()
+
+    expect(chapters).toEqual([{ slug: 'toronto', name: 'Test Chapter', years: [2025] }])
+    expect(vi.mocked(getSupabase)).toHaveBeenCalledTimes(1)
+    expect(mockModule.__queryBuilder.select).toHaveBeenCalledTimes(1)
   })
 
   it('throws on a persistent query error instead of caching empty years', async () => {
@@ -245,11 +262,11 @@ describe('getAvailableYears', () => {
     mockModule.__queryBuilder.then.mockImplementationOnce((resolve) =>
       resolve({ data: null, error: { message: 'Internal server error.' }, status: 500 })
     )
-    mockModule.__mockEventsFound([{ id: 'e1', season: 2025, results: [{ season: 2025 }] }])
+    mockModule.__mockEventsFound([seasonsRow({ chapter_slug: 'toronto', seasons: [2025] })])
 
     const result = await getAvailableYears('toronto')
 
-    expect(result).toContain(2025)
+    expect(result).toEqual([2025])
   })
 })
 

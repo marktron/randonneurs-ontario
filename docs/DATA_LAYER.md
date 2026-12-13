@@ -140,15 +140,37 @@ export async function getChapterResults(year: number, chapter: string)
 // Get results for a specific rider
 export async function getRiderResults(riderSlug: string)
 
-// Get available years with results
-export async function getAvailableYears(): Promise<number[]>
+// Get the seasons a results chapter has events in, newest first
+export async function getAvailableYears(urlSlug: string): Promise<number[]>
+
+// Get every results chapter that has seasons, for the index and sitemap
+export async function getAllChaptersWithYears()
 ```
+
+**Year navigation is one query.** Both functions read the
+`results_chapter_seasons` view through a single `unstable_cache` entry
+(`getChapterSeasons`). The view returns distinct event seasons grouped by
+chapter slug, event type, collection and an `is_pbp` flag. `bucketChapterSeasons`
+turns those rows into years per results chapter, and it is the only place the
+pseudo-chapter rules for year navigation live (`permanent`, `fleche`, `pbp`,
+collections such as `granite-anvil`). `getChapterResults` applies the same rules
+in its own queries, so change both together.
+
+Two things to keep when editing this:
+
+- Do not wrap these in another `unstable_cache`. Next skips cache reads for a
+  nested `unstable_cache`, which is how the index page came to run one query per
+  chapter every hour (Sentry JAVASCRIPT-NEXTJS-2Y).
+- The cache entry carries every `chapter-<slug>` tag as well as `results` and
+  `chapters`. Event create and update bust only their own chapter tag, and a new
+  event can add a season.
 
 **Permanent and fleche events never appear under a chapter's results.** They
 have dedicated pages (`/results/[year]/permanent`, `/results/[year]/fleche`), so
-`getChapterResults` and `getAvailableYears` filter `event_type IN (permanent,
-fleche)` out of both the chapter-based and collection-based queries. The year
-filter also prevents phantom year links: without it, a season where a chapter
+`getChapterResults` filters `event_type IN (permanent, fleche)` out of both the
+chapter-based and collection-based queries, and `bucketChapterSeasons` drops the
+same rows from chapter and collection years. The year filter also prevents
+phantom year links: without it, a season where a chapter
 had only permanents would appear in the year navigation with an empty page.
 
 **DNS results are excluded from public output.** Both `getChapterResults` and
@@ -416,10 +438,11 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
 
 ### Database Views
 
-| View             | Description                                                               |
-| ---------------- | ------------------------------------------------------------------------- |
-| `public_riders`  | Riders without email, filtered to those with results (for public display) |
-| `public_results` | Results with denormalized rider names                                     |
+| View                      | Description                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `public_riders`           | Riders without email, filtered to those with results (for public display)               |
+| `public_results`          | Results with denormalized rider names                                                   |
+| `results_chapter_seasons` | Distinct event seasons per chapter, event type and collection (results year navigation) |
 
 ### Database Functions
 
