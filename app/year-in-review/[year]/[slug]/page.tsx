@@ -9,10 +9,12 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
+import { ClubSeasonStrip } from '@/components/year-in-review/club-season-strip'
 import { PostcardButton } from '@/components/year-in-review/postcard-button'
 import { PrintButton } from '@/components/year-in-review/print-button'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
 import { reviewForKey } from '@/lib/year-in-review/access'
+import { getClubSeasonTotals } from '@/lib/year-in-review/club-totals'
 import { postcardFileName } from '@/lib/year-in-review/postcard'
 
 // Per request: the page is gated by its link key and must never be cached.
@@ -49,6 +51,7 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
   const { k } = await searchParams
   const review = await getReview(year, slug, k)
   if (!review) notFound()
+  const club = await getClubSeasonTotals(review.year)
   // A season with no finished ride has no postcard.
   const postcard =
     review.rides.length > 0 && typeof k === 'string'
@@ -64,6 +67,7 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
         {postcard && <PostcardButton {...postcard} />}
         <PrintButton />
       </div>
+      {club && <ClubSeasonStrip year={review.year} totals={club} />}
       <YearInReviewSheet review={review} />
     </main>
   )

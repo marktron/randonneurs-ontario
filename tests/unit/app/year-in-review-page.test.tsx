@@ -8,9 +8,13 @@ import { awardLines } from '@/lib/year-in-review/summary'
 import { fixtureSeasonReview } from '@/tests/fixtures/year-in-review'
 
 const mockLoad = vi.fn()
+const mockClub = vi.fn()
 
 vi.mock('@/lib/year-in-review/load', () => ({
   loadSeasonReview: (slug: string, year: number) => mockLoad(slug, year),
+}))
+vi.mock('@/lib/year-in-review/club-totals', () => ({
+  getClubSeasonTotals: (year: number) => mockClub(year),
 }))
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
@@ -56,6 +60,8 @@ describe('/year-in-review/[year]/[slug] access', () => {
   beforeEach(() => {
     mockLoad.mockReset()
     mockLoad.mockResolvedValue(fredReview)
+    mockClub.mockReset()
+    mockClub.mockResolvedValue(null)
   })
 
   const goodKey = () => signYearInReview('fred-chagnon', 2026)
@@ -117,6 +123,31 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
   })
 
+  it('shows the club strip above the sheet when the season has club totals', async () => {
+    mockClub.mockResolvedValue({
+      distanceKm: 188732,
+      riders: 173,
+      rides: 589,
+      events: 63,
+      superRandonneurs: 32,
+    })
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    expect(mockClub).toHaveBeenCalledWith(2026)
+    const strip = screen.getByRole('region', { name: 'The club in 2026' })
+    const sheet = screen.getByRole('article')
+    expect(strip.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows no club strip when the totals are unavailable', async () => {
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    expect(screen.queryByText(/The club in/)).not.toBeInTheDocument()
+  })
+
+  it('never loads club totals without a valid key', async () => {
+    await expect(renderPage('2026', 'fred-chagnon', 'nope')).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockClub).not.toHaveBeenCalled()
+  })
+
   it('links to the postcard with the same key, as a download', async () => {
     const k = goodKey()
     await renderPage('2026', 'fred-chagnon', k)
@@ -137,6 +168,8 @@ describe('/year-in-review/[year]/[slug] metadata', () => {
   beforeEach(() => {
     mockLoad.mockReset()
     mockLoad.mockResolvedValue(fredReview)
+    mockClub.mockReset()
+    mockClub.mockResolvedValue(null)
   })
 
   it('titles the page with the rider and season, keeps it out of search and drops the referrer', async () => {

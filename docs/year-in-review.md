@@ -204,6 +204,30 @@ layout, so the screen is a preview of the print.
   nothing is wider than the page. The root layout adds no visible chrome, so
   only the toolbar needs hiding.
 
+## Club strip
+
+Above the sheet, on screen only, the page shows the club's season in five
+figures under the heading "The club in <year>". It is hidden in print and is
+not on the postcard.
+
+| Figure            | Definition                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Distance          | Sum of `results.distance_km` over finished results of the season.                                                                        |
+| Riders            | Distinct riders with a finished result. Hidden riders are counted.                                                                       |
+| Rides             | Finished results.                                                                                                                        |
+| Events            | Events with at least one finished result, without permanents and without the "other" chapter (events the club did not run, such as PBP). |
+| Super Randonneurs | Super Randonneur rows in `rider_awards` for the season. A rider with two counts twice.                                                   |
+
+- The numbers come from the database function `get_season_club_totals(p_season)`
+  (migration `20261217120000_season_club_totals.sql`), read by
+  `getClubSeasonTotals` in `lib/year-in-review/club-totals.ts` and drawn by
+  `components/year-in-review/club-season-strip.tsx`.
+- The totals are the same for every rider, so they are cached for an hour
+  under the tag `year-in-review-club`.
+- If the query fails, or the season has no finished ride, the strip is left
+  out and the rider's page still renders.
+- The totals are only loaded after the link key has been checked.
+
 ## Postcard
 
 A 1080 x 1350 PNG of the season for social media, at
