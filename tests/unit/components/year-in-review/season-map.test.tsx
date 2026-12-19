@@ -30,6 +30,20 @@ describe('SeasonMap', () => {
     expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
   })
 
+  it('draws river banks under the lakes and major river water over them, so no bank caps a river mouth', () => {
+    const { container } = render(<SeasonMap rides={rides} />)
+    const all: Element[] = [...container.querySelectorAll('svg > *')]
+    const stroke = (el: Element) => el.getAttribute('stroke')
+    const rivers = all.filter((el) => el.hasAttribute('data-river'))
+    const banks = rivers.filter((el) => stroke(el) === MAP_COLOURS.shoreline)
+    const cores = rivers.filter((el) => stroke(el) === MAP_COLOURS.water)
+    expect(banks.length).toBeGreaterThan(0)
+    expect(cores.length).toBeGreaterThan(0)
+    const fills = all.filter((el) => el.hasAttribute('data-water')).map((el) => all.indexOf(el))
+    for (const bank of banks) expect(all.indexOf(bank)).toBeLessThan(Math.min(...fills))
+    for (const core of cores) expect(all.indexOf(core)).toBeGreaterThan(Math.max(...fills))
+  })
+
   it('draws the shaded relief over the land and under the water', () => {
     const { container } = render(<SeasonMap rides={rides} />)
     const model = buildSeasonMap(rides)

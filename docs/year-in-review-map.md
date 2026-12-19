@@ -135,6 +135,8 @@ below, and the golden test no longer compares them.
   scale and never under 1 or over 3 units (`riverWidth`), so it widens as a
   season zooms in. The others (Rideau, Gatineau, Madawaska, Trent, Severn,
   Grand, Thames, French, Richelieu) are a single shoreline-coloured line.
+  River banks are drawn before the lakes are filled and major river water
+  after, so no bank is drawn across the mouth where a river meets a lake.
   Rivers sit under the routes, and labels are placed as if they were not
   there. The St. Lawrence below Cornwall is wide enough to be an outline and
   is the last entry in `lakes.ts`. Without rivers an Ottawa season sat on

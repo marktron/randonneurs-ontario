@@ -113,16 +113,12 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
           strokeLinejoin="round"
         />
       ))}
-      {model.water.map((w) => (
-        <path
-          key={w.name}
-          data-water={w.name}
-          d={w.d}
-          fill={MAP_COLOURS.water}
-          fillRule="evenodd"
-        />
-      ))}
-      {/* Rivers: minor ones as a shoreline, major ones as water between two shorelines. */}
+      {/*
+        River banks go under the water too, so a river that runs into a lake has
+        no bank drawn across its mouth. Minor rivers are this line alone; a major
+        river gets its water over the top, after the lakes, which also opens the
+        lake's own shoreline where the river meets it.
+      */}
       {model.rivers.map((r) => (
         <path
           key={`bank-${r.name}`}
@@ -133,6 +129,15 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
           strokeWidth={r.major ? model.riverWidth + 2 * model.shoreWidth : model.shoreWidth}
           strokeLinejoin="round"
           strokeLinecap="round"
+        />
+      ))}
+      {model.water.map((w) => (
+        <path
+          key={w.name}
+          data-water={w.name}
+          d={w.d}
+          fill={MAP_COLOURS.water}
+          fillRule="evenodd"
         />
       ))}
       {model.rivers
