@@ -11,8 +11,7 @@ import {
 import {
   getLifetimeRecords,
   getSeasonRecords,
-  getCurrentSeasonDistance,
-  getCurrentSeasonEvents,
+  getRecentSeasonLeaders,
   getClubAchievements,
   getRouteRecords,
   getPbpRecords,
@@ -20,7 +19,7 @@ import {
 } from '@/lib/data/records'
 import { getCurrentSeason } from '@/lib/season'
 
-export const revalidate = 3600 // Revalidate every hour (driven by current season data)
+export const revalidate = 3600 // Revalidate every hour (driven by the season leader tables)
 
 const currentSeason = getCurrentSeason()
 
@@ -32,20 +31,10 @@ export const metadata = {
 
 export default async function RecordsPage() {
   // Fetch all records in parallel
-  const [
-    lifetime,
-    season,
-    currentSeasonDistance,
-    currentSeasonEvents,
-    club,
-    routes,
-    pbp,
-    graniteAnvil,
-  ] = await Promise.all([
+  const [lifetime, season, seasonLeaders, club, routes, pbp, graniteAnvil] = await Promise.all([
     getLifetimeRecords(),
     getSeasonRecords(),
-    getCurrentSeasonDistance(),
-    getCurrentSeasonEvents(),
+    getRecentSeasonLeaders(),
     getClubAchievements(),
     getRouteRecords(),
     getPbpRecords(),
@@ -53,6 +42,14 @@ export default async function RecordsPage() {
   ])
 
   const formatDistance = (km: number) => `${km.toLocaleString()} km`
+
+  // Last season's final standings always show. The current season joins them,
+  // on top, once it has finishers.
+  const currentSeasonHasFinishers =
+    seasonLeaders.current.events.length > 0 || seasonLeaders.current.distance.length > 0
+  const seasonLeaderTables = currentSeasonHasFinishers
+    ? [seasonLeaders.current, seasonLeaders.previous]
+    : [seasonLeaders.previous]
 
   return (
     <PageShell>
@@ -139,19 +136,21 @@ export default async function RecordsPage() {
             formatValue={formatDistance}
           />
         </div>
-        <div className="grid gap-10 lg:grid-cols-2">
-          <RiderRecordTable
-            title={`Most Events in ${currentSeason}`}
-            records={currentSeasonEvents}
-            valueLabel="Events"
-          />
-          <RiderRecordTable
-            title={`Highest Distance in ${currentSeason}`}
-            records={currentSeasonDistance}
-            valueLabel="Distance"
-            formatValue={formatDistance}
-          />
-        </div>
+        {seasonLeaderTables.map((leaders) => (
+          <div key={leaders.season} className="grid gap-10 lg:grid-cols-2">
+            <RiderRecordTable
+              title={`Most Events in ${leaders.season}`}
+              records={leaders.events}
+              valueLabel="Events"
+            />
+            <RiderRecordTable
+              title={`Highest Distance in ${leaders.season}`}
+              records={leaders.distance}
+              valueLabel="Distance"
+              formatValue={formatDistance}
+            />
+          </div>
+        ))}
       </RecordSection>
 
       <RecordSection
