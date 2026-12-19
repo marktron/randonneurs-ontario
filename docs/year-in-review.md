@@ -432,6 +432,17 @@ repository.
 For local work, put a separate random value in `.env.local`; `next dev` picks
 it up without a restart.
 
+Also before the email goes out:
+
+- The push runs one migration, `20261217120000_season_club_totals.sql`, which
+  adds the function behind the club figures. Until it has run the club panel
+  shows the note without figures.
+- Check `content/year-in-review/<year>.md` holds the season's note and does not
+  say `draft: true`.
+- Open one real rider's page in production with a link from
+  `scripts/year-in-review-link.ts`: check the club figures, download the share
+  image, and print the page.
+
 ## Sending the links
 
 `scripts/send-year-in-review-emails.ts <year>` emails each rider with a
@@ -475,11 +486,10 @@ database. It refuses to run against anything but 127.0.0.1 or localhost, makes
 no RideWithGPS call, and `--remove` deletes what it made. See the file header
 for the details (collection rides, Audax mapping, awards).
 
-The seeded rides include Fred's four 2026 Devil Week events. While they are in
-the database, `tests/integration-real/devil-week-trigger.test.ts` fails: the
-award needs every Devil Week event of the season finished, and its test rider
-finishes only its own four. Run `npx tsx scripts/seed-year-in-review-local.ts
---remove` before `npm run test:integration-real`, and seed again afterwards.
+The seeded rides include Fred's four 2026 Devil Week events. The real-database
+suite runs with them in place: `devil-week-trigger.test.ts` has its test rider
+finish any tagged events already in the season, and skips its
+fewer-than-four case while they exist.
 
 ## Viewing and printing locally
 
