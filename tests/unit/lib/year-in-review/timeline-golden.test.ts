@@ -18,7 +18,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { DISTANCE_INK } from '@/lib/year-in-review/colours'
+import { REFERENCE_INK } from '@/tests/fixtures/year-in-review-reference'
 import { buildRouteGlyph } from '@/lib/year-in-review/glyph'
 import { longestRide } from '@/lib/year-in-review/summary'
 import { buildTimeline } from '@/lib/year-in-review/timeline'
@@ -99,7 +99,7 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
         centre: centre(b.x, model.barWidth),
         y: b.y,
         height: b.height,
-        fill: DISTANCE_INK[b.cls],
+        fill: REFERENCE_INK[b.cls],
         title: b.title,
       }))
       const theirs = ref.bars.map((b) => ({
@@ -159,7 +159,7 @@ describe.each<FixtureRiderSlug>(['fred-chagnon', 'tiago-varella-cid'])(
       const g = buildRouteGlyph(ride, w, h)
       if (g.kind === 'route') {
         return {
-          paths: g.paths.map((d) => ({ d, stroke: DISTANCE_INK[g.cls] })),
+          paths: g.paths.map((d) => ({ d, stroke: REFERENCE_INK[g.cls] })),
           start: g.start,
         }
       }

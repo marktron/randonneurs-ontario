@@ -213,8 +213,16 @@ export function fixed(v: number, digits: 0 | 1): string {
 const round1 = (v: number) => Number(fixed(v, 1))
 const round0 = (v: number) => Number(fixed(v, 0))
 
+/**
+ * Route line widths before `routeScale`. A thin line reads fainter than its
+ * contrast ratio, so these are a little heavier than the reference's 1.25
+ * and 1.85.
+ */
+const ROUTE_WIDTH = 1.5
+const ROUTE_WIDTH_LONG = 2.1
+
 function strokeWidth(cls: DistanceClass, routeScale: number): number {
-  return Math.round((cls === '1000' ? 1.85 : 1.25) * routeScale * 100) / 100
+  return Math.round((cls === '1000' ? ROUTE_WIDTH_LONG : ROUTE_WIDTH) * routeScale * 100) / 100
 }
 
 function overlaps(a: Box, b: Box): boolean {

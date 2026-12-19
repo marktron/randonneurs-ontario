@@ -49,7 +49,15 @@ below, and the golden test no longer compares them.
   the rider rode (never the flèche), because the timeline uses the same
   colours.
 - **Routes.** Longest ride drawn first so it sits underneath. A route ridden
-  twice is drawn once. 1000 km lines are heavier.
+  twice is drawn once. Lines are 1.5 units wide, 2.1 for 1000 km and over
+  (times `routeScale`), and drawn solid.
+- **Route contrast.** Every route colour has at least 4.5:1 contrast against
+  both the land and the water. WCAG 2.2 asks 3:1 for lines (1.4.11); the
+  higher bar is because the lines are thin. The populaire, 200 km and 300 km
+  inks are darker than the reference's for this reason, and
+  `tests/unit/lib/year-in-review/colours.test.ts` fails if any ink drops
+  below 4.5:1. The classes still differ mainly in hue, so the map does not
+  tell them apart in greyscale; the ride record gives every distance as text.
 - **Dots.** One per distinct start, using the ride's own start (a permanent's
   chosen start) when it has one. Starts within 6 km share a dot.
 - **Town labels.** Most-used towns pick first. One label per town name; when

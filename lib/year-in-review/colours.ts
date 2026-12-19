@@ -1,16 +1,18 @@
 /**
  * Colours for the year in review map, timeline and legend. A muted "map ink"
- * set, not the medal tokens. Values are from the table in
- * docs/plans/2026-12-05-year-in-review-design.md ("Colours") and `COL` in
- * docs/plans/year-in-review-reference/generate.py.
+ * set, not the medal tokens. They began as the table in
+ * docs/plans/2026-12-05-year-in-review-design.md ("Colours"); the populaire,
+ * 200 and 300 inks were then darkened so every route colour has at least
+ * 4.5:1 contrast against both the land and the water (see
+ * tests/unit/lib/year-in-review/colours.test.ts and docs/year-in-review.md).
  */
 import type { DistanceClass } from './types'
 
 /** Route and bar colour per distance class. Flèche is used on the timeline only. */
 export const DISTANCE_INK: Record<DistanceClass, string> = {
-  pop: '#3f6f94',
-  '200': '#a88410',
-  '300': '#5c7a36',
+  pop: '#3d6b8f',
+  '200': '#7e630c',
+  '300': '#546f31',
   '400': '#7a5596',
   '600': '#a3352b',
   '1000': '#262626',

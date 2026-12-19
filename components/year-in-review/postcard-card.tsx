@@ -210,7 +210,6 @@ export function postcardMap(model: SeasonMapModel) {
               strokeWidth={r.strokeWidth}
               strokeLinejoin="round"
               strokeLinecap="round"
-              opacity={0.92}
             />
           ))}
           {model.townLabels.map(

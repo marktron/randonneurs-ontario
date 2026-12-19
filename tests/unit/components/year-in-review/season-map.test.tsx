@@ -20,9 +20,10 @@ describe('SeasonMap', () => {
     })
     expect(map.getAttribute('viewBox')).toBe('0 0 476 400')
     const model = buildSeasonMap(rides, options)
-    expect(container.querySelectorAll('path[fill="none"][opacity="0.92"]')).toHaveLength(
-      model.routes.length
-    )
+    // Routes are drawn solid: any opacity would cost them contrast.
+    const routes = container.querySelectorAll('path[fill="none"][stroke-linecap="round"]')
+    expect(routes).toHaveLength(model.routes.length)
+    routes.forEach((r) => expect(r.hasAttribute('opacity')).toBe(false))
     expect(container.querySelectorAll('circle')).toHaveLength(model.dots.length)
     expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
   })

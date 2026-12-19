@@ -8,7 +8,10 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { DISTANCE_INK } from '@/lib/year-in-review/colours'
+import { REFERENCE_INK, REFERENCE_ROUTE_WIDTH } from '@/tests/fixtures/year-in-review-reference'
+import type { DistanceClass } from '@/lib/year-in-review/types'
+
+const long = (cls: DistanceClass) => (cls === '1000' ? 'long' : 'ordinary')
 import {
   buildSeasonMap,
   PAGE_MAP_OPTIONS,
@@ -59,8 +62,14 @@ function compare(model: SeasonMapModel, board: ReturnType<typeof parse>) {
   })
 
   expect(model.routes.map((r) => r.d)).toEqual(board.routes.map((r) => r.d))
-  expect(model.routes.map((r) => DISTANCE_INK[r.cls])).toEqual(board.routes.map((r) => r.stroke))
-  expect(model.routes.map((r) => r.strokeWidth)).toEqual(board.routes.map((r) => r.width))
+  // Same class per route. The board drew with the reference inks and widths.
+  expect(model.routes.map((r) => REFERENCE_INK[r.cls])).toEqual(board.routes.map((r) => r.stroke))
+  const scale = board.routes[0].width / REFERENCE_ROUTE_WIDTH[long(model.routes[0].cls)]
+  expect(board.routes.map((r) => r.width)).toEqual(
+    model.routes.map((r) => Number((REFERENCE_ROUTE_WIDTH[long(r.cls)] * scale).toFixed(2)))
+  )
+  // The site's own lines: heavier for a 1000, and at least as heavy as the board's.
+  model.routes.forEach((r, i) => expect(r.strokeWidth).toBeGreaterThan(board.routes[i].width))
 
   expect(model.dots).toEqual(board.dots)
 }
