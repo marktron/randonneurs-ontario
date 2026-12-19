@@ -163,6 +163,15 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(mockNote).not.toHaveBeenCalled()
   })
 
+  it('links home from the top of the page, on screen only', async () => {
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    const home = screen.getByRole('link', { name: 'Randonneurs Ontario home' })
+    expect(home).toHaveAttribute('href', '/')
+    expect(home.closest('header')).toHaveClass('print:hidden')
+    const title = screen.getByRole('heading', { level: 1, name: '2026 Season in Review' })
+    expect(home.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('titles the page, then heads the rider part with the buttons beside it', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
     const title = screen.getByRole('heading', { level: 1, name: '2026 Season in Review' })

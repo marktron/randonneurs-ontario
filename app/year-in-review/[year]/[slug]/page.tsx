@@ -7,7 +7,9 @@
  * unknown rider) is the same 404 so the response says nothing about which.
  */
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ArrowLeft } from 'lucide-react'
 import { cache } from 'react'
 import { ClubSeasonPanel } from '@/components/year-in-review/club-season-panel'
 import { PostcardButton } from '@/components/year-in-review/postcard-button'
@@ -72,7 +74,17 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
   return (
     <main className="min-h-screen bg-neutral-100 px-0 pb-10 sheet:px-6 print:min-h-0 print:bg-white print:p-0!">
       <header className={cn(SCREEN_WIDTH, 'pt-8 pb-8 sheet:pt-12 sheet:pb-10 print:hidden')}>
-        <p className={TYPE.heading}>Randonneurs Ontario</p>
+        {/* The page has no site navigation, so the club name is the way home. */}
+        <p className={TYPE.heading}>
+          <Link
+            href="/"
+            aria-label="Randonneurs Ontario home"
+            className="-my-3 inline-flex items-center gap-[4pt] py-3 underline decoration-neutral-400 underline-offset-4 hover:decoration-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground focus-visible:outline-solid"
+          >
+            <ArrowLeft aria-hidden="true" className="size-[10pt]" />
+            Randonneurs Ontario
+          </Link>
+        </p>
         <h1 className={cn(SCREEN_TITLE, 'mt-[4pt]')}>{review.year} Season in Review</h1>
       </header>
       <ClubSeasonPanel note={getClubNote(review.year)} totals={club} />

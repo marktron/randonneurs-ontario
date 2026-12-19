@@ -210,7 +210,8 @@ On screen the page reads top to bottom as below. Everything outside the sheet
 is hidden in print, so the printed page is the sheet alone.
 
 1. **Page title**: "Randonneurs Ontario" over "<year> Season in Review" (the
-   page's `h1`).
+   page's `h1`). The club name links to the homepage, since the page has no
+   site navigation.
 2. **The club** (`h2`), then the club panel.
 3. **Your season** (`h2`) with the "Download share image" and "Print" buttons on
    the same row, then the sheet.
