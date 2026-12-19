@@ -13,6 +13,7 @@ import {
   type SeasonMapModel,
   type SeasonMapOptions,
 } from '@/lib/year-in-review/map'
+import { RELIEF_PATH } from '@/lib/year-in-review/relief'
 import type { ReviewRide } from '@/lib/year-in-review/types'
 
 const SERIF = "var(--font-serif, 'Noto Serif'), Georgia, serif"
@@ -81,6 +82,19 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
         </defs>
       )}
       <rect x={0} y={0} width={W} height={H} fill={MAP_COLOURS.land} />
+      {/* Shaded relief: the land colour with its slopes shaded, over the plain land. */}
+      {model.relief.map((r) => (
+        <image
+          key={r.file}
+          data-relief={r.file}
+          href={`${RELIEF_PATH}/${r.file}`}
+          x={r.x}
+          y={r.y}
+          width={r.width}
+          height={r.height}
+          preserveAspectRatio="none"
+        />
+      ))}
       {/*
         Shorelines first, then the water over them. Neighbouring pieces of water
         (Lake Huron and Georgian Bay, say) are separate outlines, and stroking

@@ -133,8 +133,12 @@ function layer(children: ReactNode, style: CSSProperties = {}) {
   )
 }
 
-/** The season map at 936 x 500, in layers (see the file comment). */
-export function postcardMap(model: SeasonMapModel) {
+/**
+ * The season map at 936 x 500, in layers (see the file comment). `relief`
+ * maps a relief file name to an image source the renderer can load (a data
+ * URI); a file with no source is skipped and its land stays plain.
+ */
+export function postcardMap(model: SeasonMapModel, relief: Readonly<Record<string, string>> = {}) {
   const { width: W, height: H } = model
   const svgProps = { viewBox: `0 0 ${W} ${H}`, width: CONTENT_WIDTH, height: MAP_HEIGHT }
   const k = MAP_SCALE
@@ -169,8 +173,29 @@ export function postcardMap(model: SeasonMapModel) {
       }}
     >
       {layer(
+        model.relief
+          .filter((r) => relief[r.file])
+          .map((r) => (
+            // eslint-disable-next-line @next/next/no-img-element -- drawn by Satori, not the browser
+            <img
+              key={r.file}
+              src={relief[r.file]}
+              alt=""
+              width={Math.round(r.width * k)}
+              height={Math.round(r.height * k)}
+              style={{
+                position: 'absolute',
+                left: Math.round(r.x * k),
+                top: Math.round(r.y * k),
+                width: Math.round(r.width * k),
+                height: Math.round(r.height * k),
+              }}
+            />
+          )),
+        { background: MAP_COLOURS.land }
+      )}
+      {layer(
         <svg {...svgProps}>
-          <rect x={0} y={0} width={W} height={H} fill={MAP_COLOURS.land} />
           {/*
             Shorelines first, then the water over them. Neighbouring pieces of water
             (Lake Huron and Georgian Bay, say) are separate outlines, and stroking
@@ -315,13 +340,20 @@ interface PostcardCardProps {
   review: SeasonReview
   /** The club logo as a data URI (public/logo.svg). */
   logoSrc: string
+  /** Relief images as data URIs, by file name (see postcardReliefFiles). */
+  relief?: Readonly<Record<string, string>>
+}
+
+/** The relief files the card's map draws, for the caller to load. */
+export function postcardReliefFiles(review: SeasonReview): string[] {
+  return buildSeasonMap(review.rides, POSTCARD_MAP_OPTIONS).relief.map((r) => r.file)
 }
 
 /**
  * The whole card, 1080 x 1350. Returns null for a season with no finished
  * ride; the route answers that with a 404.
  */
-export function postcardCard({ review, logoSrc }: PostcardCardProps) {
+export function postcardCard({ review, logoSrc, relief }: PostcardCardProps) {
   const numbers = postcardFigures(review)
   if (!numbers) return null
   const name = fitPostcardName(review.rider.name)
@@ -416,7 +448,7 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
           km
         </span>
       </div>
-      <div style={{ marginTop: space.map, display: 'flex' }}>{postcardMap(model)}</div>
+      <div style={{ marginTop: space.map, display: 'flex' }}>{postcardMap(model, relief)}</div>
       <div style={{ marginTop: space.footer, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           {numbers.figures.map((f) => (

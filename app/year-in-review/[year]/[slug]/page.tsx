@@ -21,6 +21,7 @@ import {
   TYPE,
 } from '@/components/year-in-review/typography'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
+import { RELIEF_CREDIT } from '@/lib/year-in-review/relief'
 import { reviewForKey } from '@/lib/year-in-review/access'
 import { getClubNote } from '@/lib/year-in-review/club-note'
 import { getClubSeasonTotals } from '@/lib/year-in-review/club-totals'
@@ -104,6 +105,10 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
           </div>
         </div>
         <YearInReviewSheet review={review} />
+        {/* The terrain data's sources ask for a credit where the map is shown. */}
+        <div className={cn(SCREEN_WIDTH, 'mt-4 print:hidden')}>
+          <p className={TYPE.meta}>Lakes and rivers: Natural Earth. {RELIEF_CREDIT}</p>
+        </div>
       </section>
     </main>
   )

@@ -163,6 +163,14 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(mockNote).not.toHaveBeenCalled()
   })
 
+  it('credits the map data under the sheet, on screen only', async () => {
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    const credit = screen.getByText(/Open Government Licence – Canada/)
+    expect(credit).toHaveTextContent('Natural Earth')
+    expect(credit).toHaveTextContent('U.S. Geological Survey')
+    expect(credit.closest('.print\\:hidden')).not.toBeNull()
+  })
+
   it('links home from the top of the page, on screen only', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
     const home = screen.getByRole('link', { name: 'Randonneurs Ontario home' })

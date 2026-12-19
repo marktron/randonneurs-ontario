@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { postcardCard } from '@/components/year-in-review/postcard-card'
+import { postcardCard, postcardReliefFiles } from '@/components/year-in-review/postcard-card'
 import { awardLines } from '@/lib/year-in-review/summary'
 import { fixtureSeasonReview } from '@/tests/fixtures/year-in-review'
 
@@ -60,6 +60,21 @@ describe('postcardCard', () => {
       expect(address[0].style.right).toBe('0px')
       expect(address[0].style.justifyContent).toBe('center')
     }
+  })
+
+  it('draws the relief images it is given, and plain land for any it is not', () => {
+    const files = postcardReliefFiles(fredReview)
+    expect(files.length).toBeGreaterThan(0)
+    const src = 'data:image/jpeg;base64,AAAA'
+    const tree = postcardCard({
+      review: fredReview,
+      logoSrc: LOGO,
+      relief: Object.fromEntries(files.map((f) => [f, src])),
+    })!
+    const host = document.createElement('div')
+    host.innerHTML = renderToStaticMarkup(tree)
+    expect(host.querySelectorAll(`img[src="${src}"]`)).toHaveLength(files.length)
+    expect(card(fredReview)!.querySelectorAll(`img[src="${src}"]`)).toHaveLength(0)
   })
 
   it('leaves out the awards line when there are none', () => {

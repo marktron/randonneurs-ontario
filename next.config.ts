@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   // so the Markdown files must ship with that function.
   outputFileTracingIncludes: {
     '/year-in-review/*/*': ['./content/year-in-review/**/*'],
+    // The shareable image reads its relief images from disk by a computed name.
+    '/year-in-review/*/*/postcard': ['./public/year-in-review/relief/**/*'],
   },
   redirects: async () => [
     {

@@ -30,6 +30,24 @@ describe('SeasonMap', () => {
     expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
   })
 
+  it('draws the shaded relief over the land and under the water', () => {
+    const { container } = render(<SeasonMap rides={rides} />)
+    const model = buildSeasonMap(rides)
+    const images = [...container.querySelectorAll('image[data-relief]')]
+    expect(images).toHaveLength(model.relief.length)
+    expect(images.length).toBeGreaterThan(0)
+    expect(images[0].getAttribute('href')).toBe(`/year-in-review/relief/${model.relief[0].file}`)
+    // Stretched to its place exactly: the frame's shape decides, not the file's.
+    expect(images[0].getAttribute('preserveAspectRatio')).toBe('none')
+    const all: Element[] = [...container.querySelectorAll('svg > *')]
+    const land = all.findIndex((el) => el.tagName.toLowerCase() === 'rect')
+    const firstShore = all.findIndex((el) => el.hasAttribute('data-shore'))
+    for (const image of images) {
+      expect(all.indexOf(image)).toBeGreaterThan(land)
+      expect(all.indexOf(image)).toBeLessThan(firstShore)
+    }
+  })
+
   it('draws every shoreline before any water, so no line crosses where two lakes meet', () => {
     // Lake Huron, Georgian Bay and Saginaw Bay are separate outlines that
     // share an edge. A stroke on each water path drew that edge in open water.

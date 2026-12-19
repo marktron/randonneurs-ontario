@@ -13,6 +13,7 @@ import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
 import {
   postcardCard,
+  postcardReliefFiles,
   POSTCARD_SANS,
   POSTCARD_SERIF,
 } from '@/components/year-in-review/postcard-card'
@@ -20,6 +21,7 @@ import { logError } from '@/lib/errors'
 import { loadPostcardFonts } from '@/lib/og/fonts'
 import { reviewForKey } from '@/lib/year-in-review/access'
 import { CARD_HEIGHT, CARD_WIDTH, postcardFileName } from '@/lib/year-in-review/postcard'
+import { RELIEF_PATH } from '@/lib/year-in-review/relief'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,6 +37,27 @@ function getLogo(): Promise<string> {
     (svg) => `data:image/svg+xml;base64,${svg.toString('base64')}`
   )
   return logoDataUri
+}
+
+const reliefDataUris = new Map<string, Promise<string | null>>()
+
+/**
+ * A relief image as a data URI, read once per server instance. Null when the
+ * file cannot be read: the card is then drawn with plain land there.
+ */
+function getRelief(file: string): Promise<string | null> {
+  let cached = reliefDataUris.get(file)
+  if (!cached) {
+    cached = readFile(join(process.cwd(), 'public', RELIEF_PATH, file)).then(
+      (jpeg) => `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+      (error) => {
+        logError(error, { operation: 'yearInReviewPostcard.relief', context: { file } })
+        return null
+      }
+    )
+    reliefDataUris.set(file, cached)
+  }
+  return cached
 }
 
 function notFound(): Response {
@@ -55,8 +78,18 @@ export async function GET(
   if (!review) return notFound()
 
   try {
-    const [fonts, logoSrc] = await Promise.all([loadPostcardFonts(), getLogo()])
-    const card = postcardCard({ review, logoSrc })
+    const files = postcardReliefFiles(review)
+    const [fonts, logoSrc, ...images] = await Promise.all([
+      loadPostcardFonts(),
+      getLogo(),
+      ...files.map(getRelief),
+    ])
+    const relief: Record<string, string> = {}
+    files.forEach((file, i) => {
+      const src = images[i]
+      if (src) relief[file] = src
+    })
+    const card = postcardCard({ review, logoSrc, relief })
     if (!card) return notFound()
 
     const image = new ImageResponse(card, {

@@ -12,6 +12,8 @@ the loader described in `docs/year-in-review.md`.
 | `lib/year-in-review/map.ts`                | `buildSeasonMap(rides, options)`: frame, water, routes, dots, town labels, lake names, legend. Pure.                                                                                            |
 | `lib/year-in-review/map-geometry.ts`       | Clipping a polygon to a box, length of a line in a box, point in polygon, the label point inside a polygon.                                                                                     |
 | `lib/year-in-review/lakes.ts`              | Lake outlines (Natural Earth, public domain) as encoded polylines. Lake Michigan and Lake Superior are whole, not clipped to the reference's box; the file's header says how they were rebuilt. |
+| `lib/year-in-review/relief.ts`             | Which shaded relief images cover a map frame, and the credit the terrain data asks for.                                                                                                         |
+| `public/year-in-review/relief/`            | The relief images: `overview.jpg` and 28 two-degree cells. Built by `scripts/build-year-in-review-relief.py`.                                                                                   |
 | `lib/year-in-review/colours.ts`            | Map ink per distance class, land, water, shoreline and lake name colours, legend order.                                                                                                         |
 | `components/year-in-review/season-map.tsx` | `SeasonMap` (map and legend, for the page), `SeasonMapSvg` (map alone), `SeasonMapLegend`.                                                                                                      |
 
@@ -101,6 +103,30 @@ below, and the golden test no longer compares them.
   Bay, the North Channel and Saginaw Bay are separate outlines) therefore
   meet with no line between them; a stroke on each fill drew one across the
   open water.
+- **Relief.** The land is shaded: slopes facing away from a north-west
+  light are darkened, and flat or sunlit land keeps the plain land colour.
+  The deepest shade is 0.89 of the land colour (`RELIEF_DARKEST`). Every
+  route colour has at least 3:1 against it, which is what WCAG asks of
+  lines; against plain land and water the routes keep 4.5:1.
+  The shading is a set of JPEGs in `public/year-in-review/relief/`, in the
+  map's own projection, so an image fits any frame by position and size.
+  `reliefImages(frame)` picks them: a frame inside 86°W to 72°W, 40°N to 48°N
+  that needs six or fewer of the two-degree cells (480 px a degree of
+  latitude) uses those, and any wider frame uses `overview.jpg` (92°W to
+  70°W, 39.5°N to 50°N, 200 px a degree). A frame off the overview has plain
+  land. Cells overlap their neighbours by 0.02° so no seam shows. The model
+  lists them in `relief`, placed in SVG units; they are drawn over the land
+  rectangle and under the shorelines. The page draws them as SVG `<image>`
+  elements. The shareable image cannot fetch, so its route reads the files
+  from disk and passes data URIs to `postcardCard` (`relief`); a file that
+  cannot be read is logged and that land stays plain. `next.config.ts` traces
+  the files into the route's bundle.
+  To rebuild: `python3 scripts/build-year-in-review-relief.py <tile-cache-dir>`
+  (numpy and Pillow). Elevation is the Terrain Tiles open dataset
+  (registry.opendata.aws/terrain-tiles), which in this region is Natural
+  Resources Canada and USGS data. Its sources ask for credit, so the page
+  carries a line under the sheet (`RELIEF_CREDIT`). The shareable image
+  carries no credit line.
 - **Rivers.** `lib/year-in-review/rivers.ts` holds thirteen rivers as centre
   lines (Natural Earth, public domain). The model lists those whose extent
   reaches the frame (`rivers`). Four are `major`: the Ottawa, the St.
@@ -162,5 +188,7 @@ slanted upright one.
 - `tests/unit/lib/year-in-review/map-golden.test.ts`: Tiago's page and
   postcard boards (frame, water, routes and dots; not labels).
 - `tests/unit/lib/year-in-review/map-geometry.test.ts`: the geometry helpers.
+- `tests/unit/lib/year-in-review/relief.test.ts`: which images a frame uses,
+  that every file exists, placement, and route contrast on the deepest shade.
 - `tests/unit/components/year-in-review/season-map.test.tsx`: the markup.
 - `tests/fixtures/year-in-review.ts`: both reference riders as `ReviewRide[]`.

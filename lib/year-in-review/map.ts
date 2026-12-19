@@ -13,6 +13,7 @@
  */
 import { LEGEND_CLASSES } from './colours'
 import { LAKES } from './lakes'
+import { reliefImages } from './relief'
 import { RIVERS } from './rivers'
 import {
   clipPolygonToBox,
@@ -110,6 +111,12 @@ export interface SeasonMapModel {
    * outline (holes included, draw with even-odd fill) and runs past the frame.
    */
   water: Array<{ name: string; d: string }>
+  /**
+   * Shaded relief images that cover the frame, in drawing order, each placed
+   * in SVG units. They are the land itself: drawn over the plain land colour
+   * and under the water. Empty for a frame off the relief.
+   */
+  relief: Array<{ file: string; x: number; y: number; width: number; height: number }>
   /**
    * Rivers that cross the frame, as centre lines. A `major` river is drawn
    * as water `riverWidth` wide with a shoreline each side; the others as a
@@ -244,6 +251,7 @@ export function fixed(v: number, digits: 0 | 1): string {
 
 const round1 = (v: number) => Number(fixed(v, 1))
 const round0 = (v: number) => Number(fixed(v, 0))
+const round2 = (v: number) => Math.round(v * 100) / 100
 
 /**
  * Route line width before `routeScale`, the same for every distance class.
@@ -605,6 +613,16 @@ export function buildSeasonMap(
   placed = placed.slice(townBoxes).map((b) => grow(b, LAKE_TOWN_GAP))
   const townLabels = placeTowns(true, opts.maxLabels)
 
+  const relief: SeasonMapModel['relief'] = empty
+    ? []
+    : reliefImages({ lng0: frame.x0, lng1: frame.x1, lat0: frame.y0, lat1: frame.y1 }).map((r) => ({
+        file: r.file,
+        x: round2(fx(r.lng0)),
+        y: round2(fy(r.lat1)),
+        width: round2(fx(r.lng1) - fx(r.lng0)),
+        height: round2(fy(r.lat0) - fy(r.lat1)),
+      }))
+
   // Rivers whose extent reaches the frame. Labels and routes take no notice of them.
   const rivers: SeasonMapModel['rivers'] = []
   for (const river of RIVERS) {
@@ -625,6 +643,7 @@ export function buildSeasonMap(
     haloWidth: opts.haloWidth,
     labelSize: opts.labelSize,
     labelWeight: opts.labelSize > 11 ? 500 : 400,
+    relief,
     water,
     rivers,
     riverWidth: round1(
