@@ -80,7 +80,7 @@ describe('buildYearInReviewEmail', () => {
       riders: [r],
     })
     const url = `https://www.example.test${yearInReviewPath('fred-chagnon', 2026)}`
-    expect(subject).toBe('Your 2026 season in review')
+    expect(subject).toBe('Your 2026 Randonneurs Ontario season in review')
     expect(text.startsWith('Hi fred,\n\n2026 was one for the record books')).toBe(true)
     expect(text).toContain(`Explore your 2026 Year in Review:\n${url}`)
     expect(text).toContain('a printable report')

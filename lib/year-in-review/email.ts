@@ -85,7 +85,7 @@ export function buildYearInReviewEmail(params: {
     rider: r,
     url: `${base}${yearInReviewPath(r.slug, year)}`,
   }))
-  const subject = `Your ${year} season in review`
+  const subject = `Your ${year} Randonneurs Ontario season in review`
   const shared = entries.length > 1
   const linkLabel = `Explore your ${year} Year in Review`
 
