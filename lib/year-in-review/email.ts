@@ -96,7 +96,7 @@ export function buildYearInReviewEmail(params: {
     `With another season behind us, we've put together something new: a personalized Year in Review for every member who rode with the club this year.`,
     `Take a look back at your season, revisit your accomplishments, and see how your kilometres contributed to a record-breaking year for the club.`,
   ]
-  const extras = `We've also included a printable report to keep as a memento of your season and a shareable image for showing off your accomplishments on social media.`
+  const extras = `We've also included a printable report to keep as a memento of your season and a shareable image for showing off your achievements on social media.`
   const sharing = shared
     ? 'Each link is unique to its rider. Anyone with a link can view that page, so share it as you see fit.'
     : 'Your link is unique to you. Anyone with the link can view your page, so share it as you see fit.'
