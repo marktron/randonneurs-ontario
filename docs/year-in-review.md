@@ -213,7 +213,7 @@ is hidden in print, so the printed page is the sheet alone.
    page's `h1`). The club name links to the homepage, since the page has no
    site navigation.
 2. **The club** (`h2`), then the club panel.
-3. **Your season** (`h2`) with the "Download share image" and "Print" buttons on
+3. **Your season** (`h2`) with the "Download shareable image" and "Print" buttons on
    the same row, then the sheet.
 
 The sheet keeps its own `h1` (the rider's name) because it is the whole
@@ -271,7 +271,7 @@ still call it the postcard.
 A 1080 x 1350 PNG of the season for social media, at
 `/year-in-review/<year>/<rider-slug>/postcard?k=<key>`, in
 `app/year-in-review/[year]/[slug]/postcard/route.tsx`. The "Your season" row
-has a "Download share image" link to it next to Print, with the same key. On
+has a "Download shareable image" link to it next to Print, with the same key. On
 hover and keyboard focus a tooltip says it is sized for sharing on social
 media; touch screens show no tooltip.
 

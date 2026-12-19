@@ -52,6 +52,14 @@ const MAP_HEIGHT = POSTCARD_MAP_OPTIONS.height * MAP_SCALE
  */
 const BASELINE = 0.888
 
+/**
+ * The image renderer sets a unit below its figure's baseline when the two
+ * differ in size (measured: 8 px under the headline, 4 px under the three
+ * figures). These lift the unit back onto the baseline.
+ */
+const HEADLINE_UNIT_LIFT = -8
+const FIGURE_UNIT_LIFT = -4
+
 /** Wide enough for any town or lake name; the text is aligned inside it. */
 const LABEL_BOX = 600
 
@@ -332,7 +340,17 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
         <span style={{ fontSize: 196, lineHeight: 0.9, letterSpacing: 196 * -0.035 }}>
           {numbers.totalKm}
         </span>
-        <span style={{ fontSize: 64, lineHeight: 0.9, marginLeft: 16 }}>km</span>
+        <span
+          style={{
+            fontSize: 64,
+            lineHeight: 0.9,
+            marginLeft: 16,
+            position: 'relative',
+            top: HEADLINE_UNIT_LIFT,
+          }}
+        >
+          km
+        </span>
       </div>
       <div style={{ marginTop: space.map, display: 'flex' }}>{postcardMap(model)}</div>
       <div style={{ marginTop: space.footer, display: 'flex', flexDirection: 'column' }}>
@@ -356,6 +374,8 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
                       fontSize: 32,
                       lineHeight: 1,
                       marginLeft: f.unit === 'h' ? 2 : 8,
+                      position: 'relative',
+                      top: FIGURE_UNIT_LIFT,
                     }}
                   >
                     {f.unit}

@@ -198,14 +198,14 @@ describe('/year-in-review/[year]/[slug] access', () => {
   it('links to the share image with the same key, as a download', async () => {
     const k = goodKey()
     await renderPage('2026', 'fred-chagnon', k)
-    const link = screen.getByRole('link', { name: 'Download share image' })
+    const link = screen.getByRole('link', { name: 'Download shareable image' })
     expect(link).toHaveAttribute('href', `/year-in-review/2026/fred-chagnon/postcard?k=${k}`)
     expect(link).toHaveAttribute('download', 'fred-chagnon-2026-season.png')
   })
 
   it('says on keyboard focus that the share image is sized for social media', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
-    const link = screen.getByRole('link', { name: 'Download share image' })
+    const link = screen.getByRole('link', { name: 'Download shareable image' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.focus(link)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/sized for social media/)
@@ -214,7 +214,7 @@ describe('/year-in-review/[year]/[slug] access', () => {
   it('offers no postcard for a season with no finished ride', async () => {
     mockLoad.mockResolvedValue({ ...fredReview, rides: [] })
     await renderPage('2026', 'fred-chagnon', goodKey())
-    expect(screen.queryByRole('link', { name: 'Download share image' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Download shareable image' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
   })
 })

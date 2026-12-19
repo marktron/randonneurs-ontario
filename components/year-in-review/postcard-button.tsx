@@ -31,7 +31,7 @@ export function PostcardButton({ href, fileName }: PostcardButtonProps) {
         >
           <a href={href} download={fileName} referrerPolicy="no-referrer">
             <ImageDown aria-hidden="true" data-icon="inline-start" />
-            Download share image
+            Download shareable image
           </a>
         </Button>
       </TooltipTrigger>
