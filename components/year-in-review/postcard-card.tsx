@@ -60,6 +60,11 @@ const BASELINE = 0.888
 const HEADLINE_UNIT_LIFT = -8
 const FIGURE_UNIT_LIFT = -4
 
+/** The club's address, set small at the foot of the card. */
+export const POSTCARD_SITE_URL = 'randonneursontario.ca'
+/** Distance from the card's bottom edge to the address's line box. */
+const SITE_URL_BOTTOM = 36
+
 /** Wide enough for any town or lake name; the text is aligned inside it. */
 const LABEL_BOX = 600
 
@@ -305,6 +310,22 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
         height={LOGO_HEIGHT}
         style={{ position: 'absolute', top: CARD_PADDING, right: CARD_PADDING }}
       />
+      {/* Bottom-right, opposite the logo, clear of the left-aligned awards rows. */}
+      <p
+        style={{
+          position: 'absolute',
+          right: CARD_PADDING,
+          bottom: SITE_URL_BOTTOM,
+          margin: 0,
+          fontSize: 22,
+          lineHeight: '28px',
+          fontWeight: 500,
+          letterSpacing: 22 * 0.04,
+          color: CARD_COLOURS.muted,
+        }}
+      >
+        {POSTCARD_SITE_URL}
+      </p>
       <div style={{ height: 64, display: 'flex', alignItems: 'center' }}>
         <p style={eyebrow}>Randonneurs Ontario</p>
       </div>

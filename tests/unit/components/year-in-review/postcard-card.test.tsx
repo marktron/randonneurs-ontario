@@ -46,6 +46,20 @@ describe('postcardCard', () => {
     expect(dots).toHaveLength(fredReview.awards.length - 1)
   })
 
+  it("carries the club's address, with or without awards", () => {
+    for (const awards of [fredReview.awards, []]) {
+      const host = card({ ...fredReview, awards })!
+      const address = [...host.querySelectorAll('p')].filter(
+        (p) => p.textContent === 'randonneursontario.ca'
+      )
+      expect(address).toHaveLength(1)
+      // Pinned to the bottom-right corner, out of the flow of the awards rows.
+      expect(address[0].style.position).toBe('absolute')
+      expect(address[0].style.bottom).not.toBe('')
+      expect(address[0].style.right).not.toBe('')
+    }
+  })
+
   it('leaves out the awards line when there are none', () => {
     const host = card({ ...fredReview, awards: [] })!
     expect([...host.querySelectorAll('span')].some((s) => s.textContent === '·')).toBe(false)
