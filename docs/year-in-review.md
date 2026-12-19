@@ -237,8 +237,7 @@ phone the note comes first.
 - Paragraphs, bold, italics and links are rendered. Headings, lists, images
   and HTML are not: their words are kept as plain text.
 - `draft: true` in the frontmatter shows the note in development and hides it
-  in production. The 2026 file ships as a draft placeholder: write the text
-  and remove that line before sending the email.
+  in production. Use it while a season's note is unfinished.
 - No file, or an empty one, means the panel shows figures only.
 - `outputFileTracingIncludes` in `next.config.ts` ships the files with the
   page's function.
