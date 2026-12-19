@@ -66,8 +66,10 @@ Season-by-season club statistics.
 | Record                      | Description                                                 |
 | --------------------------- | ----------------------------------------------------------- |
 | Most Unique Riders          | Season with the most individual participants                |
-| Most Events Organized       | Season with the most completed events (excludes permanents) |
+| Most Events Organized       | Season with the most events that had a finisher (see below) |
 | Highest Total Club Distance | Season with the highest cumulative distance                 |
+
+An event counts toward Most Events Organized when at least one rider finished it. Permanents and the "other" chapter (the Flèche, Paris-Brest-Paris) are left out, and the event's own status does not matter. This is the same count as "Events" on the year in review club panel (`get_season_club_totals`), and a test in `tests/integration-real/season-club-totals.test.ts` holds the two together.
 
 ### Popular Routes
 

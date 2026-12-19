@@ -146,6 +146,20 @@ describe('get_season_club_totals: club figures for one season (real DB)', () => 
     return data![0]
   }
 
+  // The records page's "Most Events Organized" must agree with the panel.
+  it('gives the records page the same event count as the panel', async () => {
+    const { data, error } = await supabase.rpc('get_season_event_counts', { limit_count: 1000 })
+    if (error) throw error
+    const bySeason = new Map(
+      (data as { season: number; value: number }[]).map((r) => [r.season, Number(r.value)])
+    )
+    // Two brevets with a finisher; not the permanent, the "other" chapter's
+    // event or the one nobody finished. The events are not marked submitted.
+    expect(bySeason.get(SEASON)).toBe(2)
+    expect(bySeason.get(SEASON)).toBe(Number((await totals(SEASON)).events))
+    expect(bySeason.get(PRIOR_SEASON)).toBe(1)
+  })
+
   it('sums the distance of finished results in the season only', async () => {
     // 200 + 200 + 300 + 200 (permanent) + 1200 (other chapter); not the prior season's 600
     expect((await totals(SEASON)).distance_km).toBe(2100)
