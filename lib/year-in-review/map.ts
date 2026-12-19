@@ -214,15 +214,16 @@ const round1 = (v: number) => Number(fixed(v, 1))
 const round0 = (v: number) => Number(fixed(v, 0))
 
 /**
- * Route line widths before `routeScale`. A thin line reads fainter than its
- * contrast ratio, so these are a little heavier than the reference's 1.25
- * and 1.85.
+ * Route line width before `routeScale`, the same for every distance class.
+ * A thin line reads fainter than its contrast ratio, so this is heavier than
+ * the reference's 1.25. The reference also drew 1000 km routes heavier
+ * still (1.85); here colour alone marks them, so a long ride does not
+ * dominate the map.
  */
 const ROUTE_WIDTH = 1.5
-const ROUTE_WIDTH_LONG = 2.1
 
-function strokeWidth(cls: DistanceClass, routeScale: number): number {
-  return Math.round((cls === '1000' ? ROUTE_WIDTH_LONG : ROUTE_WIDTH) * routeScale * 100) / 100
+function strokeWidth(routeScale: number): number {
+  return Math.round(ROUTE_WIDTH * routeScale * 100) / 100
 }
 
 function overlaps(a: Box, b: Box): boolean {
@@ -373,7 +374,7 @@ export function buildSeasonMap(
       routes.push({
         d: pathD(seg),
         cls: ride.cls,
-        strokeWidth: strokeWidth(ride.cls, opts.routeScale),
+        strokeWidth: strokeWidth(opts.routeScale),
       })
       lines.push(seg.map(([x, y]): Pt => [fx(x), fy(y)]))
     }

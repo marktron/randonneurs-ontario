@@ -163,14 +163,14 @@ describe('buildSeasonMap: routes', () => {
     expect(points(model.routes[2].d)[0][0]).toBeLessThan(points(model.routes[3].d)[0][0])
   })
 
-  it('draws heavier 1000 km lines and scales widths for the postcard', () => {
+  it('draws every class at one width and scales it for the postcard', () => {
     const rides = [
       ride({ distanceKm: 1000, cls: '1000', line: loop(-80.6, 43.4, -80.5, 43.5) }),
       ride({ distanceKm: 300, cls: '300', line: loop(-80.5, 43.4, -80.4, 43.5) }),
     ]
-    expect(buildSeasonMap(rides).routes.map((r) => r.strokeWidth)).toEqual([2.1, 1.5])
+    expect(buildSeasonMap(rides).routes.map((r) => r.strokeWidth)).toEqual([1.5, 1.5])
     expect(buildSeasonMap(rides, POSTCARD_MAP_OPTIONS).routes.map((r) => r.strokeWidth)).toEqual([
-      2.84, 2.03,
+      2.03, 2.03,
     ])
   })
 

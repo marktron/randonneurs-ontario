@@ -68,8 +68,11 @@ function compare(model: SeasonMapModel, board: ReturnType<typeof parse>) {
   expect(board.routes.map((r) => r.width)).toEqual(
     model.routes.map((r) => Number((REFERENCE_ROUTE_WIDTH[long(r.cls)] * scale).toFixed(2)))
   )
-  // The site's own lines: heavier for a 1000, and at least as heavy as the board's.
-  model.routes.forEach((r, i) => expect(r.strokeWidth).toBeGreaterThan(board.routes[i].width))
+  // The site's own lines are one width for every class, heavier than the
+  // board's ordinary line (the board drew a 1000 heavier still).
+  const widths = new Set(model.routes.map((r) => r.strokeWidth))
+  expect(widths.size).toBe(1)
+  expect([...widths][0]).toBeGreaterThan(REFERENCE_ROUTE_WIDTH.ordinary * scale)
 
   expect(model.dots).toEqual(board.dots)
 }

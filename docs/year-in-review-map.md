@@ -49,8 +49,8 @@ below, and the golden test no longer compares them.
   the rider rode (never the flèche), because the timeline uses the same
   colours.
 - **Routes.** Longest ride drawn first so it sits underneath. A route ridden
-  twice is drawn once. Lines are 1.5 units wide, 2.1 for 1000 km and over
-  (times `routeScale`), and drawn solid.
+  twice is drawn once. Every line is 1.5 units wide (times `routeScale`),
+  whatever its class, and drawn solid.
 - **Route contrast.** Every route colour has at least 4.5:1 contrast against
   both the land and the water. WCAG 2.2 asks 3:1 for lines (1.4.11); the
   higher bar is because the lines are thin. The populaire, 200 km and 300 km
