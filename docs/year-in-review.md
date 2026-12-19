@@ -212,7 +212,7 @@ is hidden in print, so the printed page is the sheet alone.
 1. **Page title**: "Randonneurs Ontario" over "<year> Season in Review" (the
    page's `h1`).
 2. **The club** (`h2`), then the club panel.
-3. **Your season** (`h2`) with the "Download postcard" and "Print" buttons on
+3. **Your season** (`h2`) with the "Download share image" and "Print" buttons on
    the same row, then the sheet.
 
 The sheet keeps its own `h1` (the rider's name) because it is the whole
@@ -263,12 +263,17 @@ phone the note comes first.
   out. The note still shows, and with neither there is no panel.
 - Nothing is loaded until the link key has been checked.
 
-## Postcard
+## Share image (postcard)
+
+Riders see this as the "share image". The code, the file names and the URL
+still call it the postcard.
 
 A 1080 x 1350 PNG of the season for social media, at
 `/year-in-review/<year>/<rider-slug>/postcard?k=<key>`, in
-`app/year-in-review/[year]/[slug]/postcard/route.tsx`. The page toolbar has a
-"Download postcard" link to it next to Print, with the same key.
+`app/year-in-review/[year]/[slug]/postcard/route.tsx`. The "Your season" row
+has a "Download share image" link to it next to Print, with the same key. On
+hover and keyboard focus a tooltip says it is sized for sharing on social
+media; touch screens show no tooltip.
 
 ### What it shows
 

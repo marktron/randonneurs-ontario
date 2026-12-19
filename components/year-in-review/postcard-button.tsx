@@ -1,5 +1,8 @@
+'use client'
+
 import { ImageDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 interface PostcardButtonProps {
   /** The postcard route with the page's key, e.g. `/year-in-review/2026/fred-chagnon/postcard?k=...`. */
@@ -8,19 +11,34 @@ interface PostcardButtonProps {
   fileName: string
 }
 
-/** Downloads the rider's season postcard (a 1080 x 1350 PNG). Styled like the Print button. */
+/** What the tooltip says the image is for. */
+export const SHARE_IMAGE_HINT =
+  'A portrait image of your season, sized for sharing on social media.'
+
+/**
+ * Downloads the rider's share image (a 1080 x 1350 PNG; "postcard" in the
+ * code and the URL). Styled like the Print button, with a tooltip on hover
+ * and keyboard focus saying what it is for.
+ */
 export function PostcardButton({ href, fileName }: PostcardButtonProps) {
   return (
-    <Button
-      asChild
-      variant="outline"
-      size="lg"
-      className="h-11 bg-white hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-    >
-      <a href={href} download={fileName} referrerPolicy="no-referrer">
-        <ImageDown aria-hidden="true" data-icon="inline-start" />
-        Download postcard
-      </a>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          asChild
+          variant="outline"
+          size="lg"
+          className="h-11 bg-white hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        >
+          <a href={href} download={fileName} referrerPolicy="no-referrer">
+            <ImageDown aria-hidden="true" data-icon="inline-start" />
+            Download share image
+          </a>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {SHARE_IMAGE_HINT}
+      </TooltipContent>
+    </Tooltip>
   )
 }

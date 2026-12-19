@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { signYearInReview } from '@/lib/year-in-review/link'
 import { awardLines } from '@/lib/year-in-review/summary'
 import { fixtureSeasonReview } from '@/tests/fixtures/year-in-review'
@@ -186,18 +186,26 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(club.compareDocumentPosition(print) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('links to the postcard with the same key, as a download', async () => {
+  it('links to the share image with the same key, as a download', async () => {
     const k = goodKey()
     await renderPage('2026', 'fred-chagnon', k)
-    const link = screen.getByRole('link', { name: 'Download postcard' })
+    const link = screen.getByRole('link', { name: 'Download share image' })
     expect(link).toHaveAttribute('href', `/year-in-review/2026/fred-chagnon/postcard?k=${k}`)
     expect(link).toHaveAttribute('download', 'fred-chagnon-2026-season.png')
+  })
+
+  it('says on keyboard focus that the share image is for social media', async () => {
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    const link = screen.getByRole('link', { name: 'Download share image' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.focus(link)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/sharing on social media/)
   })
 
   it('offers no postcard for a season with no finished ride', async () => {
     mockLoad.mockResolvedValue({ ...fredReview, rides: [] })
     await renderPage('2026', 'fred-chagnon', goodKey())
-    expect(screen.queryByRole('link', { name: 'Download postcard' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Download share image' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
   })
 })
