@@ -53,10 +53,12 @@ describe('postcardCard', () => {
         (p) => p.textContent === 'randonneursontario.ca'
       )
       expect(address).toHaveLength(1)
-      // Pinned to the bottom-right corner, out of the flow of the awards rows.
+      // Pinned to the foot of the card and centred, out of the flow of the awards rows.
       expect(address[0].style.position).toBe('absolute')
       expect(address[0].style.bottom).not.toBe('')
-      expect(address[0].style.right).not.toBe('')
+      expect(address[0].style.left).toBe('0px')
+      expect(address[0].style.right).toBe('0px')
+      expect(address[0].style.justifyContent).toBe('center')
     }
   })
 

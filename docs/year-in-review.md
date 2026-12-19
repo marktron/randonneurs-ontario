@@ -285,8 +285,8 @@ in its badge's text colour with grey middle dots between, as on the page. No
 legend, timeline or ride list. Sizes and colours follow
 `docs/plans/year-in-review-reference/boards/postcard-*.html`.
 
-The club's address, `randonneursontario.ca` (`POSTCARD_SITE_URL`), sits in
-the bottom-right corner in small grey type, 36 px above the bottom edge. It
+The club's address, `randonneursontario.ca` (`POSTCARD_SITE_URL`), is centred
+at the foot of the card in small grey type, 36 px above the bottom edge. It
 is positioned absolutely, so it stays put whatever the awards rows do; two
 full rows of awards still clear it. The reference boards have no address.
 

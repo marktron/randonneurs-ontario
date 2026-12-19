@@ -310,13 +310,16 @@ export function postcardCard({ review, logoSrc }: PostcardCardProps) {
         height={LOGO_HEIGHT}
         style={{ position: 'absolute', top: CARD_PADDING, right: CARD_PADDING }}
       />
-      {/* Bottom-right, opposite the logo, clear of the left-aligned awards rows. */}
+      {/* Centred at the foot of the card, below the lowest awards row. */}
       <p
         style={{
           position: 'absolute',
-          right: CARD_PADDING,
+          left: 0,
+          right: 0,
           bottom: SITE_URL_BOTTOM,
           margin: 0,
+          display: 'flex',
+          justifyContent: 'center',
           fontSize: 22,
           lineHeight: '28px',
           fontWeight: 500,
