@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
       static: 30,
     },
   },
+  // exceljs loads unzipper, whose S3 helper has a lazy
+  // require('@aws-sdk/client-s3') that the bundler tries to resolve and
+  // fails the build on. The app never calls that helper, so load exceljs
+  // with Node's own require instead of bundling it.
+  serverExternalPackages: ['exceljs'],
   // The year in review page reads its club note from disk on each request,
   // so the Markdown files must ship with that function.
   outputFileTracingIncludes: {
