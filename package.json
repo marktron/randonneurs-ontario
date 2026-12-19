@@ -119,6 +119,7 @@
     },
     "eslint-plugin-import": {
       "eslint": "$eslint"
-    }
+    },
+    "unzipper": "^0.12.5"
   }
 }
