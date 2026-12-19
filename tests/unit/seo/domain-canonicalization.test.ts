@@ -38,6 +38,13 @@ describe('robots.txt', () => {
       expect.arrayContaining(['/admin/', '/registration/manage/', '/card/', '/results/submit/'])
     )
   })
+
+  it('disallows the private year in review pages', async () => {
+    const { default: robots } = await import('@/app/robots')
+    const rules = robots().rules
+    const rule = Array.isArray(rules) ? rules[0] : rules
+    expect(rule.disallow).toContain('/year-in-review/')
+  })
 })
 
 describe('root layout metadata', () => {

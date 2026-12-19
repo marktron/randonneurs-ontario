@@ -61,3 +61,5 @@ backups/
 
 # superpowers brainstorming/planning scratch (specs, plans, run scaffolding)
 docs/superpowers/
+# year in review send logs (rider email addresses)
+year-in-review-sent-*.log

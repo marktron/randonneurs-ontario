@@ -1,0 +1,39 @@
+<svg role="img" aria-label="Every 2026 ride by date, January to December. Bar height and colour show distance." viewBox="0 0 720 116" width="720" height="116" style="display: block">
+<line x1="60" y1="26.0" x2="716" y2="26.0" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="52" y="30.0" text-anchor="end" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" fill="#6a7282">300 km</text>
+<line x1="60" y1="48.0" x2="716" y2="48.0" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="52" y="52.0" text-anchor="end" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" fill="#6a7282">200</text>
+<line x1="60" y1="70.0" x2="716" y2="70.0" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="52" y="74.0" text-anchor="end" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" fill="#6a7282">100</text>
+<line x1="60" y1="92.0" x2="716" y2="92.0" stroke="#e6e9ed" stroke-width="1"></line>
+<line x1="60.0" y1="92" x2="60.0" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="64.0" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Jan</text>
+<line x1="115.7" y1="92" x2="115.7" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="119.7" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Feb</text>
+<line x1="166.0" y1="92" x2="166.0" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="170.0" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Mar</text>
+<line x1="221.8" y1="92" x2="221.8" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="225.8" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Apr</text>
+<line x1="275.7" y1="92" x2="275.7" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="279.7" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">May</text>
+<line x1="331.4" y1="92" x2="331.4" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="335.4" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Jun</text>
+<line x1="385.3" y1="92" x2="385.3" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="389.3" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Jul</text>
+<line x1="441.0" y1="92" x2="441.0" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="445.0" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Aug</text>
+<line x1="496.7" y1="92" x2="496.7" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="500.7" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Sep</text>
+<line x1="550.7" y1="92" x2="550.7" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="554.7" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Oct</text>
+<line x1="606.4" y1="92" x2="606.4" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="610.4" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Nov</text>
+<line x1="660.3" y1="92" x2="660.3" y2="96" stroke="#e6e9ed" stroke-width="1"></line>
+<text x="664.3" y="109" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" letter-spacing="0.025em" fill="#6a7282">Dec</text>
+<rect x="275.9" y="48.0" width="5.0" height="44.0" rx="1" fill="#a88410" stroke="#ffffff" stroke-width="0.75"><title>Hills of Hockley, May 2, 200 km</title></rect>
+<rect x="540.1" y="26.0" width="5.0" height="66.0" rx="1" fill="#5c7a36" stroke="#ffffff" stroke-width="0.75"><title>Bewdley 300, Sep 26, 300 km</title></rect>
+<rect x="577.8" y="48.0" width="5.0" height="44.0" rx="1" fill="#a88410" stroke="#ffffff" stroke-width="0.75"><title>Black Gold 200, Oct 17, 200 km</title></rect>
+<rect x="603.0" y="26.0" width="5.0" height="66.0" rx="1" fill="#5c7a36" stroke="#ffffff" stroke-width="0.75"><title>Kissing Bridge, Oct 31, 300 km</title></rect>
+<rect x="640.7" y="48.0" width="5.0" height="44.0" rx="1" fill="#a88410" stroke="#ffffff" stroke-width="0.75"><title>Mean Streets, Nov 21, 200 km</title></rect>
+<text x="542.6" y="18.0" text-anchor="middle" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" font-weight="500" fill="#404040" stroke="#ffffff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">Bewdley 300</text>
+</svg>

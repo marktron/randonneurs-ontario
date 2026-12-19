@@ -1,0 +1,65 @@
+/**
+ * The statistics panel beside the map, top-aligned with it, in three levels:
+ * the total distance under its label; the ride count and elapsed time side by
+ * side, each figure over its label; then, under the panel's one rule, the
+ * longest ride's distance, name, date and time.
+ *
+ * The list is a grid so every group is a direct child of the `dl`, the only
+ * place a `div` may wrap `dt` and `dd`. Each group puts the term (`dt`) first
+ * in the markup, as a description list requires; the two side-by-side figures
+ * show their value above the term with `flex-col-reverse`.
+ */
+import { cn } from '@/lib/utils'
+import {
+  LONGEST_LABEL,
+  formatKm,
+  formatListTime,
+  formatOverviewTime,
+  formatRideDate,
+  rideDisplayName,
+  type SeasonTotals,
+} from '@/lib/year-in-review/summary'
+import type { ReviewRide } from '@/lib/year-in-review/types'
+import { TYPE } from './typography'
+
+/** A figure over its label. */
+const FIGURE = 'flex flex-col-reverse'
+const FIGURE_LABEL = cn(TYPE.meta, 'mt-(--yir-tight)')
+
+interface SeasonOverviewProps {
+  totals: SeasonTotals
+  longest: ReviewRide
+}
+
+export function SeasonOverview({ totals, longest }: SeasonOverviewProps) {
+  const when = [formatRideDate(longest.date), formatListTime(longest.minutes)]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <dl className="m-0 grid min-w-0 grid-cols-[auto_1fr] content-start gap-x-(--yir-inside)">
+      <div className="col-span-2">
+        <dt className={TYPE.heading}>Total distance</dt>
+        <dd className={cn(TYPE.hero, 'mt-(--yir-tight)')}>
+          {formatKm(totals.totalKm)}
+          <span className={cn(TYPE.stat, 'ml-(--yir-tight)')}>km</span>
+        </dd>
+      </div>
+      <div className={cn(FIGURE, 'mt-(--yir-inside)')}>
+        <dt className={FIGURE_LABEL}>Completed rides</dt>
+        <dd className={TYPE.stat}>{totals.rideCount}</dd>
+      </div>
+      <div className={cn(FIGURE, 'mt-(--yir-inside)')}>
+        <dt className={FIGURE_LABEL}>Elapsed time</dt>
+        <dd className={TYPE.stat}>{formatOverviewTime(totals.totalMinutes)}</dd>
+      </div>
+      <div className="col-span-2 mt-(--yir-inside) border-t border-border pt-(--yir-inside)">
+        <dt className={TYPE.heading}>{LONGEST_LABEL}</dt>
+        <dd className={cn(TYPE.stat, 'mt-(--yir-tight)')}>{formatKm(longest.distanceKm)} km</dd>
+        <dd className="m-0 mt-(--yir-tight)">
+          <span className={cn(TYPE.body, 'block')}>{rideDisplayName(longest)}</span>
+          <span className={cn(TYPE.meta, 'block')}>{when}</span>
+        </dd>
+      </div>
+    </dl>
+  )
+}

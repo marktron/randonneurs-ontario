@@ -1271,6 +1271,16 @@ export type Database = {
           value: number
         }[]
       }
+      get_season_club_totals: {
+        Args: { p_season: number }
+        Returns: {
+          distance_km: number
+          events: number
+          riders: number
+          rides: number
+          super_randonneurs: number
+        }[]
+      }
       get_distinct_event_seasons: {
         Args: never
         Returns: {

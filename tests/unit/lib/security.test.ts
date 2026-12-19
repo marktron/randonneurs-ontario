@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { buildRegistrationConfirmationEmail, buildResultSubmissionRequestEmail } from '@/lib/email/templates'
+import {
+  buildRegistrationConfirmationEmail,
+  buildResultSubmissionRequestEmail,
+} from '@/lib/email/templates'
 
 describe('Email template HTML escaping', () => {
   const baseData = {

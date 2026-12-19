@@ -159,4 +159,16 @@ describe('sitemap', () => {
 
     expect(riderPage?.lastModified).toBe(updatedAt)
   })
+
+  it('lists no year in review page, even for riders it lists', async () => {
+    vi.mocked(getAllRiders).mockResolvedValue([
+      { slug: 'jane-doe', firstName: 'Jane', lastName: 'Doe', updatedAt: isoDaysFromNow(-1) },
+    ])
+    vi.mocked(getAllChaptersWithYears).mockResolvedValue([])
+
+    const urls = (await sitemap()).map((entry) => entry.url)
+
+    expect(urls).toContain(`${BASE_URL}/riders/jane-doe`)
+    expect(urls.filter((url) => url.includes('/year-in-review'))).toEqual([])
+  })
 })

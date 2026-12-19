@@ -79,6 +79,19 @@ function getColorClasses(title: string): string {
   return colorClassesMap[title as keyof typeof colorClassesMap] || colorClassesMap.default
 }
 
+/**
+ * The award's badge text colour as a class for plain text on a light page
+ * (the year in review awards line), e.g. `text-amber-800` for Super
+ * Randonneur. Taken from the badge classes so the two never drift apart.
+ */
+export function awardTextClass(title: string): string {
+  return (
+    getColorClasses(title)
+      .split(' ')
+      .find((c) => c.startsWith('text-')) ?? 'text-zinc-800'
+  )
+}
+
 function getDescription(award: Award): string {
   return award.description || defaultDescriptions[award.title] || ''
 }
