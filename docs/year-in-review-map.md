@@ -7,13 +7,13 @@ the loader described in `docs/year-in-review.md`.
 
 ## Files
 
-| Path                                       | What it does                                                                                                |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `lib/year-in-review/map.ts`                | `buildSeasonMap(rides, options)`: frame, water, routes, dots, town labels, lake names, legend. Pure.        |
-| `lib/year-in-review/map-geometry.ts`       | Clipping a polygon to a box, length of a line in a box, point in polygon, the label point inside a polygon. |
-| `lib/year-in-review/lakes.ts`              | Lake outlines (Natural Earth, public domain) as encoded polylines.                                          |
-| `lib/year-in-review/colours.ts`            | Map ink per distance class, land, water, shoreline and lake name colours, legend order.                     |
-| `components/year-in-review/season-map.tsx` | `SeasonMap` (map and legend, for the page), `SeasonMapSvg` (map alone), `SeasonMapLegend`.                  |
+| Path                                       | What it does                                                                                                                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/year-in-review/map.ts`                | `buildSeasonMap(rides, options)`: frame, water, routes, dots, town labels, lake names, legend. Pure.                                                                                            |
+| `lib/year-in-review/map-geometry.ts`       | Clipping a polygon to a box, length of a line in a box, point in polygon, the label point inside a polygon.                                                                                     |
+| `lib/year-in-review/lakes.ts`              | Lake outlines (Natural Earth, public domain) as encoded polylines. Lake Michigan and Lake Superior are whole, not clipped to the reference's box; the file's header says how they were rebuilt. |
+| `lib/year-in-review/colours.ts`            | Map ink per distance class, land, water, shoreline and lake name colours, legend order.                                                                                                         |
+| `components/year-in-review/season-map.tsx` | `SeasonMap` (map and legend, for the page), `SeasonMapSvg` (map alone), `SeasonMapLegend`.                                                                                                      |
 
 `buildSeasonMap` is a port of `season_map` in
 `docs/plans/year-in-review-reference/generate.py`, which is the specification
