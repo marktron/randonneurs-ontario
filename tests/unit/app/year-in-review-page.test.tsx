@@ -194,12 +194,12 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(link).toHaveAttribute('download', 'fred-chagnon-2026-season.png')
   })
 
-  it('says on keyboard focus that the share image is for social media', async () => {
+  it('says on keyboard focus that the share image is sized for social media', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
     const link = screen.getByRole('link', { name: 'Download share image' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.focus(link)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/sharing on social media/)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/sized for social media/)
   })
 
   it('offers no postcard for a season with no finished ride', async () => {

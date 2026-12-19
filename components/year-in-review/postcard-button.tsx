@@ -12,8 +12,7 @@ interface PostcardButtonProps {
 }
 
 /** What the tooltip says the image is for. */
-export const SHARE_IMAGE_HINT =
-  'A portrait image of your season, sized for sharing on social media.'
+export const SHARE_IMAGE_HINT = 'An overview of your season, sized for social media.'
 
 /**
  * Downloads the rider's share image (a 1080 x 1350 PNG; "postcard" in the
