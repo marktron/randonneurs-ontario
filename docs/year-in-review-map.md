@@ -78,17 +78,33 @@ below, and the golden test no longer compares them.
 - **Dropping a town label.** If the best spot still overlaps a label, could
   read as another town's, or has more route under it than half the label
   box's width or two roads crossing it upright (twice the box height),
-  whichever is more, the town is left unnamed and its dot stays. These are
-  `AMBIGUOUS_REACH`, `LABEL_DROP_ROUTE_SHARE` and `LABEL_DROP_CROSSINGS` in
-  `map.ts`. In a dense cluster of starts this leaves
-  some dots bare, which reads better than names on top of routes.
+  whichever is more, the town has no spot beside its dot. A start used once
+  is then left unnamed and its dot stays. These are `AMBIGUOUS_REACH`,
+  `LABEL_DROP_ROUTE_SHARE` and `LABEL_DROP_CROSSINGS` in `map.ts`. In a dense
+  cluster of starts this leaves some dots bare, which reads better than names
+  on top of routes.
+- **Moving a town label out of a crowd.** A start used twice or more
+  (`RESCUE_MIN_USES`) that has no spot beside its dot is tried further out
+  instead: the same eight directions at 14, 22 and 32 units (`RESCUE_STEPS`),
+  nearest first, with a leader line back to its dot. It takes the first spot
+  that, with 3 units of air all round, is inside the frame, clear of every
+  label and dot, and has almost no route under it (`RESCUE_ROUTE_LIMIT`). The
+  same is tried for a label that fits beside its dot but has route under more
+  than a quarter of its width (`UNTIDY_ROUTE_SHARE`); with no clean spot it
+  stays where it was. Before this, the most-used start of a dense season
+  could go unnamed while towns at the edge kept their names.
 - **Postcard.** Same rules, larger labels, and at most five town labels.
-- **Lake names.** Placed after town labels. A name tries the largest visible
+- **Order.** Town labels beside their dots are placed first, with no limit
+  on their number, then the lake names around them, then the town labels
+  again in a final pass that keeps 6 units (`LAKE_TOWN_GAP`) from every lake
+  name and may move a label out of a crowd. So a moved label goes around a
+  lake name, never the other way.
+- **Lake names.** Placed after the first pass of town labels. A name tries the largest visible
   piece of its lake first, then smaller pieces. In a piece it takes the spot
   nearest the point farthest from the shore (the reference's label point)
   where its box, with 3 units of open water all round, lies wholly on the
-  water inside the frame, stays 4 units clear of every route and dot, and does
-  not overlap a town label. Spots are tried on a 4 unit grid. When no spot
+  water inside the frame, stays 4 units clear of every route and dot, and
+  6 units clear of every town label. Spots are tried on a 4 unit grid. When no spot
   fits, the lake is drawn without a name.
 
 ## Where it differs from the reference

@@ -190,6 +190,29 @@ const DOT_REACH = 3.5
  */
 const LABEL_DROP_ROUTE_SHARE = 0.5
 const LABEL_DROP_CROSSINGS = 2
+/**
+ * When a town has no acceptable spot beside its dot (a busy cluster of
+ * starts), its label is tried further out on a leader line, at these
+ * distances in SVG units, nearest first. Without this the most-used start of
+ * a dense season went unnamed while quiet towns at the edge kept their names.
+ */
+const RESCUE_STEPS = [14, 22, 32] as const
+/** A rescued label must be this clean: at most this much route, and no dot or label, within the gap around it. */
+const RESCUE_ROUTE_LIMIT = 3
+const RESCUE_GAP = 3
+/**
+ * Only a start used at least this often is worth a leader line. A one-off
+ * start lost in a crowd stays an unnamed dot.
+ */
+const RESCUE_MIN_USES = 2
+/**
+ * A label beside its dot with more route under it than this share of its
+ * width is legible but untidy, so a clean spot further out is preferred
+ * when there is one.
+ */
+const UNTIDY_ROUTE_SHARE = 0.25
+/** Space kept between a lake name and a town label, so the two do not read as one. */
+const LAKE_TOWN_GAP = 6
 
 /**
  * Formats like Python's `f'{v:.Nf}'` for N of 0 or 1: correctly rounded, with
@@ -266,7 +289,13 @@ interface TownSpot {
  * same eight again FAR_SPOT_STEP further out. The first four are the
  * reference's spots, so a label with room keeps the reference position.
  */
-function townSpots(px: number, py: number, tw: number, k: number): TownSpot[] {
+function townSpots(
+  px: number,
+  py: number,
+  tw: number,
+  k: number,
+  steps: readonly number[] = [0, FAR_SPOT_STEP]
+): TownSpot[] {
   /** Text at (x, baseline y); the box spans the cap height and descenders, 2 units wider each side. */
   const spot = (x: number, y: number, anchor: 'start' | 'end', far: boolean): TownSpot => {
     const x0 = anchor === 'start' ? x - 2 : x - tw - 2
@@ -303,7 +332,7 @@ function townSpots(px: number, py: number, tw: number, k: number): TownSpot[] {
       spot(px - 5 - f, py + 3 + 10 * k + f, 'end', far),
     ]
   }
-  return [...ring(0), ...ring(FAR_SPOT_STEP)]
+  return steps.flatMap((f) => ring(f))
 }
 
 /** `[lng, lat]` points of a ride's segments; empty when the ride has no line. */
@@ -380,7 +409,7 @@ export function buildSeasonMap(
     }
   }
   const hits = (b: Box) => lines.reduce((sum, line) => sum + lengthInBox(line, b), 0)
-  const placed: Box[] = []
+  let placed: Box[] = []
   const clash = (b: Box) => placed.some((q) => overlaps(b, q))
 
   // Starts: one dot per distinct start (the rider's chosen start when the ride has one).
@@ -401,65 +430,99 @@ export function buildSeasonMap(
   const uses = new Map<string, number>()
   for (const { ride } of drawn)
     if (ride.startTown) uses.set(ride.startTown, (uses.get(ride.startTown) ?? 0) + 1)
-  const useCount = (name: string | null) => (name ? (uses.get(name) ?? 0) : 0)
-  const townLabels: SeasonMapModel['townLabels'] = []
-  const named = new Set<string>()
+  const timesUsed = (name: string | null) => (name ? (uses.get(name) ?? 0) : 0)
   const k = opts.labelSize / 11
-  for (const s of [...starts].sort((a, b) => useCount(b.name) - useCount(a.name))) {
-    if (!s.name || named.has(s.name)) continue
-    if (opts.maxLabels !== null && townLabels.length >= opts.maxLabels) break
-    const px = fx(s.x)
-    const py = fy(s.y)
-    const own = { x: px, y: py }
-    const tw = [...s.name].length * TOWN_CHAR_WIDTH * k
-    let best: { score: number; route: number; misleads: boolean; spot: TownSpot } | null = null
-    for (const spot of townSpots(px, py, tw, k)) {
-      const b = spot.box
-      if (b.x0 < 3 || b.x1 > W - 3 || b.y0 < 3 || b.y1 > H - 3) continue
-      if (boxReachesDot(b, own)) continue
-      const route = hits(b)
-      const [tx, ty] = spot.tip
-      const reach = Math.hypot(tx - px, ty - py)
-      const misleads = dots.some(
-        (d, i) =>
-          starts[i].name !== s.name && Math.hypot(tx - d.x, ty - d.y) < reach * AMBIGUOUS_REACH
-      )
-      const score =
-        route +
-        dotsUnder(b) * DOT_COST +
-        (misleads ? WRONG_DOT_COST : 0) +
-        (spot.far ? FAR_SPOT_COST : 0) +
-        (clash(b) ? CLASH : 0)
-      if (!best || score < best.score) best = { score, route, misleads, spot }
+  const byUse = [...starts].sort((a, b) => timesUsed(b.name) - timesUsed(a.name))
+  /**
+   * Places town labels into `placed`, most-used start first. `rescue` lets a
+   * town with no acceptable spot beside its dot try further out on a leader.
+   */
+  const placeTowns = (rescue: boolean, cap: number | null): SeasonMapModel['townLabels'] => {
+    const townLabels: SeasonMapModel['townLabels'] = []
+    const named = new Set<string>()
+    for (const s of byUse) {
+      if (!s.name || named.has(s.name)) continue
+      if (cap !== null && townLabels.length >= cap) break
+      const px = fx(s.x)
+      const py = fy(s.y)
+      const own = { x: px, y: py }
+      const tw = [...s.name].length * TOWN_CHAR_WIDTH * k
+      let best: { score: number; route: number; misleads: boolean; spot: TownSpot } | null = null
+      for (const spot of townSpots(px, py, tw, k)) {
+        const b = spot.box
+        if (b.x0 < 3 || b.x1 > W - 3 || b.y0 < 3 || b.y1 > H - 3) continue
+        if (boxReachesDot(b, own)) continue
+        const route = hits(b)
+        const [tx, ty] = spot.tip
+        const reach = Math.hypot(tx - px, ty - py)
+        const misleads = dots.some(
+          (d, i) =>
+            starts[i].name !== s.name && Math.hypot(tx - d.x, ty - d.y) < reach * AMBIGUOUS_REACH
+        )
+        const score =
+          route +
+          dotsUnder(b) * DOT_COST +
+          (misleads ? WRONG_DOT_COST : 0) +
+          (spot.far ? FAR_SPOT_COST : 0) +
+          (clash(b) ? CLASH : 0)
+        if (!best || score < best.score) best = { score, route, misleads, spot }
+      }
+      // Even the best spot beside the dot may clash, hide too much route or
+      // point at another town's dot.
+      const acceptable = (c: NonNullable<typeof best>) => {
+        const box = c.spot.box
+        const tolerated = Math.max(
+          LABEL_DROP_ROUTE_SHARE * (box.x1 - box.x0),
+          LABEL_DROP_CROSSINGS * (box.y1 - box.y0)
+        )
+        return c.score < CLASH && c.route <= tolerated && !c.misleads
+      }
+      const near = best && acceptable(best) ? best : null
+      const untidy =
+        near !== null && near.route > UNTIDY_ROUTE_SHARE * (near.spot.box.x1 - near.spot.box.x0)
+      best = near
+      if (rescue && (!near || untidy) && timesUsed(s.name) >= RESCUE_MIN_USES) {
+        // Try further out, on a leader line that says whose name it is. The
+        // first clean spot wins. With none, an untidy label stays beside its
+        // dot, and a town with no spot at all goes unnamed.
+        for (const spot of townSpots(px, py, tw, k, RESCUE_STEPS)) {
+          const air = grow(spot.box, RESCUE_GAP)
+          if (air.x0 < 3 || air.x1 > W - 3 || air.y0 < 3 || air.y1 > H - 3) continue
+          if (clash(air)) continue
+          if (dots.some((d) => boxReachesDot(air, d))) continue
+          if (hits(air) > RESCUE_ROUTE_LIMIT) continue
+          best = { score: 0, route: hits(spot.box), misleads: false, spot }
+          break
+        }
+      }
+      if (!best) continue
+      const b = best.spot.box
+      named.add(s.name)
+      placed.push(b)
+      const onWater = isWater(ix((b.x0 + b.x1) / 2), iy((b.y0 + b.y1) / 2))
+      townLabels.push({
+        text: s.name,
+        x: round1(best.spot.x),
+        y: round1(best.spot.y),
+        anchor: best.spot.anchor,
+        halo: onWater ? 'water' : 'land',
+        leader: best.spot.far
+          ? {
+              x1: round1(px),
+              y1: round1(py),
+              x2: round1(best.spot.tip[0]),
+              y2: round1(best.spot.tip[1]),
+            }
+          : null,
+      })
     }
-    if (!best || best.score >= CLASH) continue
-    const b = best.spot.box
-    // Even the best spot hides too much route or points at another town's
-    // dot: keep the dot, leave it unnamed.
-    const tolerated = Math.max(
-      LABEL_DROP_ROUTE_SHARE * (b.x1 - b.x0),
-      LABEL_DROP_CROSSINGS * (b.y1 - b.y0)
-    )
-    if (best.route > tolerated || best.misleads) continue
-    named.add(s.name)
-    placed.push(b)
-    const onWater = isWater(ix((b.x0 + b.x1) / 2), iy((b.y0 + b.y1) / 2))
-    townLabels.push({
-      text: s.name,
-      x: round1(best.spot.x),
-      y: round1(best.spot.y),
-      anchor: best.spot.anchor,
-      halo: onWater ? 'water' : 'land',
-      leader: best.spot.far
-        ? {
-            x1: round1(px),
-            y1: round1(py),
-            x2: round1(best.spot.tip[0]),
-            y2: round1(best.spot.tip[1]),
-          }
-        : null,
-    })
+    return townLabels
   }
+
+  // First pass: every town that fits beside its dot, so the lake names can
+  // keep clear of them.
+  placeTowns(false, null)
+  const townBoxes = placed.length
 
   /**
    * Where a lake name goes in one visible piece of water: the spot nearest the
@@ -487,7 +550,7 @@ export function buildSeasonMap(
       if (!pointInPolygon(x, y, rings)) continue
       const shore = grow(box, LAKE_SHORE_GAP)
       if (rings.some((ring) => lineTouchesBox(ring, shore))) continue
-      if (clash(box)) continue
+      if (clash(grow(box, LAKE_TOWN_GAP))) continue
       const clear = grow(box, LAKE_ROUTE_GAP)
       if (dotsUnder(clear) > 0) continue
       if (lines.some((line) => lineTouchesBox(line, clear))) continue
@@ -496,7 +559,7 @@ export function buildSeasonMap(
     return null
   }
 
-  // Water, then lake names. Town labels pick first: a start's name matters more than a lake's.
+  // Water, then lake names. Towns beside their dots picked first: a start's name matters more than a lake's.
   const water: SeasonMapModel['water'] = []
   const lakeLabels: SeasonMapModel['lakeLabels'] = []
   for (const lake of LAKES) {
@@ -520,6 +583,11 @@ export function buildSeasonMap(
       break
     }
   }
+
+  // Final pass, around the lake names. The towns beside their dots land
+  // where they did before; the ones with no room there now go further out.
+  placed = placed.slice(townBoxes).map((b) => grow(b, LAKE_TOWN_GAP))
+  const townLabels = placeTowns(true, opts.maxLabels)
 
   const present = new Set(rides.map((r) => r.cls))
   const legend = LEGEND_CLASSES.map((l) => l.cls).filter((cls) => present.has(cls))

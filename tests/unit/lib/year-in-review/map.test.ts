@@ -292,11 +292,12 @@ describe('buildSeasonMap: starts and town labels', () => {
     expect(led.length).toBeGreaterThan(0)
     for (const t of led) {
       const { x1, y1, x2, y2 } = t.leader!
-      // Starts on a dot and is short: the outer ring is one step out.
+      // Starts on a dot. The outer ring is one step out; a label with no
+      // room there sits at most 32 units further out (a diagonal is longer).
       expect(model.dots.some((d) => Math.hypot(d.x - x1, d.y - y1) < 0.2)).toBe(true)
       const length = Math.hypot(x2 - x1, y2 - y1)
       expect(length).toBeGreaterThan(6)
-      expect(length).toBeLessThan(20)
+      expect(length).toBeLessThan(56)
     }
   })
 
@@ -358,6 +359,88 @@ describe('buildSeasonMap: starts and town labels', () => {
       expect(model.dots).toHaveLength(2)
       expect(model.townLabels.map((t) => t.text)).toEqual(['Clear'])
     }
+  })
+
+  describe('a start with no room beside its dot', () => {
+    // A small knot of route around the start: every spot beside the dot has
+    // route under it, and there is open ground a little further out.
+    const knot: LatLng[][] = [[]]
+    for (let i = 0; i <= 8; i++) {
+      const y = INLAND.lat - 0.02 + i * 0.005
+      const xs = [INLAND.lng - 0.03, INLAND.lng + 0.03]
+      if (i % 2) xs.reverse()
+      knot[0].push(p(xs[0], y), p(xs[1], y))
+    }
+    const busy = (id: number) =>
+      ride({
+        resultId: `knot-${id}`,
+        routeId: 'knot',
+        startTown: 'Tangle',
+        line: knot,
+        start: p(INLAND.lng, INLAND.lat),
+      })
+    const other = ride({
+      startTown: 'Clear',
+      line: [[p(-80.0, 43.8), p(-80.0, 43.7), p(-80.0, 43.8)]],
+    })
+
+    it('names it further out on a leader, clear of the routes, when it was used twice', () => {
+      const model = buildSeasonMap([busy(1), busy(2), other])
+      const label = model.townLabels.find((t) => t.text === 'Tangle')!
+      expect(label).toBeDefined()
+      expect(label.leader).not.toBeNull()
+      const [dot] = model.dots
+      expect(Math.hypot(label.leader!.x1 - dot.x, label.leader!.y1 - dot.y)).toBeLessThan(0.2)
+      expect(routeUnder(model, townLabelBox(label))).toBe(0)
+      for (const d of model.dots) expect(dotDistance(townLabelBox(label), d)).toBeGreaterThan(3)
+    })
+
+    it('names the most-used start first, so a label limit never drops it', () => {
+      const model = buildSeasonMap([other, busy(1), busy(2)], { maxLabels: 1 })
+      expect(model.townLabels.map((t) => t.text)).toEqual(['Tangle'])
+    })
+
+    it('never gives a one-off start a leader that long', () => {
+      const model = buildSeasonMap([busy(1), other])
+      const label = model.townLabels.find((t) => t.text === 'Tangle')
+      // Beside its dot or not at all.
+      if (label?.leader) {
+        const { x1, y1, x2, y2 } = label.leader
+        expect(Math.hypot(x2 - x1, y2 - y1)).toBeLessThan(20)
+      }
+    })
+  })
+
+  it('keeps a gap between a lake name and a town label', () => {
+    // On Tiago's postcard "Toronto" sat on the line above "Lake Ontario".
+    const box = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 })
+    let pairs = 0
+    for (const slug of ['fred-chagnon', 'tiago-varella-cid'] as const)
+      for (const options of [PAGE_MAP_OPTIONS, POSTCARD_MAP_OPTIONS]) {
+        const model = buildSeasonMap(fixtureRides(slug), options)
+        const k = options.labelSize / 11
+        for (const t of model.townLabels) {
+          const tw = t.text.length * 6 * k
+          const x0 =
+            t.anchor === 'start' ? t.x - 2 : t.anchor === 'end' ? t.x - tw - 2 : t.x - tw / 2
+          const town = box(
+            x0,
+            t.y - 11 * k,
+            x0 + (t.anchor === 'middle' ? tw : tw + 4),
+            t.y + 2 * k
+          )
+          for (const l of model.lakeLabels) {
+            const lw = l.text.length * 7.6
+            const lake = box(l.x - lw / 2, l.y - 11, l.x + lw / 2, l.y + 4)
+            const dx = Math.max(lake.x0 - town.x1, town.x0 - lake.x1, 0)
+            const dy = Math.max(lake.y0 - town.y1, town.y0 - lake.y1, 0)
+            // Six units, less the rounding of the drawn positions.
+            expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(5.5)
+            pairs++
+          }
+        }
+      }
+    expect(pairs).toBeGreaterThan(0)
   })
 
   it("leaves a start unnamed when its only clear spots would read as another town's", () => {
