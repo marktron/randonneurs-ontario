@@ -42,6 +42,14 @@ export const TYPE = {
   meta: 'm-0 font-sans text-[9pt] leading-[10.5pt] font-normal text-muted-foreground tabular-nums',
 } as const
 
+/**
+ * Screen-only headings outside the sheet, the sheet's width: the page title
+ * and the heading over each of its two parts (the club, the rider).
+ */
+export const SCREEN_WIDTH = 'mx-auto w-full px-5 sheet:w-[816px] sheet:px-0'
+export const SCREEN_TITLE = `m-0 font-serif text-[24pt] leading-[1.1] font-normal tracking-[-0.02em] ${INK} sheet:text-[30pt]`
+export const SCREEN_SECTION_HEADING = `m-0 font-serif text-[16pt] leading-[20pt] font-normal tracking-[-0.01em] ${INK}`
+
 /** Secondary body size, for text drawn inside SVG (the timeline). */
 export const META_SIZE_PT = 9
 

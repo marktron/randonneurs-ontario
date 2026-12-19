@@ -12,10 +12,17 @@ import { cache } from 'react'
 import { ClubSeasonPanel } from '@/components/year-in-review/club-season-panel'
 import { PostcardButton } from '@/components/year-in-review/postcard-button'
 import { PrintButton } from '@/components/year-in-review/print-button'
+import {
+  SCREEN_SECTION_HEADING,
+  SCREEN_TITLE,
+  SCREEN_WIDTH,
+  TYPE,
+} from '@/components/year-in-review/typography'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
 import { reviewForKey } from '@/lib/year-in-review/access'
 import { getClubNote } from '@/lib/year-in-review/club-note'
 import { getClubSeasonTotals } from '@/lib/year-in-review/club-totals'
+import { cn } from '@/lib/utils'
 import { postcardFileName } from '@/lib/year-in-review/postcard'
 
 // Per request: the page is gated by its link key and must never be cached.
@@ -64,12 +71,28 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
 
   return (
     <main className="min-h-screen bg-neutral-100 px-0 pb-10 sheet:px-6 print:min-h-0 print:bg-white print:p-0!">
-      <div className="mx-auto flex w-full items-center justify-end gap-3 px-5 py-4 sheet:w-[816px] sheet:px-0 print:hidden">
-        {postcard && <PostcardButton {...postcard} />}
-        <PrintButton />
-      </div>
-      <ClubSeasonPanel year={review.year} note={getClubNote(review.year)} totals={club} />
-      <YearInReviewSheet review={review} />
+      <header className={cn(SCREEN_WIDTH, 'pt-8 pb-8 sheet:pt-12 sheet:pb-10 print:hidden')}>
+        <p className={TYPE.heading}>Randonneurs Ontario</p>
+        <h1 className={cn(SCREEN_TITLE, 'mt-[4pt]')}>{review.year} Season in Review</h1>
+      </header>
+      <ClubSeasonPanel note={getClubNote(review.year)} totals={club} />
+      <section aria-labelledby="rider-season-heading" className="mt-10 sheet:mt-12 print:mt-0!">
+        <div
+          className={cn(
+            SCREEN_WIDTH,
+            'flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-3 print:hidden'
+          )}
+        >
+          <h2 id="rider-season-heading" className={SCREEN_SECTION_HEADING}>
+            Your season
+          </h2>
+          <div className="flex items-center gap-3">
+            {postcard && <PostcardButton {...postcard} />}
+            <PrintButton />
+          </div>
+        </div>
+        <YearInReviewSheet review={review} />
+      </section>
     </main>
   )
 }

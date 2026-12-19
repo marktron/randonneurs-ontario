@@ -204,10 +204,25 @@ layout, so the screen is a preview of the print.
   nothing is wider than the page. The root layout adds no visible chrome, so
   only the toolbar needs hiding.
 
+## Screen layout around the sheet
+
+On screen the page reads top to bottom as below. Everything outside the sheet
+is hidden in print, so the printed page is the sheet alone.
+
+1. **Page title**: "Randonneurs Ontario" over "<year> Season in Review" (the
+   page's `h1`).
+2. **The club** (`h2`), then the club panel.
+3. **Your season** (`h2`) with the "Download postcard" and "Print" buttons on
+   the same row, then the sheet.
+
+The sheet keeps its own `h1` (the rider's name) because it is the whole
+document when printed. The heading styles are `SCREEN_TITLE` and
+`SCREEN_SECTION_HEADING` in `components/year-in-review/typography.ts`.
+
 ## Club panel
 
 Above the sheet, on screen only, the page shows a white panel the sheet's
-width headed "The club in <year>". It holds a short written note and the
+width under the heading "The club". It holds a short written note and the
 club's season in five figures. It is hidden in print and is not on the
 postcard. On the sheet's width the note sits left and the figures right; on a
 phone the note comes first.

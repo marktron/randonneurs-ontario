@@ -139,7 +139,7 @@ describe('/year-in-review/[year]/[slug] access', () => {
     })
     await renderPage('2026', 'fred-chagnon', goodKey())
     expect(mockClub).toHaveBeenCalledWith(2026)
-    const strip = screen.getByRole('region', { name: 'The club in 2026' })
+    const strip = screen.getByRole('region', { name: 'The club' })
     const sheet = screen.getByRole('article')
     expect(strip.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -148,19 +148,42 @@ describe('/year-in-review/[year]/[slug] access', () => {
     mockNote.mockReturnValue('A wet spring and a long autumn.')
     await renderPage('2026', 'fred-chagnon', goodKey())
     expect(mockNote).toHaveBeenCalledWith(2026)
-    const panel = screen.getByRole('region', { name: 'The club in 2026' })
+    const panel = screen.getByRole('region', { name: 'The club' })
     expect(panel).toHaveTextContent('A wet spring and a long autumn.')
   })
 
   it('shows no club panel with neither totals nor a note', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
-    expect(screen.queryByText(/The club in/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'The club' })).not.toBeInTheDocument()
   })
 
   it('never loads club totals or the note without a valid key', async () => {
     await expect(renderPage('2026', 'fred-chagnon', 'nope')).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockClub).not.toHaveBeenCalled()
     expect(mockNote).not.toHaveBeenCalled()
+  })
+
+  it('titles the page, then heads the rider part with the buttons beside it', async () => {
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    const title = screen.getByRole('heading', { level: 1, name: '2026 Season in Review' })
+    expect(title.closest('header')).toHaveClass('print:hidden')
+    const part = screen.getByRole('region', { name: 'Your season' })
+    const heading = screen.getByRole('heading', { level: 2, name: 'Your season' })
+    const print = screen.getByRole('button', { name: 'Print' })
+    // Heading and buttons share one screen-only row, above the sheet.
+    expect(heading.parentElement).toContainElement(print)
+    expect(heading.parentElement).toHaveClass('print:hidden')
+    const sheet = screen.getByRole('article')
+    expect(part).toContainElement(sheet)
+    expect(print.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('puts the buttons below the club panel', async () => {
+    mockNote.mockReturnValue('A note.')
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    const club = screen.getByRole('region', { name: 'The club' })
+    const print = screen.getByRole('button', { name: 'Print' })
+    expect(club.compareDocumentPosition(print) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('links to the postcard with the same key, as a download', async () => {

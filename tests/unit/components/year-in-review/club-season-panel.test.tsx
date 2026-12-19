@@ -11,8 +11,8 @@ const value = (label: string) =>
 
 describe('ClubSeasonPanel', () => {
   it('names the season and pairs each figure with its label', () => {
-    render(<ClubSeasonPanel year={2025} note={null} totals={totals} />)
-    expect(screen.getByRole('heading', { name: 'The club in 2025' })).toBeInTheDocument()
+    render(<ClubSeasonPanel note={null} totals={totals} />)
+    expect(screen.getByRole('heading', { name: 'The club' })).toBeInTheDocument()
     expect(value('Ridden by the club')).toBe('188,732km')
     expect(value('Riders')).toBe('173')
     expect(value('Rides')).toBe('589')
@@ -21,19 +21,15 @@ describe('ClubSeasonPanel', () => {
   })
 
   it('is left out of the printed page', () => {
-    render(<ClubSeasonPanel year={2025} note="A note." totals={totals} />)
-    expect(screen.getByRole('region', { name: 'The club in 2025' })).toHaveClass('print:hidden')
+    render(<ClubSeasonPanel note="A note." totals={totals} />)
+    expect(screen.getByRole('region', { name: 'The club' })).toHaveClass('print:hidden')
   })
 
   it('renders the note as paragraphs with bold, italics and links', () => {
     render(
-      <ClubSeasonPanel
-        year={2025}
-        note={'A **wet** _spring_.\n\nSee the [results](/results).'}
-        totals={null}
-      />
+      <ClubSeasonPanel note={'A **wet** _spring_.\n\nSee the [results](/results).'} totals={null} />
     )
-    const panel = screen.getByRole('region', { name: 'The club in 2025' })
+    const panel = screen.getByRole('region', { name: 'The club' })
     expect(panel.querySelectorAll('p')).toHaveLength(2)
     expect(panel.querySelector('strong')).toHaveTextContent('wet')
     expect(panel.querySelector('em')).toHaveTextContent('spring')
@@ -44,19 +40,18 @@ describe('ClubSeasonPanel', () => {
   it('keeps the words of a heading, list or image but not the element', () => {
     render(
       <ClubSeasonPanel
-        year={2025}
         note={'# Big news\n\n- one\n\n![alt](/x.png)\n\n<script>bad()</script>'}
         totals={null}
       />
     )
-    const panel = screen.getByRole('region', { name: 'The club in 2025' })
+    const panel = screen.getByRole('region', { name: 'The club' })
     expect(panel.querySelectorAll('h1, ul, li, img, script')).toHaveLength(0)
     expect(screen.getAllByRole('heading')).toHaveLength(1)
     expect(panel).toHaveTextContent('Big news')
   })
 
   it('renders nothing with neither a note nor totals', () => {
-    const { container } = render(<ClubSeasonPanel year={2025} note={null} totals={null} />)
+    const { container } = render(<ClubSeasonPanel note={null} totals={null} />)
     expect(container).toBeEmptyDOMElement()
   })
 })
