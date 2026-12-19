@@ -108,7 +108,7 @@ Started supabase local development setup.
   S3 Storage URL: http://127.0.0.1:54321/storage/v1/s3
           DB URL: postgresql://postgres:...@127.0.0.1:54322/postgres
       Studio URL: http://127.0.0.1:54323
-    Inbucket URL: http://127.0.0.1:54324
+     Mailpit URL: http://127.0.0.1:54324
       JWT secret: super-secret-jwt-token-with-at-least-32-characters-long
         anon key: eyJhbGc...
 service_role key: eyJhbGc...
@@ -176,7 +176,7 @@ Now you can log in at `/admin/login` with those credentials.
 | [localhost:3000](http://localhost:3000)             | Main website                     |
 | [localhost:3000/admin](http://localhost:3000/admin) | Admin dashboard                  |
 | [localhost:54323](http://127.0.0.1:54323)           | Supabase Studio (database admin) |
-| [localhost:54324](http://127.0.0.1:54324)           | Inbucket (local email testing)   |
+| [localhost:54324](http://127.0.0.1:54324)           | Mailpit (local email testing)    |
 
 ## Dev-Only Data Attributes
 
@@ -269,7 +269,7 @@ Run `npx supabase db reset` to apply migrations and seed data.
 Regenerate types after schema changes:
 
 ```bash
-npx supabase gen types typescript --local > types/supabase.ts
+npx supabase gen types typescript > types/supabase.ts
 ```
 
 ## Next Steps

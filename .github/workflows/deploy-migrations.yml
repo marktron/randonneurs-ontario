@@ -58,29 +58,34 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
+      # setup-cli@v1 is legacy; @v3 installs the CLI from npm. The explicit
+      # version keeps the pin visible here, not inferred from the lockfile.
+      - uses: supabase/setup-cli@v3
         with:
           # Match the `supabase` devDependency in package.json, i.e. what
           # `npx supabase db push` runs locally. Bump together with the
           # devDependency and the ci.yml pin; tests/unit/workflows checks all
           # three agree.
-          version: 2.122.0
+          version: 3.6.0
 
       # GitHub runners have no IPv6, and without a link the CLI dials the
       # database host directly, which resolves to IPv6 only (both deploy runs
       # on 2026-10-06 failed with "IPv6 is not supported on your current
-      # network"). Linking first makes the CLI use the IPv4 pooler.
+      # network"). Linking first makes the CLI use the IPv4 pooler. CLI v3
+      # ignores `link --password`; the push steps read SUPABASE_DB_PASSWORD
+      # from the job env.
       - name: Link project
-        run: >-
-          supabase link
-          --project-ref "$SUPABASE_PROJECT_REF"
-          --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+
+      # CLI v3 targets the local stack unless --remote is passed, so a bare
+      # `db push` here would fail to connect instead of reaching production.
+      # The dry run lists what is pending and proves the connection before
+      # anything is applied.
+      - name: List pending migrations
+        run: supabase db push --dry-run --remote
 
       # Only migrations absent from the remote history table are applied, so
-      # re-running on an already-current database is a no-op.
+      # re-running on an already-current database is a no-op. v3 refuses to
+      # change a hosted project unattended without --yes.
       - name: Push migrations to production
-        run: >-
-          supabase db push
-          --project-ref "$SUPABASE_PROJECT_REF"
-          --password "$SUPABASE_DB_PASSWORD"
-          --yes
+        run: supabase db push --yes --remote

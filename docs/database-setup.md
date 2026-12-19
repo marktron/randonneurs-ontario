@@ -228,11 +228,11 @@ If needed, re-run via:
 gh workflow run deploy-migrations.yml
 ```
 
-Or push locally with the direct commands (note that the workflow links first because GitHub runners lack IPv6):
+Or push locally with the direct commands (note that the workflow links first because GitHub runners lack IPv6). Since CLI v3, `db push` targets the local stack unless you pass `--remote`, and it asks for confirmation before changing the hosted project:
 
 ```bash
 npx supabase link --project-ref <project-ref>
-npx supabase db push
+npx supabase db push --remote
 ```
 
 ### Cron triggers
@@ -288,5 +288,5 @@ The jobs exist in local databases too, but no Vault secrets are set there, so th
 ### Generate TypeScript types
 
 ```bash
-npx supabase gen types typescript --local > types/database.ts
+npx supabase gen types typescript > types/database.ts
 ```

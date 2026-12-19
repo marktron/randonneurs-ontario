@@ -337,7 +337,7 @@ npx supabase db reset
 4. Regenerate types:
 
 ```bash
-npx supabase gen types typescript --local > types/supabase.ts
+npx supabase gen types typescript > types/supabase.ts
 ```
 
 ### Adding an Email Template

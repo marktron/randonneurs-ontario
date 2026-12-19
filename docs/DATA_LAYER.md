@@ -619,7 +619,7 @@ The endpoint validates tags against the known list above and returns `400` for u
 Database types are generated from the schema:
 
 ```bash
-npx supabase gen types typescript --local > types/supabase.ts
+npx supabase gen types typescript > types/supabase.ts
 ```
 
 Use these types in your code:

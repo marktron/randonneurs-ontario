@@ -40,11 +40,29 @@ describe('deploy-migrations.yml', () => {
     expect(ciContent).toMatch(pin)
   })
 
-  it('push step invokes supabase db push with --project-ref, --password, and --yes', () => {
-    expect(workflowContent).toMatch(/supabase db push/)
-    expect(workflowContent).toMatch(/--project-ref/)
-    expect(workflowContent).toMatch(/--password/)
-    expect(workflowContent).toMatch(/--yes/)
+  it('push step targets the remote project and confirms with --yes', () => {
+    // CLI v3 pushes to the local stack unless --remote is passed, and refuses
+    // to change a hosted project unattended without --yes.
+    expect(workflowContent).toMatch(/supabase db push --yes --remote/)
+  })
+
+  it('every db push passes --remote', () => {
+    const pushes = workflowContent.match(/^\s+run: supabase db push.*$/gm) ?? []
+    expect(pushes.length).toBeGreaterThan(0)
+    for (const push of pushes) expect(push).toMatch(/--remote/)
+  })
+
+  it('links before pushing, without the --password flag v3 ignores', () => {
+    const link = workflowContent.indexOf('run: supabase link --project-ref')
+    const push = workflowContent.indexOf('run: supabase db push')
+    expect(link).toBeGreaterThan(-1)
+    expect(push).toBeGreaterThan(link)
+    // Comments may mention the flag; no command may pass it.
+    const commands = workflowContent
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+    expect(commands).not.toMatch(/--password/)
   })
 
   it('permissions is exactly { contents: read }', () => {
