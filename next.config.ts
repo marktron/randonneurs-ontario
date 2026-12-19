@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
       static: 30,
     },
   },
+  // The year in review page reads its club note from disk on each request,
+  // so the Markdown files must ship with that function.
+  outputFileTracingIncludes: {
+    '/year-in-review/*/*': ['./content/year-in-review/**/*'],
+  },
   redirects: async () => [
     {
       // register.randonneursontario.ca predates the site handling more than

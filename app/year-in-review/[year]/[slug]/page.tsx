@@ -9,11 +9,12 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
-import { ClubSeasonStrip } from '@/components/year-in-review/club-season-strip'
+import { ClubSeasonPanel } from '@/components/year-in-review/club-season-panel'
 import { PostcardButton } from '@/components/year-in-review/postcard-button'
 import { PrintButton } from '@/components/year-in-review/print-button'
 import { YearInReviewSheet } from '@/components/year-in-review/year-in-review-sheet'
 import { reviewForKey } from '@/lib/year-in-review/access'
+import { getClubNote } from '@/lib/year-in-review/club-note'
 import { getClubSeasonTotals } from '@/lib/year-in-review/club-totals'
 import { postcardFileName } from '@/lib/year-in-review/postcard'
 
@@ -67,7 +68,7 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
         {postcard && <PostcardButton {...postcard} />}
         <PrintButton />
       </div>
-      {club && <ClubSeasonStrip year={review.year} totals={club} />}
+      <ClubSeasonPanel year={review.year} note={getClubNote(review.year)} totals={club} />
       <YearInReviewSheet review={review} />
     </main>
   )

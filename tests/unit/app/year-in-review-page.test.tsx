@@ -9,12 +9,16 @@ import { fixtureSeasonReview } from '@/tests/fixtures/year-in-review'
 
 const mockLoad = vi.fn()
 const mockClub = vi.fn()
+const mockNote = vi.fn()
 
 vi.mock('@/lib/year-in-review/load', () => ({
   loadSeasonReview: (slug: string, year: number) => mockLoad(slug, year),
 }))
 vi.mock('@/lib/year-in-review/club-totals', () => ({
   getClubSeasonTotals: (year: number) => mockClub(year),
+}))
+vi.mock('@/lib/year-in-review/club-note', () => ({
+  getClubNote: (year: number) => mockNote(year),
 }))
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
@@ -62,6 +66,8 @@ describe('/year-in-review/[year]/[slug] access', () => {
     mockLoad.mockResolvedValue(fredReview)
     mockClub.mockReset()
     mockClub.mockResolvedValue(null)
+    mockNote.mockReset()
+    mockNote.mockReturnValue(null)
   })
 
   const goodKey = () => signYearInReview('fred-chagnon', 2026)
@@ -123,7 +129,7 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
   })
 
-  it('shows the club strip above the sheet when the season has club totals', async () => {
+  it('shows the club panel above the sheet when the season has club totals', async () => {
     mockClub.mockResolvedValue({
       distanceKm: 188732,
       riders: 173,
@@ -138,14 +144,23 @@ describe('/year-in-review/[year]/[slug] access', () => {
     expect(strip.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows no club strip when the totals are unavailable', async () => {
+  it("shows the season's note when there are no totals", async () => {
+    mockNote.mockReturnValue('A wet spring and a long autumn.')
+    await renderPage('2026', 'fred-chagnon', goodKey())
+    expect(mockNote).toHaveBeenCalledWith(2026)
+    const panel = screen.getByRole('region', { name: 'The club in 2026' })
+    expect(panel).toHaveTextContent('A wet spring and a long autumn.')
+  })
+
+  it('shows no club panel with neither totals nor a note', async () => {
     await renderPage('2026', 'fred-chagnon', goodKey())
     expect(screen.queryByText(/The club in/)).not.toBeInTheDocument()
   })
 
-  it('never loads club totals without a valid key', async () => {
+  it('never loads club totals or the note without a valid key', async () => {
     await expect(renderPage('2026', 'fred-chagnon', 'nope')).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockClub).not.toHaveBeenCalled()
+    expect(mockNote).not.toHaveBeenCalled()
   })
 
   it('links to the postcard with the same key, as a download', async () => {
@@ -170,6 +185,8 @@ describe('/year-in-review/[year]/[slug] metadata', () => {
     mockLoad.mockResolvedValue(fredReview)
     mockClub.mockReset()
     mockClub.mockResolvedValue(null)
+    mockNote.mockReset()
+    mockNote.mockReturnValue(null)
   })
 
   it('titles the page with the rider and season, keeps it out of search and drops the referrer', async () => {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { getTestSupabase, checked } from './helpers/supabase'
 import { TORONTO_CHAPTER_ID } from './registration/helpers'
 
-// get_season_club_totals feeds the club strip above a rider's year in review
+// get_season_club_totals feeds the club panel above a rider's year in review
 // page. One row per season:
 //   - distance and rides come from finished results only, of that season only
 //   - riders are distinct

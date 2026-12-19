@@ -204,29 +204,49 @@ layout, so the screen is a preview of the print.
   nothing is wider than the page. The root layout adds no visible chrome, so
   only the toolbar needs hiding.
 
-## Club strip
+## Club panel
 
-Above the sheet, on screen only, the page shows the club's season in five
-figures under the heading "The club in <year>". It is hidden in print and is
-not on the postcard.
+Above the sheet, on screen only, the page shows a white panel the sheet's
+width headed "The club in <year>". It holds a short written note and the
+club's season in five figures. It is hidden in print and is not on the
+postcard. On the sheet's width the note sits left and the figures right; on a
+phone the note comes first.
 
-| Figure            | Definition                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Distance          | Sum of `results.distance_km` over finished results of the season.                                                                        |
-| Riders            | Distinct riders with a finished result. Hidden riders are counted.                                                                       |
-| Rides             | Finished results.                                                                                                                        |
-| Events            | Events with at least one finished result, without permanents and without the "other" chapter (events the club did not run, such as PBP). |
-| Super Randonneurs | Super Randonneur rows in `rider_awards` for the season. A rider with two counts twice.                                                   |
+### The note
+
+- One Markdown file per season: `content/year-in-review/<year>.md`. The same
+  text shows for every rider. `getClubNote` in
+  `lib/year-in-review/club-note.ts` reads it on each request.
+- Keep it to about 80 words. Nothing enforces this; a longer note pushes the
+  rider's own sheet down the screen.
+- Paragraphs, bold, italics and links are rendered. Headings, lists, images
+  and HTML are not: their words are kept as plain text.
+- `draft: true` in the frontmatter shows the note in development and hides it
+  in production. The 2026 file ships as a draft placeholder: write the text
+  and remove that line before sending the email.
+- No file, or an empty one, means the panel shows figures only.
+- `outputFileTracingIncludes` in `next.config.ts` ships the files with the
+  page's function.
+
+### The figures
+
+| Figure             | Definition                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Ridden by the club | Sum of `results.distance_km` over finished results of the season. Set large, as the rider's own total is.                                |
+| Riders             | Distinct riders with a finished result. Hidden riders are counted.                                                                       |
+| Rides              | Finished results.                                                                                                                        |
+| Events             | Events with at least one finished result, without permanents and without the "other" chapter (events the club did not run, such as PBP). |
+| Super Randonneurs  | Super Randonneur rows in `rider_awards` for the season. A rider with two counts twice.                                                   |
 
 - The numbers come from the database function `get_season_club_totals(p_season)`
   (migration `20261217120000_season_club_totals.sql`), read by
-  `getClubSeasonTotals` in `lib/year-in-review/club-totals.ts` and drawn by
-  `components/year-in-review/club-season-strip.tsx`.
+  `getClubSeasonTotals` in `lib/year-in-review/club-totals.ts`. The panel is
+  `components/year-in-review/club-season-panel.tsx`.
 - The totals are the same for every rider, so they are cached for an hour
   under the tag `year-in-review-club`.
-- If the query fails, or the season has no finished ride, the strip is left
-  out and the rider's page still renders.
-- The totals are only loaded after the link key has been checked.
+- If the query fails, or the season has no finished ride, the figures are left
+  out. The note still shows, and with neither there is no panel.
+- Nothing is loaded until the link key has been checked.
 
 ## Postcard
 

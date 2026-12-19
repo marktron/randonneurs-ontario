@@ -3,7 +3,7 @@
  * (on screen only). The same for every rider, so cached for an hour.
  *
  * Definitions live with the database function `get_season_club_totals`.
- * A failed query returns null and the page shows no club strip: the rider's
+ * A failed query returns null and the page shows no club figures: the rider's
  * own page must not fail because of it.
  */
 import { unstable_cache } from 'next/cache'
