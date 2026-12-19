@@ -12,6 +12,10 @@
  * 0.004°, rounded to 4 decimals). The lakes after the St. Marys River are
  * the other large ones a wide frame can reach, added the same way.
  *
+ * The last entry, the St. Lawrence River below Cornwall, is not a lake in
+ * Natural Earth: it is the head of the ocean outline (ne_10m_ocean), cut at
+ * 66°W and 50.5°N, far east of any route so far.
+ *
  * Each ring is an encoded polyline (precision 5, lossless for the 4-decimal
  * source) so the file stays small; rings are closed (first point repeated).
  * A polygon is its exterior ring followed by its holes.
@@ -294,6 +298,22 @@ const ENCODED: ReadonlyArray<[string, string[][]]> = [
     [
       [
         'czwhHrkjhN_|BbwAgpA?wy@_mBvVwxCwnC_lEokDbdC{rEgw@ciCgtDnx@{pFbzB_oA_N_fCsiIokXr~AshBzzAbj@fgCbsCz}Bkf@wy@_xIfaAcpBv|A{@faKfdBv|AvcAfuAvrFnrHozDr{@_sDrrBk}Ab[gfAgJgmJc`EwoJjMglHoqA_cBwnC~a@k_F_aHo`B_`Ak\\{}BvQknAriDwo@b~EwkGvaB_v@{h@c_CruCczBz}BskHnFsjFciCgwTfaAcfB~~HvxCb`@vpB~dArq@fvHkp@jjCgaAjnF~bBzwEk|IzxBc_CrD~mDjvBwe@~dAbmAj\\jeCco@zfP_yAwrAwpBguFk}Ac|AwmAr`AvmAb}HwsC{wEgvMcuB_mBwB{iBz|@wmAzsB_b@ziGr{@ziQcrAroFbL~dAr{@vVnqAssD~_Ao_@vy@vhAjMnfDsDztNg{CniJ~p@nmHgaAb|AcuBwy@_v@n|C~RjtCrmB{kAzzA~hDvVboEce@fnQolAvnC{`IkWwyEk`CooBzaA?fgCjqBjiAjmDzh@bo@r{@_NftDsmGcVjbBvyEoKvy@gvCrSckGgw@wqDkfE_nDr~FblDnfDvhFc|A~jCfpAvy@vbDggCfqHksAjyH',
+      ],
+    ],
+  ],
+  [
+    'St. Lawrence River',
+    [
+      [
+        'kemkHbjdrK~gBnb_@rpM~~z@nbAntQrzMjhq@fhOzmm@jpJzun@~|DfkK~dA~vVnzDb`JryA~gLzuUzww@vo@jeRbaGncMfaArfMbvIzcTv`EbwFrv@f}LvpBjnFbjJ~uJrwBjnFzxBr_NbzB~oCj_FnqK~W~rNfh@zsBjoCvzBbvIrmVfyIroPrvOzbRjrIvxRfaKjvL~lBbhFzbCfmOj~Rr_SnjBrl@bqD{^vaBbhAbwAbgDnld@vth@~~MrfRns@jpE~yCn|CfpAf_GfyDz~D~qLrwBv`Er_DrnIneVrsDfcEbbNzwJneQ~yRbqSzs[jsAvwKj}FbxWjxFjeH?f_GzbC~bG{m@fxGb`@fnBb~EzoI~_Aj{G{JfxQvmAfiGfoI~eHzfAfpFj|DnnJfaUbloAoK~`HctEzrO~HvdCzeDzkFz{CfyIznGvdH~dAvpQnsEzaPzcObbIbnCjkEfvCvdWj_FzbRnuIzwJjkJjiUfhEoFfpF~_K~xFfi[fEvoE_v@~oCnyL~aTr~A~jRvt@zdBzuA~iAveEz|@voEvvDvvIsD~gBnbAjvGneGf`Sj~\\vdH~_FrgErq@v{Do}@btErtA~tCfyDfsGndEf|EjCz_Gs|Bz_B?~eCneB~iAjnFstAjiAja@f|Eku@ndOvmArfHzfFn`GvaG~|NvQbeEbpLjtMflCryFjnArrGkHz}QnbFzlMzxBnnTbsCfkF~z@zhEb{Dzm@npDrxD~vBjdFzjIvo^zzAbgN_mGkuJwnHowWkwIkkEouDstFcj@s~FknF_cLoZ_zC{fFobPoPskC_xIoiJgm@kqGsDkvQg`D_dI{dGn{FgvC~nAkbBod@wwAfm@jiA~eCszCvmKk`Hfqk@kcIfvHbL_|BrkCwxCzfAkmDw`@_bT~nAo|CbsCkcDvy@{iGfEw~J_yAgpK__DwoE{aA{aF{hJocHwjOs}SweEofNczBopb@ogFktMc_HwiHk|DwfB_qEo{KkhDokDc{NwjJcyEojBgwEon@{gCk`Co{Aw~Ok{B_uHsvO_`F{_Bbt@opIoh\\sfCgyS?_cQo{AgiGgvRgkZ_{@keCsl@glH{vC{yI{m@{zFk{BoqFsbOc{DsiDoxO_tAs{OwrAscGweOo_Yvj@wfL~sAk}F?wbIgtIwbg@g|@oaIwo@kvV{bHs|Qwy@soActJs~Fgw^cvl@cfBwcF_{EwbXgxB{_Gg`Do}EwsRwvN_bEkdFwoTknK_|BcgDsuHg|@{_Bw~@jxAwlDcnCcbI_cBopSwbDcwK_lEofDg`IkWcaBgh@ocHseKcwArl@ccAguA_Dc`EouDovK{qH{tI{eDwiHsiNgkFkxKcoJ_`F_eAshBrI{sBc`EcyOc_C{~D_gEgiB_g@{}BzrT{uArpCg{HfaFgzAzsBsv@v}C_eAzoIccAzqCbpBrtKk_A~vLclDneL{wEndJ~f@~_Fs|Br`A_]ngAsjAfbHk\\z{H_tAjuEkf@vfLjf@~wIzE~b[ni@bhFnmCfxGjHnqFsoFbbDwj@{tNo}@swB_cBoUwhAvkBcwAr}N{yDnxObj@fxQw_CgcObaB_lTfnBkmIce@_gEnPw}CvfGskM_XgmJfrE_|e@{uAkgGnPcsC~}FsvOjqBcdM~bGg_Lg^sb^beJoaS~pJ_eKn_@_fMfkAkuEw`@_eFowMojQk{Boi@?gjDccFgyIkxAg}Gs~KwfGgfKclNstFs`F{wE_I_rG_|B_pHknFoZgw@vo@ssDwhA_fHc{DsdD_pW{lHckB{uA{zAc{N_oAc|A_zC{|@ocCs~Kk_F{iLcxC{xBk_Aws\\kiAjiAoPnnEcmAv~@c_C{fKg`Dns@g`D{|@skC{xBs~A_|Bk}AssN{`D_jK_iDkvGs{JjoCkxAbwArtAg_G~`C~RfqCgwEjyCcLbaBzkAjnFvcKkM_dIgwEcaLksAgtScmAsoFwkGvy@nAzkKszCbdHwe@?ve@_aM_tAw`E?kpEwnCocCkhDsl@o`BksAjdA_yFcrAkgBsaCkdAbo@goDkf@kfT~nAofSgJwcA_fCcqDseAksF_g@sxS~f@{uAwmAweEcVosEjHg}[kz@_zCojV_sX_xIksAsgE~MohCjdAsxIwzBgtIsxIojB{OgsGfiB{_BoPonEo`B_mG_vE_oAgsBo_@sfCfbCk`HcwAkqBkzJ_{E{kAk~CkwDfpAkbG_nDszCoqFgdBcdR_tAskHwmA_|BsiI_wGgoD_{EscBgnGk}AvhAwuBbGfeDk_K?s~FrjAw~EnUsbEo{A_bE{c@_g@ku@rIwVb|AreAvaLwzBrsD{uAbt@gnB_g@wwAguAwiC_}DgbCowHnAswBrv@cfBjmDku@fuAf^zYg^~gBggH_rBgoSbLksFzgCw}HrS_pM{|ErmBscBgJ_N{lCfdBjk@~p@wt@fEcfBk\\gdBgbHsaHjtkE??bvI',
+        '{xlfHvalcLz_BreA_q@_aHgnBgh@kCjlBvcAfvC',
+        'sem`HzdslLjlBzwEzw@fr@buBbLni@_uCsNsrB{tIcpLr]n`L',
+        'g{_~GvxsoLv}MrbTzsGn{PjrDnvF~lB{aA{TodOwjE{jNszHguP{jIgbHkxA_b@w~@nd@_{@nkDfh@bfG',
+        '{f~uGjdt_MnoL~zTzfKrfHz}BnaDrnD~eMrg@veOnkDn|CbnHfgR~sAw|AfEsqEogFclXzO{eNzgCsaRc`@s}D{sBkgB_cBg~DovK_DwqD{uA_uCglC_dDc[okNg~Dco@~H{Efw@bj@ztD',
+        'gt~tGzkuaMcGogKs~A_`K{{CsqEgaKskHgsBorCowC{qH_g@fE{Jv_CzfAriIwGfkFvbD~sKjiKn}OboEv~EjsAvGvt@wiC',
+        's_`tGblxaM{bC~pJka@jaJzw@r`AjdF_`FzTsqEo`BkaJkk@?',
+        'sdttGjddbM{}BonEwcAvG~_ArfHf|@zpAjsA_`A_NwpB',
+        'wwssGrzpbMv_CzwJoK~pOvzBvtEbpB~MbwAwhAnZguA_I_lJkbBofN_rGklL{bCstAnn@zfK',
       ],
     ],
   ],

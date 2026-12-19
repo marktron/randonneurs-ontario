@@ -21,11 +21,33 @@ describe('SeasonMap', () => {
     expect(map.getAttribute('viewBox')).toBe('0 0 476 400')
     const model = buildSeasonMap(rides, options)
     // Routes are drawn solid: any opacity would cost them contrast.
-    const routes = container.querySelectorAll('path[fill="none"][stroke-linecap="round"]')
+    const routes = container.querySelectorAll(
+      'path[fill="none"][stroke-linecap="round"]:not([data-river])'
+    )
     expect(routes).toHaveLength(model.routes.length)
     routes.forEach((r) => expect(r.hasAttribute('opacity')).toBe(false))
     expect(container.querySelectorAll('circle')).toHaveLength(model.dots.length)
     expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
+  })
+
+  it('draws each river under the routes: a bank line, and water on top for a major one', () => {
+    const { container } = render(<SeasonMap rides={rides} />)
+    const model = buildSeasonMap(rides)
+    const majors = model.rivers.filter((r) => r.major)
+    expect(model.rivers.length).toBeGreaterThan(majors.length)
+    expect(majors.length).toBeGreaterThan(0)
+    const drawn = [...container.querySelectorAll('path[data-river]')]
+    expect(drawn).toHaveLength(model.rivers.length + majors.length)
+    const banks = drawn.filter((p) => p.getAttribute('stroke') === MAP_COLOURS.shoreline)
+    const water = drawn.filter((p) => p.getAttribute('stroke') === MAP_COLOURS.water)
+    expect(banks).toHaveLength(model.rivers.length)
+    expect(water.map((p) => p.getAttribute('data-river'))).toEqual(majors.map((r) => r.name))
+    // Every river comes before the first route in the document, so routes draw over it.
+    const paths: Element[] = [...container.querySelectorAll('path')]
+    const firstRoute = paths.findIndex(
+      (p) => p.getAttribute('stroke-linecap') === 'round' && !p.hasAttribute('data-river')
+    )
+    for (const p of drawn) expect(paths.indexOf(p)).toBeLessThan(firstRoute)
   })
 
   it('gives each town label a land halo, a water halo clipped to the lakes, and the name on top', () => {

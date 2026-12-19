@@ -13,6 +13,7 @@
  */
 import { LEGEND_CLASSES } from './colours'
 import { LAKES } from './lakes'
+import { RIVERS } from './rivers'
 import {
   clipPolygonToBox,
   lengthInBox,
@@ -109,6 +110,14 @@ export interface SeasonMapModel {
    * outline (holes included, draw with even-odd fill) and runs past the frame.
    */
   water: Array<{ name: string; d: string }>
+  /**
+   * Rivers that cross the frame, as centre lines. A `major` river is drawn
+   * as water `riverWidth` wide with a shoreline each side; the others as a
+   * single shoreline-coloured line.
+   */
+  rivers: Array<{ name: string; major: boolean; d: string }>
+  /** Width of a major river's water, in SVG units. */
+  riverWidth: number
   /** Route lines in drawing order, longest ride first so it sits underneath. */
   routes: Array<{ d: string; cls: DistanceClass; strokeWidth: number }>
   /** One per distinct start, in ride order. */
@@ -244,6 +253,13 @@ const round0 = (v: number) => Number(fixed(v, 0))
  * dominate the map.
  */
 const ROUTE_WIDTH = 1.3
+/**
+ * A major river's water is drawn about 2 km wide at the map's scale, so it
+ * widens as a season zooms in, and never under 1 or over 3 SVG units.
+ */
+const RIVER_WIDTH_DEGREES = 0.018
+const RIVER_WIDTH_MIN = 1
+const RIVER_WIDTH_MAX = 3
 
 function strokeWidth(routeScale: number): number {
   return Math.round(ROUTE_WIDTH * routeScale * 100) / 100
@@ -589,6 +605,14 @@ export function buildSeasonMap(
   placed = placed.slice(townBoxes).map((b) => grow(b, LAKE_TOWN_GAP))
   const townLabels = placeTowns(true, opts.maxLabels)
 
+  // Rivers whose extent reaches the frame. Labels and routes take no notice of them.
+  const rivers: SeasonMapModel['rivers'] = []
+  for (const river of RIVERS) {
+    const lines = river.lines.filter((line) => overlaps(extent(line), frame))
+    if (lines.length === 0) continue
+    rivers.push({ name: river.name, major: river.major, d: lines.map((l) => pathD(l)).join(' ') })
+  }
+
   const present = new Set(rides.map((r) => r.cls))
   const legend = LEGEND_CLASSES.map((l) => l.cls).filter((cls) => present.has(cls))
 
@@ -602,6 +626,10 @@ export function buildSeasonMap(
     labelSize: opts.labelSize,
     labelWeight: opts.labelSize > 11 ? 500 : 400,
     water,
+    rivers,
+    riverWidth: round1(
+      Math.min(Math.max(RIVER_WIDTH_DEGREES * S, RIVER_WIDTH_MIN), RIVER_WIDTH_MAX)
+    ),
     routes,
     dots,
     townLabels,

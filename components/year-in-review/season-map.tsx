@@ -91,6 +91,33 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
           fillRule="evenodd"
         />
       ))}
+      {/* Rivers: minor ones as a shoreline, major ones as water between two shorelines. */}
+      {model.rivers.map((r) => (
+        <path
+          key={`bank-${r.name}`}
+          data-river={r.name}
+          d={r.d}
+          fill="none"
+          stroke={MAP_COLOURS.shoreline}
+          strokeWidth={r.major ? model.riverWidth + 2 * model.shoreWidth : model.shoreWidth}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      ))}
+      {model.rivers
+        .filter((r) => r.major)
+        .map((r) => (
+          <path
+            key={`water-${r.name}`}
+            data-river={r.name}
+            d={r.d}
+            fill="none"
+            stroke={MAP_COLOURS.water}
+            strokeWidth={model.riverWidth}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
       {model.lakeLabels.map((l) => (
         <text
           key={l.text}

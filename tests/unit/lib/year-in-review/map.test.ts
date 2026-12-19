@@ -455,6 +455,46 @@ describe('buildSeasonMap: starts and town labels', () => {
     expect(tall.townLabels.map((t) => t.text)).toEqual(['Toronto', 'Vaughan', 'Chatham'])
   })
 
+  describe('rivers', () => {
+    // A loop west of Ottawa: the Ottawa River runs along the top of the frame.
+    const ottawa = [ride({ line: loop(-76.4, 45.1, -75.5, 45.6) })]
+
+    it('draws the rivers that cross the frame, and marks the major ones', () => {
+      const model = buildSeasonMap(ottawa)
+      const names = model.rivers.map((r) => r.name)
+      expect(names).toContain('Ottawa River')
+      expect(names).toContain('Rideau River')
+      expect(model.rivers.find((r) => r.name === 'Ottawa River')!.major).toBe(true)
+      expect(model.rivers.find((r) => r.name === 'Rideau River')!.major).toBe(false)
+      for (const r of model.rivers) expect(r.d.startsWith('M')).toBe(true)
+    })
+
+    it('leaves out rivers nowhere near the frame', () => {
+      const names = buildSeasonMap(ottawa).rivers.map((r) => r.name)
+      expect(names).not.toContain('Thames River')
+      expect(names).not.toContain('St. Clair River')
+    })
+
+    it('draws a major river wider on a closer map, within limits', () => {
+      const close = buildSeasonMap(ottawa).riverWidth
+      const far = buildSeasonMap([
+        ...ottawa,
+        ride({ line: loop(-83, 42.2, -82.5, 42.5) }),
+      ]).riverWidth
+      expect(close).toBeGreaterThan(far)
+      expect(far).toBeGreaterThanOrEqual(1)
+      expect(close).toBeLessThanOrEqual(3)
+    })
+
+    it('places town labels as if the rivers were not there', () => {
+      // Rivers are background: a label may sit across one, as it may across a lake shore.
+      const rides = fixtureRides('fred-chagnon')
+      const model = buildSeasonMap(rides)
+      expect(model.rivers.length).toBeGreaterThan(0)
+      expect(model.townLabels.length).toBeGreaterThan(0)
+    })
+  })
+
   it('gives the same map every time for the same rides', () => {
     const rides = fixtureRides('fred-chagnon')
     for (const options of [PAGE_MAP_OPTIONS, POSTCARD_MAP_OPTIONS]) {

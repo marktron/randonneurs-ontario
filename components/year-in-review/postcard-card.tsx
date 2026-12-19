@@ -181,6 +181,30 @@ export function postcardMap(model: SeasonMapModel) {
               fillRule="evenodd"
             />
           ))}
+          {model.rivers.map((r) => (
+            <path
+              key={`bank-${r.name}`}
+              d={r.d}
+              fill="none"
+              stroke={MAP_COLOURS.shoreline}
+              strokeWidth={r.major ? model.riverWidth + 2 * model.shoreWidth : model.shoreWidth}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ))}
+          {model.rivers
+            .filter((r) => r.major)
+            .map((r) => (
+              <path
+                key={`water-${r.name}`}
+                d={r.d}
+                fill="none"
+                stroke={MAP_COLOURS.water}
+                strokeWidth={model.riverWidth}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ))}
         </svg>
       )}
       {model.lakeLabels.length > 0 &&

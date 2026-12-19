@@ -94,6 +94,18 @@ below, and the golden test no longer compares them.
   stays where it was. Before this, the most-used start of a dense season
   could go unnamed while towns at the edge kept their names.
 - **Postcard.** Same rules, larger labels, and at most five town labels.
+- **Rivers.** `lib/year-in-review/rivers.ts` holds thirteen rivers as centre
+  lines (Natural Earth, public domain). The model lists those whose extent
+  reaches the frame (`rivers`). Four are `major`: the Ottawa, the St.
+  Lawrence above Cornwall, the Niagara and the St. Clair. A major river is
+  drawn as water with a shoreline each side, about 2 km wide at the map's
+  scale and never under 1 or over 3 units (`riverWidth`), so it widens as a
+  season zooms in. The others (Rideau, Gatineau, Madawaska, Trent, Severn,
+  Grand, Thames, French, Richelieu) are a single shoreline-coloured line.
+  Rivers sit under the routes, and labels are placed as if they were not
+  there. The St. Lawrence below Cornwall is wide enough to be an outline and
+  is the last entry in `lakes.ts`. Without rivers an Ottawa season sat on
+  blank land with no Ottawa River.
 - **Order.** Town labels beside their dots are placed first, with no limit
   on their number, then the lake names around them, then the town labels
   again in a final pass that keeps 6 units (`LAKE_TOWN_GAP`) from every lake
