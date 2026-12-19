@@ -30,6 +30,28 @@ describe('SeasonMap', () => {
     expect(container.querySelectorAll('text[font-size="13"]')).toHaveLength(model.lakeLabels.length)
   })
 
+  it('draws every shoreline before any water, so no line crosses where two lakes meet', () => {
+    // Lake Huron, Georgian Bay and Saginaw Bay are separate outlines that
+    // share an edge. A stroke on each water path drew that edge in open water.
+    const { container } = render(<SeasonMap rides={rides} />)
+    const model = buildSeasonMap(rides)
+    expect(model.water.length).toBeGreaterThan(1)
+    const paths: Element[] = [...container.querySelectorAll('path')]
+    const shores = [...container.querySelectorAll('path[data-shore]')]
+    const water = [...container.querySelectorAll('path[data-water]')]
+    expect(shores).toHaveLength(model.water.length)
+    expect(water).toHaveLength(model.water.length)
+    for (const w of water) expect(w.hasAttribute('stroke')).toBe(false)
+    for (const sh of shores) {
+      expect(sh.getAttribute('fill')).toBe('none')
+      // Only the half on land shows, so the stroke is twice the shore width.
+      expect(Number(sh.getAttribute('stroke-width'))).toBe(2 * model.shoreWidth)
+    }
+    const lastShore = Math.max(...shores.map((p) => paths.indexOf(p)))
+    const firstWater = Math.min(...water.map((p) => paths.indexOf(p)))
+    expect(lastShore).toBeLessThan(firstWater)
+  })
+
   it('draws each river under the routes: a bank line, and water on top for a major one', () => {
     const { container } = render(<SeasonMap rides={rides} />)
     const model = buildSeasonMap(rides)

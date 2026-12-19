@@ -81,13 +81,30 @@ export function SeasonMapSvg({ model, label, width, height }: SeasonMapSvgProps)
         </defs>
       )}
       <rect x={0} y={0} width={W} height={H} fill={MAP_COLOURS.land} />
+      {/*
+        Shorelines first, then the water over them. Neighbouring pieces of water
+        (Lake Huron and Georgian Bay, say) are separate outlines, and stroking
+        each one drew a line across the open water where they meet. Drawn this
+        way each fill covers the inner half of every stroke, its neighbour's
+        included, so only the half on land shows: hence twice the width.
+      */}
+      {model.water.map((w) => (
+        <path
+          key={`shore-${w.name}`}
+          data-shore={w.name}
+          d={w.d}
+          fill="none"
+          stroke={MAP_COLOURS.shoreline}
+          strokeWidth={2 * model.shoreWidth}
+          strokeLinejoin="round"
+        />
+      ))}
       {model.water.map((w) => (
         <path
           key={w.name}
+          data-water={w.name}
           d={w.d}
           fill={MAP_COLOURS.water}
-          stroke={MAP_COLOURS.shoreline}
-          strokeWidth={model.shoreWidth}
           fillRule="evenodd"
         />
       ))}

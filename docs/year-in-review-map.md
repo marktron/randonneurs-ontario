@@ -94,6 +94,13 @@ below, and the golden test no longer compares them.
   stays where it was. Before this, the most-used start of a dense season
   could go unnamed while towns at the edge kept their names.
 - **Postcard.** Same rules, larger labels, and at most five town labels.
+- **Shorelines.** Every lake's shoreline is stroked first, at twice
+  `shoreWidth`, then every lake is filled over them with no stroke. Each fill
+  hides the inner half of the strokes, so the line that shows is `shoreWidth`
+  wide on the land side. Neighbouring pieces of water (Lake Huron, Georgian
+  Bay, the North Channel and Saginaw Bay are separate outlines) therefore
+  meet with no line between them; a stroke on each fill drew one across the
+  open water.
 - **Rivers.** `lib/year-in-review/rivers.ts` holds thirteen rivers as centre
   lines (Natural Earth, public domain). The model lists those whose extent
   reaches the frame (`rivers`). Four are `major`: the Ottawa, the St.
