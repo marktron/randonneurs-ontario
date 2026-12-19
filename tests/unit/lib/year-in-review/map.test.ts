@@ -168,9 +168,9 @@ describe('buildSeasonMap: routes', () => {
       ride({ distanceKm: 1000, cls: '1000', line: loop(-80.6, 43.4, -80.5, 43.5) }),
       ride({ distanceKm: 300, cls: '300', line: loop(-80.5, 43.4, -80.4, 43.5) }),
     ]
-    expect(buildSeasonMap(rides).routes.map((r) => r.strokeWidth)).toEqual([1.5, 1.5])
+    expect(buildSeasonMap(rides).routes.map((r) => r.strokeWidth)).toEqual([1.3, 1.3])
     expect(buildSeasonMap(rides, POSTCARD_MAP_OPTIONS).routes.map((r) => r.strokeWidth)).toEqual([
-      2.03, 2.03,
+      1.76, 1.76,
     ])
   })
 

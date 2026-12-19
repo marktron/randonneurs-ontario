@@ -220,7 +220,7 @@ const round0 = (v: number) => Number(fixed(v, 0))
  * still (1.85); here colour alone marks them, so a long ride does not
  * dominate the map.
  */
-const ROUTE_WIDTH = 1.5
+const ROUTE_WIDTH = 1.3
 
 function strokeWidth(routeScale: number): number {
   return Math.round(ROUTE_WIDTH * routeScale * 100) / 100
