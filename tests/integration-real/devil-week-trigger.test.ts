@@ -19,6 +19,22 @@ let dwAwardId: string
 let eventSeq = 0
 let resultSeq = 0
 
+// The trigger awards a rider who finished EVERY devil-week event in the
+// season, so tagged events already in the database (the real series in a
+// production-like local DB, or other fixtures) count against the test rider.
+// seedRider finishes those too, and the full-series assertions expect an award
+// row on each of them as well. Loaded before the tests are collected so the one
+// test that needs an otherwise empty season can skip itself.
+const { data: existingDw, error: existingDwError } = await supabase
+  .from('events')
+  .select('id, distance_km')
+  .eq('collection', 'devil-week')
+  .eq('season', CURRENT_SEASON)
+  .not('slug', 'like', 'inttest-dw-%')
+if (existingDwError) throw new Error(`load existing devil-week events: ${existingDwError.message}`)
+const EXISTING_DW = existingDw ?? []
+const FULL_SERIES_COUNT = 4 + EXISTING_DW.length
+
 beforeAll(async () => {
   const award = await checked(
     supabase.from('awards').select('id').eq('slug', 'completed-devil-week').single(),
@@ -59,6 +75,9 @@ async function seedRider(id: string, slug: string): Promise<void> {
       .upsert({ id, slug, first_name: 'IntTest', last_name: 'DevilWeek' }, { onConflict: 'id' }),
     `seed rider ${slug}`
   )
+  for (const event of EXISTING_DW) {
+    await seedResult(id, event.id, event.distance_km, CURRENT_SEASON)
+  }
 }
 
 // One tagged Devil Week event in `season` at `distance`. events.season is a
@@ -141,7 +160,7 @@ describe('Completed Devil Week auto-assignment trigger', () => {
     await seedResult(IDS.rider, e300, 300, CURRENT_SEASON)
     await seedResult(IDS.rider, e400, 400, CURRENT_SEASON)
     await seedResult(IDS.rider, e600, 600, CURRENT_SEASON)
-    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(4)
+    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(FULL_SERIES_COUNT)
   })
 
   it('does not award for a prior (closed) season', async () => {
@@ -181,7 +200,7 @@ describe('Completed Devil Week auto-assignment trigger', () => {
     await seedResult(IDS.rider, e300, 300, CURRENT_SEASON)
     await seedResult(IDS.rider, e400, 400, CURRENT_SEASON)
     const last = await seedResult(IDS.rider, e600, 600, CURRENT_SEASON)
-    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(4)
+    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(FULL_SERIES_COUNT)
 
     await checked(
       supabase.from('results').update({ status: 'dnf' }).eq('id', last),
@@ -197,20 +216,25 @@ describe('Completed Devil Week auto-assignment trigger', () => {
     await seedResult(IDS.rider, e300, 300, CURRENT_SEASON)
     await seedResult(IDS.rider, e400, 400, CURRENT_SEASON)
     const last = await seedResult(IDS.rider, e600, 600, CURRENT_SEASON)
-    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(4)
+    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(FULL_SERIES_COUNT)
 
     await checked(supabase.from('results').delete().eq('id', last), 'delete 600')
     expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(0)
   })
 
-  it('does not award when the season has fewer than four tagged events', async () => {
-    await seedRider(IDS.rider, SLUGS.rider)
-    const [e200, e300, e400] = await seedDevilWeekSeason(CURRENT_SEASON, [200, 300, 400])
-    await seedResult(IDS.rider, e200, 200, CURRENT_SEASON)
-    await seedResult(IDS.rider, e300, 300, CURRENT_SEASON)
-    await seedResult(IDS.rider, e400, 400, CURRENT_SEASON)
-    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(0)
-  })
+  // Needs a season with no other tagged events: with any already present the
+  // season can no longer have fewer than four once the rider has finished them.
+  it.skipIf(EXISTING_DW.length > 0)(
+    'does not award when the season has fewer than four tagged events',
+    async () => {
+      await seedRider(IDS.rider, SLUGS.rider)
+      const [e200, e300, e400] = await seedDevilWeekSeason(CURRENT_SEASON, [200, 300, 400])
+      await seedResult(IDS.rider, e200, 200, CURRENT_SEASON)
+      await seedResult(IDS.rider, e300, 300, CURRENT_SEASON)
+      await seedResult(IDS.rider, e400, 400, CURRENT_SEASON)
+      expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(0)
+    }
+  )
 
   it('awards the tagged series and ignores an untagged finished brevet', async () => {
     await seedRider(IDS.rider, SLUGS.rider)
@@ -244,6 +268,6 @@ describe('Completed Devil Week auto-assignment trigger', () => {
 
     // The four tagged results are awarded; the untagged ride is neither awarded
     // nor blocks the series.
-    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(4)
+    expect(await devilWeekCount(IDS.rider, CURRENT_SEASON)).toBe(FULL_SERIES_COUNT)
   })
 })

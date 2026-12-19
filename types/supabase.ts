@@ -1204,6 +1204,16 @@ export type Database = {
         }
         Relationships: []
       }
+      results_chapter_seasons: {
+        Row: {
+          chapter_slug: string | null
+          collection: string | null
+          event_type: string | null
+          is_pbp: boolean | null
+          seasons: number[] | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_award_recipients: {

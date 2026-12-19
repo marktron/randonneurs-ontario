@@ -18,7 +18,12 @@ export const clientIgnoreErrors: RegExp[] = [
   /window\.webkit\.messageHandlers/,
   /Event `Event` \(type=error\) captured as exception/,
   /Non-Error promise rejection captured/,
-  /^Load failed$/,
+  // Safari's wording for a fetch() that died at the network layer. The SDK's
+  // enhanceFetchErrorMessages (default "always") appends the request host, so
+  // the value arrives as "Load failed (www.randonneursontario.ca)"; the bare
+  // anchored pattern stopped matching when that shipped (JAVASCRIPT-NEXTJS-30).
+  // Still anchored at both ends so a real error that quotes the phrase reports.
+  /^(?:TypeError: )?Load failed(?: \([^()]+\))?$/,
   /^network error$/,
   // Firefox's wording for a fetch() aborted at the network layer — user
   // navigated away, closed the tab, hit a flaky connection, or an extension

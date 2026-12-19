@@ -91,11 +91,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }))
 
   // Results pages. No `lastModified`: getAllChaptersWithYears only returns
-  // { slug, name, years } (via getAvailableYears, which is also used by the
-  // per-chapter year picker and returns plain year numbers). Computing a
-  // max(updated_at) per chapter/year group would mean either widening
-  // getAvailableYears' return type — rippling into its other callers — or an
-  // extra query per group, so it's intentionally omitted here.
+  // { slug, name, years } (from the results_chapter_seasons view, which is
+  // also behind the per-chapter year picker and carries plain year numbers).
+  // Computing a max(updated_at) per chapter/year group would mean widening
+  // that view and its callers, so it's intentionally omitted here.
   const resultsPages: MetadataRoute.Sitemap = chaptersWithYears.flatMap((chapter) =>
     chapter.years.map((year) => ({
       url: `${baseUrl}/results/${year}/${chapter.slug}`,

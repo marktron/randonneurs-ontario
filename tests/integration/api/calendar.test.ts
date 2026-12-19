@@ -123,10 +123,12 @@ vi.mock('ics', () => ({
     }
     // Build VEVENT blocks that reflect event attributes (uid, status) so tests can assert on them
     const vevents = events
-      .map((e: { uid?: string; status?: string }) => {
+      .map((e: { uid?: string; status?: string; url?: string; organizer?: { name?: string } }) => {
         const lines = ['BEGIN:VEVENT']
         if (e.uid) lines.push(`UID:${e.uid}`)
         if (e.status) lines.push(`STATUS:${e.status}`)
+        if (e.url) lines.push(`URL:${e.url}`)
+        if (e.organizer) lines.push(`ORGANIZER;CN=${e.organizer.name}`)
         lines.push('END:VEVENT')
         return lines.join('\r\n')
       })
@@ -282,6 +284,77 @@ describe('Calendar API Route', () => {
       const body = await response.text()
       expect(body).toContain('STATUS:CANCELLED')
       expect(body).not.toContain('STATUS:CONFIRMED')
+    })
+
+    const sampleEvent = {
+      id: 'event-1',
+      slug: 'spring-200km-2030-05-15',
+      name: 'Spring 200',
+      event_date: '2030-05-15',
+      start_time: '08:00',
+      start_location: 'Toronto',
+      distance_km: 200,
+      event_type: 'brevet',
+      description: null,
+      status: 'scheduled',
+    }
+
+    it('serves an all-chapters feed at all.ics without a chapter filter', async () => {
+      // The Subscribe button on /calendar links to all.ics. No chapter lookup
+      // is mocked: if the route tried one it would 404.
+      mockModule.__mockEventsFound([sampleEvent])
+
+      const request = new Request('http://localhost/api/calendar/all.ics')
+      const params = Promise.resolve({ chapter: 'all.ics' })
+
+      const response = await GET(request, { params })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toContain('text/calendar')
+      expect(await response.text()).toContain('UID:event-1@')
+      expect(mockModule.__queryBuilder.eq).not.toHaveBeenCalledWith('chapter_id', expect.anything())
+    })
+
+    it('includes fleche events from any chapter on a chapter feed', async () => {
+      // Every chapter rides the fleche, so the chapter calendar pages show it
+      // (getEventsByChapter) and the feed must match.
+      mockModule.__mockChapterFound({ id: 'chapter-1' })
+      mockModule.__mockEventsFound([sampleEvent])
+
+      const request = new Request('http://localhost/api/calendar/toronto')
+      const params = Promise.resolve({ chapter: 'toronto' })
+
+      const response = await GET(request, { params })
+
+      expect(response.status).toBe(200)
+      expect(mockModule.__queryBuilder.or).toHaveBeenCalledWith(
+        'chapter_id.eq.chapter-1,event_type.eq.fleche'
+      )
+    })
+
+    it('links each event to its registration page', async () => {
+      mockModule.__mockChapterFound({ id: 'chapter-1' })
+      mockModule.__mockEventsFound([sampleEvent])
+
+      const request = new Request('http://localhost/api/calendar/toronto')
+      const params = Promise.resolve({ chapter: 'toronto' })
+
+      const body = await (await GET(request, { params })).text()
+
+      expect(body).toMatch(/URL:https?:\/\/[^/]+\/register\/spring-200km-2030-05-15\r?\n/)
+    })
+
+    it('does not set an organizer, so imported copies stay editable', async () => {
+      mockModule.__mockChapterFound({ id: 'chapter-1' })
+      mockModule.__mockEventsFound([sampleEvent])
+
+      const request = new Request('http://localhost/api/calendar/toronto')
+      const params = Promise.resolve({ chapter: 'toronto' })
+
+      const body = await (await GET(request, { params })).text()
+
+      expect(body).toContain('BEGIN:VEVENT')
+      expect(body).not.toContain('ORGANIZER')
     })
   })
 })
