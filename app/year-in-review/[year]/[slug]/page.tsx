@@ -86,7 +86,7 @@ export default async function YearInReviewPage({ params, searchParams }: PagePro
           <h2 id="rider-season-heading" className={SCREEN_SECTION_HEADING}>
             Your season
           </h2>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {postcard && <PostcardButton {...postcard} />}
             <PrintButton />
           </div>

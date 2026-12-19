@@ -27,7 +27,7 @@ export function PostcardButton({ href, fileName }: PostcardButtonProps) {
           asChild
           variant="outline"
           size="lg"
-          className="h-11 bg-white hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className="h-11 bg-white hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground focus-visible:outline-solid"
         >
           <a href={href} download={fileName} referrerPolicy="no-referrer">
             <ImageDown aria-hidden="true" data-icon="inline-start" />
