@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/supabase'
 import { logError } from '@/lib/errors'
 import { yearInReviewPath } from './link'
-import { formatKm, seasonTotals } from './summary'
+import { seasonTotals } from './summary'
 
 export interface SeasonRider {
   slug: string
@@ -74,11 +74,6 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;')
 }
 
-/** `18 rides, 6,006 km`; `1 ride, 200 km`. */
-export function formatTotals(rideCount: number, totalKm: number): string {
-  return `${rideCount} ${rideCount === 1 ? 'ride' : 'rides'}, ${formatKm(totalKm)} km`
-}
-
 export function buildYearInReviewEmail(params: {
   year: number
   baseUrl: string
@@ -88,36 +83,57 @@ export function buildYearInReviewEmail(params: {
   const base = params.baseUrl.replace(/\/+$/, '')
   const entries = riders.map((r) => ({
     rider: r,
-    totals: formatTotals(r.rideCount, r.totalKm),
     url: `${base}${yearInReviewPath(r.slug, year)}`,
   }))
   const subject = `Your ${year} season in review`
   const shared = entries.length > 1
-  const share = shared
-    ? 'Anyone with a link can see that page, so share a link only with people you want to see it.'
-    : 'Anyone with this link can see the page, so share it only with people you want to see it.'
+  const linkLabel = `Explore your ${year} Year in Review`
 
-  const textBody = shared
-    ? [
-        `This address is on file for more than one rider. Here is each rider's ${year} season.`,
-        ...entries.map((e) => `${e.rider.name}: ${e.totals}\n${e.url}`),
-      ].join('\n\n')
-    : `Your ${year} season: ${entries[0].totals}.\n\nYour page:\n${entries[0].url}`
+  // The wording is the 2026 send's, written by the club: it calls the season
+  // record-breaking. Review it before another season's send.
+  const opening = [
+    `${year} was one for the record books for Randonneurs Ontario, and you were part of it.`,
+    `With another season behind us, we've put together something new: a personalized Year in Review for every member who rode with the club this year.`,
+    `Take a look back at your season, revisit your accomplishments, and see how your kilometres contributed to a record-breaking year for the club.`,
+  ]
+  const extras = `We've also included a printable report to keep as a memento of your season and a shareable image for showing off your accomplishments on social media.`
+  const sharing = shared
+    ? 'Each link is unique to its rider. Anyone with a link can view that page, so share it as you see fit.'
+    : 'Your link is unique to you. Anyone with the link can view your page, so share it as you see fit.'
+  const several = 'This address is on file for more than one rider, so there is a link for each.'
+  const closing = `Thanks for being part of another memorable season. Here's to more adventures on the road in ${year + 1}!`
   const greeting = shared ? 'Hello,' : `Hi ${entries[0].rider.firstName},`
-  const text = `${greeting}\n\n${textBody}\n\n${share}\n\nRandonneurs Ontario\nhttps://www.randonneursontario.ca`
 
-  const link = (url: string) =>
-    `<a href="${escapeHtml(url)}" style="color: #0066cc;">${escapeHtml(url)}</a>`
-  const htmlBody = shared
-    ? `<p>This address is on file for more than one rider. Here is each rider's ${year} season.</p>\n` +
-      entries
-        .map(
-          (e) =>
-            `  <p><strong>${escapeHtml(e.rider.name)}</strong>: ${e.totals}<br>${link(e.url)}</p>`
-        )
-        .join('\n')
-    : `<p>Your ${year} season: ${entries[0].totals}.</p>\n  <p>Your page:<br>${link(entries[0].url)}</p>`
-  const htmlGreeting = shared ? 'Hello,' : `Hi ${escapeHtml(entries[0].rider.firstName)},`
+  const textLinks = shared
+    ? [several, ...entries.map((e) => `${e.rider.name}:\n${e.url}`)]
+    : [`${linkLabel}:\n${entries[0].url}`]
+  const text = [
+    greeting,
+    ...opening,
+    ...textLinks,
+    extras,
+    sharing,
+    closing,
+    'Randonneurs Ontario\nhttps://www.randonneursontario.ca',
+  ].join('\n\n')
+
+  const link = (url: string, label: string) =>
+    `<a href="${escapeHtml(url)}" style="color: #0066cc;"><strong>${escapeHtml(label)}</strong></a>`
+  const htmlLinks = shared
+    ? [
+        `<p>${several}</p>`,
+        ...entries.map((e) => `<p>${link(e.url, `${e.rider.name}: ${year} Year in Review`)}</p>`),
+      ]
+    : [`<p>${link(entries[0].url, linkLabel)}</p>`]
+  const paragraph = (line: string) => `<p>${escapeHtml(line)}</p>`
+  const htmlBody = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    ...opening.map(paragraph),
+    ...htmlLinks,
+    paragraph(extras),
+    paragraph(sharing),
+    paragraph(closing),
+  ].join('\n  ')
   const html = `
 <!DOCTYPE html>
 <html>
@@ -126,11 +142,7 @@ export function buildYearInReviewEmail(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <p>${htmlGreeting}</p>
-
   ${htmlBody}
-
-  <p>${share}</p>
 
   <p>
     <strong>Randonneurs Ontario</strong><br>
