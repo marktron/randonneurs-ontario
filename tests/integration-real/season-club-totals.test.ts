@@ -8,7 +8,7 @@ import { TORONTO_CHAPTER_ID } from './registration/helpers'
 //   - riders are distinct
 //   - events leave out permanents and the "other" chapter, and count an event
 //     once however many riders finished it
-//   - Super Randonneurs counts award rows, so twice for a rider with two
+//   - Super Randonneurs counts people, so once for a rider who earned two
 
 const SEASON = 2097 // far-future seasons keep fixtures isolated from real data
 const PRIOR_SEASON = 2096
@@ -161,8 +161,9 @@ describe('get_season_club_totals: club figures for one season (real DB)', () => 
     expect((await totals(SEASON)).events).toBe(2)
   })
 
-  it('counts Super Randonneur rows, twice for a rider who earned two', async () => {
-    expect((await totals(SEASON)).super_randonneurs).toBe(3)
+  it('counts Super Randonneur recipients, once for a rider who earned two', async () => {
+    // Rider a has two rows for the season and rider b one: two people.
+    expect((await totals(SEASON)).super_randonneurs).toBe(2)
     expect((await totals(PRIOR_SEASON)).super_randonneurs).toBe(1)
   })
 

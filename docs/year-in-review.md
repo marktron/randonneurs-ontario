@@ -251,10 +251,10 @@ phone the note comes first.
 | Riders             | Distinct riders with a finished result. Hidden riders are counted.                                                                       |
 | Rides              | Finished results.                                                                                                                        |
 | Events             | Events with at least one finished result, without permanents and without the "other" chapter (events the club did not run, such as PBP). |
-| Super Randonneurs  | Super Randonneur rows in `rider_awards` for the season. A rider with two counts twice.                                                   |
+| Super Randonneurs  | Distinct recipients of the Super Randonneur award for the season in `rider_awards`. A rider who earned it twice counts once.             |
 
 - The numbers come from the database function `get_season_club_totals(p_season)`
-  (migration `20261217120000_season_club_totals.sql`), read by
+  (migrations `20261217120000_season_club_totals.sql` and `20261219120000_season_club_totals_count_people.sql`), read by
   `getClubSeasonTotals` in `lib/year-in-review/club-totals.ts`. The panel is
   `components/year-in-review/club-season-panel.tsx`.
 - The totals are the same for every rider, so they are cached for an hour
