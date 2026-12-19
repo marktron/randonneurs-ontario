@@ -15,6 +15,18 @@ export interface RiderRecord {
   value: number // count or distance in km
 }
 
+// Event-count and distance leaders for one season
+export interface SeasonLeaders {
+  season: number
+  events: RiderRecord[]
+  distance: RiderRecord[]
+}
+
+export interface RecentSeasonLeaders {
+  current: SeasonLeaders
+  previous: SeasonLeaders
+}
+
 /**
  * A rider's ranking with finish time (for PBP/Granite Anvil fastest times)
  */

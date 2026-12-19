@@ -40,12 +40,7 @@ vi.mock('@/lib/utils', () => ({
 
 vi.stubEnv('NEXT_PUBLIC_CURRENT_SEASON', '2025')
 
-import {
-  getLifetimeRecords,
-  getSeasonRecords,
-  getCurrentSeasonDistance,
-  getCurrentSeasonEvents,
-} from '@/lib/data/records'
+import { getLifetimeRecords, getSeasonRecords, getRecentSeasonLeaders } from '@/lib/data/records'
 
 describe('getLifetimeRecords', () => {
   beforeEach(() => {
@@ -86,50 +81,52 @@ describe('getSeasonRecords', () => {
   })
 })
 
-describe('getCurrentSeasonDistance', () => {
-  beforeEach(() => {
+describe('getRecentSeasonLeaders', () => {
+  beforeEach(async () => {
     vi.clearAllMocks()
+    const mock = await vi.importMock<{ __resetRpc: () => void }>('@/lib/supabase')
+    mock.__resetRpc()
   })
 
-  it('returns empty array when no data', async () => {
-    const result = await getCurrentSeasonDistance()
+  it('returns empty leader lists for both seasons when there is no data', async () => {
+    const result = await getRecentSeasonLeaders()
 
-    expect(result).toEqual([])
+    expect(result).toEqual({
+      current: { season: 2025, events: [], distance: [] },
+      previous: { season: 2024, events: [], distance: [] },
+    })
   })
 
-  it('calls RPC with current season', async () => {
+  it('queries events and distance for the current and the previous season', async () => {
     const mock = await vi.importMock<{ __rpcMock: ReturnType<typeof vi.fn> }>('@/lib/supabase')
-    await getCurrentSeasonDistance()
+    await getRecentSeasonLeaders()
 
-    expect(mock.__rpcMock).toHaveBeenCalledWith(
-      'get_current_season_distances',
-      expect.objectContaining({
-        p_season: 2025,
-      })
-    )
-  })
-})
-
-describe('getCurrentSeasonEvents', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
+    for (const fn of ['get_current_season_event_counts', 'get_current_season_distances']) {
+      for (const season of [2025, 2024]) {
+        expect(mock.__rpcMock).toHaveBeenCalledWith(fn, { p_season: season, limit_count: 10 })
+      }
+    }
   })
 
-  it('returns empty array when no data', async () => {
-    const result = await getCurrentSeasonEvents()
-
-    expect(result).toEqual([])
-  })
-
-  it('calls RPC with current season', async () => {
+  it('keeps each season and each ranking in its own slot', async () => {
     const mock = await vi.importMock<{ __rpcMock: ReturnType<typeof vi.fn> }>('@/lib/supabase')
-    await getCurrentSeasonEvents()
+    mock.__rpcMock.mockImplementation(async (fn: string, params: { p_season: number }) => ({
+      data: [
+        {
+          rank: 1,
+          rider_slug: `${fn}-${params.p_season}`,
+          rider_name: 'Rider',
+          value: params.p_season,
+        },
+      ],
+      error: null,
+    }))
 
-    expect(mock.__rpcMock).toHaveBeenCalledWith(
-      'get_current_season_event_counts',
-      expect.objectContaining({
-        p_season: 2025,
-      })
-    )
+    const result = await getRecentSeasonLeaders()
+
+    expect(result.current.events[0].riderSlug).toBe('get_current_season_event_counts-2025')
+    expect(result.current.distance[0].riderSlug).toBe('get_current_season_distances-2025')
+    expect(result.previous.events[0].riderSlug).toBe('get_current_season_event_counts-2024')
+    expect(result.previous.distance[0].riderSlug).toBe('get_current_season_distances-2024')
   })
 })

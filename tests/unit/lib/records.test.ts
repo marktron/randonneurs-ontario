@@ -129,8 +129,7 @@ vi.mock('@/lib/supabase', () => ({
 import {
   getLifetimeRecords,
   getSeasonRecords,
-  getCurrentSeasonDistance,
-  getCurrentSeasonEvents,
+  getRecentSeasonLeaders,
   getClubAchievements,
   getRouteRecords,
   getPbpRecords,
@@ -239,55 +238,32 @@ describe('Records Data Module', () => {
     })
   })
 
-  describe('getCurrentSeasonDistance', () => {
-    it('returns array of rider records', async () => {
-      const result = await getCurrentSeasonDistance()
+  describe('getRecentSeasonLeaders', () => {
+    it('returns rider records for the current and the previous season', async () => {
+      const result = await getRecentSeasonLeaders()
 
-      expect(Array.isArray(result)).toBe(true)
-      if (result.length > 0) {
-        expect(result[0]).toMatchObject({
-          rank: expect.any(Number),
-          riderSlug: expect.any(String),
-          riderName: expect.any(String),
-          value: expect.any(Number),
-        })
+      expect(result.previous.season).toBe(result.current.season - 1)
+      for (const leaders of [result.current, result.previous]) {
+        for (const records of [leaders.events, leaders.distance]) {
+          expect(records[0]).toMatchObject({
+            rank: expect.any(Number),
+            riderSlug: expect.any(String),
+            riderName: expect.any(String),
+            value: expect.any(Number),
+          })
+        }
       }
     })
 
-    it('passes current season as parameter', async () => {
-      await getCurrentSeasonDistance()
+    it('passes each season to both leader RPCs', async () => {
+      const { current, previous } = await getRecentSeasonLeaders()
 
-      const call = rpcCalls.find((c) => c.functionName === 'get_current_season_distances')
-      expect(call?.params).toMatchObject({
-        p_season: expect.any(Number),
-        limit_count: 10,
-      })
-    })
-  })
-
-  describe('getCurrentSeasonEvents', () => {
-    it('returns array of rider records', async () => {
-      const result = await getCurrentSeasonEvents()
-
-      expect(Array.isArray(result)).toBe(true)
-      if (result.length > 0) {
-        expect(result[0]).toMatchObject({
-          rank: expect.any(Number),
-          riderSlug: expect.any(String),
-          riderName: expect.any(String),
-          value: expect.any(Number),
-        })
+      for (const fn of ['get_current_season_distances', 'get_current_season_event_counts']) {
+        const seasons = rpcCalls
+          .filter((c) => c.functionName === fn)
+          .map((c) => (c.params as { p_season: number; limit_count: number }).p_season)
+        expect(seasons.sort()).toEqual([previous.season, current.season])
       }
-    })
-
-    it('passes current season as parameter', async () => {
-      await getCurrentSeasonEvents()
-
-      const call = rpcCalls.find((c) => c.functionName === 'get_current_season_event_counts')
-      expect(call?.params).toMatchObject({
-        p_season: expect.any(Number),
-        limit_count: 10,
-      })
     })
   })
 

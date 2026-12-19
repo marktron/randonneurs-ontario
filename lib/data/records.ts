@@ -6,7 +6,7 @@
  *
  * CACHING STRATEGY:
  * - Historical records: 24 hours (86400 seconds)
- * - Current season data: 1 hour (3600 seconds)
+ * - Current and previous season leaders: 1 hour (3600 seconds)
  *
  * All functions use database-side aggregation via PostgreSQL functions
  * for optimal performance (returning only top N results instead of all rows).
@@ -26,6 +26,8 @@ import type {
   GraniteAnvilRecords,
   RiderRecord,
   RiderTimeRecord,
+  SeasonLeaders,
+  RecentSeasonLeaders,
   SeasonRiderRecord,
   ClubSeasonRecord,
   RouteRecord,
@@ -269,62 +271,65 @@ export async function getSeasonRecords(): Promise<SeasonRecords> {
 }
 
 // ============================================================================
-// CURRENT SEASON DISTANCE
+// RECENT SEASON LEADERS (current season and the one before it)
 // ============================================================================
 
-const getCurrentSeasonDistanceInner = cache(async (): Promise<RiderRecord[]> => {
-  const currentSeason = getCurrentSeason()
+async function fetchSeasonLeaders(season: number): Promise<SeasonLeaders> {
   const supabase = getSupabase()
 
-  const { data, error } = await supabase.rpc('get_current_season_distances', {
-    p_season: currentSeason,
-    limit_count: RECORD_LIMIT,
-  })
+  const [eventsResult, distanceResult] = await Promise.all([
+    supabase.rpc('get_current_season_event_counts', {
+      p_season: season,
+      limit_count: RECORD_LIMIT,
+    }),
+    supabase.rpc('get_current_season_distances', {
+      p_season: season,
+      limit_count: RECORD_LIMIT,
+    }),
+  ])
 
-  if (error) {
-    return handleDataError(error, { operation: 'getCurrentSeasonDistance' }, [])
+  if (eventsResult.error) {
+    handleDataError(eventsResult.error, { operation: 'getRecentSeasonLeaders.events' }, [])
+  }
+  if (distanceResult.error) {
+    handleDataError(distanceResult.error, { operation: 'getRecentSeasonLeaders.distance' }, [])
   }
 
-  return toRiderRecords(data)
-})
-
-export async function getCurrentSeasonDistance(): Promise<RiderRecord[]> {
-  return unstable_cache(async () => getCurrentSeasonDistanceInner(), ['records-current-season'], {
-    tags: ['records', 'records-current-season'],
-    revalidate: CACHE_TTL_CURRENT,
-  })()
+  return {
+    season,
+    events: eventsResult.error ? [] : toRiderRecords(eventsResult.data),
+    distance: distanceResult.error ? [] : toRiderRecords(distanceResult.data),
+  }
 }
 
-// ============================================================================
-// CURRENT SEASON EVENTS
-// ============================================================================
-
-const getCurrentSeasonEventsInner = cache(async (): Promise<RiderRecord[]> => {
-  const currentSeason = getCurrentSeason()
-  const supabase = getSupabase()
-
-  const { data, error } = await supabase.rpc('get_current_season_event_counts', {
-    p_season: currentSeason,
-    limit_count: RECORD_LIMIT,
-  })
-
-  if (error) {
-    return handleDataError(error, { operation: 'getCurrentSeasonEvents' }, [])
-  }
-
-  return toRiderRecords(data)
-})
-
-export async function getCurrentSeasonEvents(): Promise<RiderRecord[]> {
+// Both seasons use the short TTL: results for the previous season keep
+// arriving after the current season has been rolled forward.
+function getSeasonLeaders(season: number): Promise<SeasonLeaders> {
   return unstable_cache(
-    async () => getCurrentSeasonEventsInner(),
-    ['records-current-season-events'],
+    async () => fetchSeasonLeaders(season),
+    ['records-season-leaders', String(season)],
     {
-      tags: ['records', 'records-current-season-events'],
+      tags: ['records', 'records-season-leaders'],
       revalidate: CACHE_TTL_CURRENT,
     }
   )()
 }
+
+/**
+ * Event-count and distance leaders for the current season and the one before.
+ *
+ * The page always shows the previous season and only shows the current one
+ * once it has finishers, so rolling NEXT_PUBLIC_CURRENT_SEASON forward before
+ * the new season's first ride does not leave the tables empty.
+ */
+export const getRecentSeasonLeaders = cache(async (): Promise<RecentSeasonLeaders> => {
+  const currentSeason = getCurrentSeason()
+  const [current, previous] = await Promise.all([
+    getSeasonLeaders(currentSeason),
+    getSeasonLeaders(currentSeason - 1),
+  ])
+  return { current, previous }
+})
 
 // ============================================================================
 // CLUB ACHIEVEMENTS

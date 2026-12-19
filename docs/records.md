@@ -45,12 +45,19 @@ Recipients of distance awards from Audax Club Parisien. These lists show all rec
 
 Best single-season performances.
 
-| Record                       | Description                                        |
-| ---------------------------- | -------------------------------------------------- |
-| Most Events in a Season      | Highest event count in a single season             |
-| Highest Season Distance      | Most kilometers in a single season                 |
-| Most Events in {season}      | Top riders by finished event count, current season |
-| Highest Distance in {season} | Top riders by distance in the current season       |
+| Record                       | Description                                       |
+| ---------------------------- | ------------------------------------------------- |
+| Most Events in a Season      | Highest event count in a single season            |
+| Highest Season Distance      | Most kilometers in a single season                |
+| Most Events in {season}      | Top riders by finished event count in that season |
+| Highest Distance in {season} | Top riders by distance in that season             |
+
+The two `{season}` tables are shown once per season, for up to two seasons:
+
+- **Last season** (current season minus one) always shows, as the final standings.
+- **Current season** shows above it once at least one rider has a finish in that season.
+
+The current season comes from `NEXT_PUBLIC_CURRENT_SEASON`, which is rolled forward before the new year's first ride. Hiding the current season's pair until it has finishers keeps the page from showing two empty tables in that gap. There is no threshold or date cutoff: the first finish of the new season makes its tables appear, and last season's stay below them all year.
 
 ### Club Achievements
 
@@ -96,7 +103,7 @@ Records from Ontario's premier 1200km grand randonnée.
 Records are cached at two different intervals:
 
 - **Historical records** (24 hours): Lifetime achievements, past season records, club achievements, route popularity, PBP, and Granite Anvil records
-- **Current season** (1 hour): Current season distance leaders
+- **Season leaders** (1 hour): Event and distance leaders for the current and previous season. The previous season uses the short interval too, because its results keep arriving after the season is rolled forward
 
 ### Data Sources
 
