@@ -104,5 +104,7 @@ describe('simplifyTrack', () => {
       lng: -79 + (i % 2) * 0.05,
     }))
     expect(simplifyTrack(pts).length).toBeGreaterThan(19_000)
-  })
+    // Worst case for the algorithm: about 1.5 s on a laptop and past the 5 s
+    // default on a loaded CI runner. The test is about depth, not speed.
+  }, 30_000)
 })
