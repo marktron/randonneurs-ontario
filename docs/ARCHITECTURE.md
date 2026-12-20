@@ -273,6 +273,13 @@ Markdown body content.
 
 **`draft` frontmatter flag:** set `draft: true` to keep a page out of production entirely without deleting the file. `getAllPages()` always excludes draft pages (so they never appear in listings, the admin nav-link picker, or the sitemap), and `getPage(slug)` treats a draft page as not-found whenever `NODE_ENV === 'production'` — but still renders it in development, so an author can preview work-in-progress content locally before flipping the flag off. Use this for any page that isn't ready for real users to land on; a lorem-ipsum placeholder (`content/pages/test-page.md`) shipped live at `/test-page` and in the sitemap before this flag existed, which is why it exists now.
 
+**Responsive tables:** `app/[slug]/page.tsx` renders the body with `<MarkdownContent wideTables />`, which changes how markdown tables lay out on content pages. Nothing is needed in the frontmatter.
+
+- At `lg` and up a table grows to fit its content, centred on the reading column, up to `max-w-6xl` or the viewport, while body text keeps its line length. A table narrower than the column still fills the column.
+- Below `lg` each row becomes a stacked card of label/value pairs. `lib/rehype-table-labels.ts` copies each column's header text onto its body cells as `data-label`, and the `.table-cards` rules in `app/globals.css` show it beside the value. The header row is visually hidden. The first cell is the card's title, shown without a label, and the rest sit two to a line. When that leaves the last cell alone on a line (an even number of columns), it joins the title line instead, right-aligned and also unlabelled. So put the row's identifying column first and, with an even number of columns, a self-explanatory one last.
+
+Everywhere else `MarkdownContent` is used (news, registration pages, the admin guide) the prop is off and tables keep the plain horizontal-scroll wrapper, because those layouts have no free space beside the column. `content/pages/homologation-numbers.md` is the page this was built for; with 613 rows it is very long on a phone.
+
 **`lastModified` for the sitemap:** `getAllPages()` also computes `lastModifiedDate` per page — the frontmatter `lastUpdated` date when present, otherwise the markdown file's mtime — consumed by `app/sitemap.ts` for the page's `lastModified` field.
 
 ### Site Navigation

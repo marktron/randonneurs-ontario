@@ -192,6 +192,77 @@
   }
 }
 
+/* Markdown tables as stacked cards below lg (64rem). Applied by
+   MarkdownContent's wideTables prop; cell labels come from the data-label
+   attribute set by lib/rehype-table-labels.ts. At lg and up the table is a
+   normal table. */
+@media (width < 64rem) {
+  .table-cards,
+  .table-cards tbody {
+    display: block;
+  }
+  /* Headers stay available to assistive tech; the labels repeat them visually. */
+  .table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The first cell is the card's title. The rest are label/value pairs, two
+     to a line. */
+  .table-cards tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 1.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.625rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .table-cards tbody td {
+    display: flex;
+    flex: 0 0 calc(50% - 0.75rem);
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+    padding: 0.125rem 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .table-cards tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 0.875em;
+    font-weight: 400;
+    text-align: left;
+  }
+  .table-cards tbody td:first-child {
+    order: -2;
+    flex: 1 1 auto;
+    font-weight: 600;
+    text-align: left;
+  }
+  /* With an odd number of pairs the last cell would sit alone on its own
+     line, so it joins the title line instead, right-aligned, and drops to a
+     line of its own only when the two do not fit. Neither shows a label. */
+  .table-cards tbody td:last-child:nth-child(even) {
+    order: -1;
+    flex: 0 1 auto;
+    margin-left: auto;
+    color: var(--muted-foreground);
+  }
+  .table-cards tbody td:first-child::before,
+  .table-cards tbody td:last-child:nth-child(even)::before {
+    content: none;
+  }
+}
+
 /* Editorial prose — maps @tailwindcss/typography color slots to the shadcn theme.
    Dark mode works automatically because the theme variables switch in .dark. */
 @utility prose-editorial {

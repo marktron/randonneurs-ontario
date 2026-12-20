@@ -56,7 +56,7 @@ export default async function ContentPage({ params }: PageProps) {
         </div>
       )}
       <article className="content-container-editorial py-6">
-        <MarkdownContent content={page.content} />
+        <MarkdownContent content={page.content} wideTables />
       </article>
     </PageShell>
   )

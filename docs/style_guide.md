@@ -15,6 +15,7 @@
   - Data-heavy pages: `max-w-6xl` to `max-w-7xl`.
 - **Spacing rhythm:** 4/8/12/16/24/32px steps (Tailwind: `space-y-4/6/8`, `py-12/16`, `gap-6/8`).
 - **Breakouts:** allow images, pull quotes, and route maps to “break the column” on desktop; keep body line-length stable.
+  - Markdown tables on content pages (`content/pages/*.md`) break out automatically at `lg`+ via `MarkdownContent`'s `wideTables` prop, up to `max-w-6xl`. Below `lg` the same prop stacks each row as a card of label/value pairs (§7).
 
 ### 3) Color + surfaces
 
