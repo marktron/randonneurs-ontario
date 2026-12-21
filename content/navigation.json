@@ -151,6 +151,10 @@
         {
           "label": "Records",
           "href": "/records"
+        },
+        {
+          "label": "2026 Homologation Numbers",
+          "href": "/homologation-numbers"
         }
       ]
     },
@@ -172,8 +176,7 @@
         },
         {
           "label": "Slack",
-          "href": "{{slackInvite}}",
-          "external": true
+          "href": "{{slackInvite}}"
         },
         {
           "label": "Facebook Group",
