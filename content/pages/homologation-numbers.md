@@ -153,7 +153,7 @@ lastUpdated: 2026-12-22
 | DESHAIES, Marc               | 1056154      |      200 | 12:24  | 2026-05-02 | Huron                           |
 | DESHAIES, Marc               | 1068351      |      200 | 07:27  | 2026-08-08 | Huron                           |
 | DESHAIES, Marc               | 1087608      |      200 | 10:50  | 2026-12-12 | Huron                           |
-| DESHAIES, Marc               |              |      600 | 37:10  | 2026-06-15 | Huron                           |
+| DESHAIES, Marc               | 186602       |      600 | 37:10  | 2026-06-15 | Huron                           |
 | DESHAIES, Marc               | 370888       |      300 | 13:29  | 2026-10-10 | Huron                           |
 | DESHAIES, Marc               | 234143       |      400 | 19:15  | 2026-06-27 | Huron                           |
 | DESHAIES, Marc               | 238854       |      400 | 20:51  | 2026-11-07 | Huron                           |
