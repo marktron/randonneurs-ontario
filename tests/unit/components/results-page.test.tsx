@@ -98,6 +98,21 @@ describe('ResultsPage', () => {
     expect(screen.queryByText('1,200 km')).not.toBeInTheDocument()
   })
 
+  // Only the geographic chapters are chapters. The others are event series.
+  it.each([
+    ['Paris-Brest-Paris', 'pbp', 'Paris-Brest-Paris 2023 Results'],
+    ['Granite Anvil', 'granite-anvil', 'Granite Anvil 2023 Results'],
+    ['Flèche', 'fleche', 'Flèche 2023 Results'],
+    ['Permanents', 'permanent', 'Permanents 2023 Results'],
+  ])('leaves "Chapter" out of the %s title', (chapter, chapterSlug, expected) => {
+    render(
+      <ResultsPage {...defaultProps} chapter={chapter} chapterSlug={chapterSlug} year={2023} />
+    )
+
+    const hero = screen.getByTestId('page-hero')
+    expect(hero.textContent).toBe(expected)
+  })
+
   it('renders the event date in long form', () => {
     render(<ResultsPage {...defaultProps} />)
 

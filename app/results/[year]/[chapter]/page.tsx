@@ -7,6 +7,7 @@ import {
   getAllChaptersWithYears,
 } from '@/lib/data/results'
 import { BreadcrumbJsonLd } from '@/components/structured-data'
+import { isResultsSeries } from '@/lib/chapter-config'
 
 // Revalidate every hour - results don't change frequently
 export const revalidate = 3600
@@ -41,7 +42,9 @@ export async function generateMetadata({ params }: ResultsPageParams) {
 
   return {
     title: `${meta.name} ${year} Results`,
-    description: `View ${year} brevet and populaire results from the ${meta.name} chapter of Randonneurs Ontario.`,
+    description: isResultsSeries(chapter)
+      ? `View ${year} ${meta.name} results from Randonneurs Ontario.`
+      : `View ${year} brevet and populaire results from the ${meta.name} chapter of Randonneurs Ontario.`,
   }
 }
 

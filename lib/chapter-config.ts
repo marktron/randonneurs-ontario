@@ -128,6 +128,25 @@ export function isRealChapterDbSlug(dbSlug: string | null | undefined): boolean 
   return dbSlug != null && getRealChapterDbSlugs().includes(dbSlug)
 }
 
+// Results pages that group an event series, not a geographic chapter.
+const RESULTS_SERIES_SLUGS = new Set(['fleche', 'permanent', 'pbp', 'granite-anvil'])
+
+/**
+ * Heading for a results page, e.g. "Toronto Chapter 2025 Results".
+ * A series such as Paris-Brest-Paris is not a chapter, so it reads
+ * "Paris-Brest-Paris 2023 Results".
+ */
+export function getResultsHeading(urlSlug: string, name: string, year: number | string): string {
+  return RESULTS_SERIES_SLUGS.has(urlSlug)
+    ? `${name} ${year} Results`
+    : `${name} Chapter ${year} Results`
+}
+
+/** Whether a results page groups an event series (PBP, flèche, ...) and not a chapter. */
+export function isResultsSeries(urlSlug: string): boolean {
+  return RESULTS_SERIES_SLUGS.has(urlSlug)
+}
+
 /**
  * Get chapter info for results pages (includes special collections)
  */

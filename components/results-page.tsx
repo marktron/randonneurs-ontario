@@ -6,6 +6,7 @@ import { PageShell } from '@/components/page-shell'
 import { PageHero } from '@/components/page-hero'
 import { devData } from '@/lib/dev-data'
 import { type EventResult } from '@/lib/data/results'
+import { getResultsHeading } from '@/lib/chapter-config'
 import { formatLongDate, isFinishedResultTime } from '@/lib/utils'
 import { AwardBadge } from '@/components/award-badge'
 import {
@@ -68,7 +69,7 @@ export function ResultsPage({
       <PageHero
         image={coverImage}
         eyebrow="Season Results"
-        title={`${chapter} Chapter ${year} Results`}
+        title={getResultsHeading(chapterSlug, chapter, year)}
         description={description}
       />
 
