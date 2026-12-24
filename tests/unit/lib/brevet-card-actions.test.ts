@@ -435,6 +435,85 @@ describe('checkInAtControl input validation', () => {
     expect(fromCalls.find((c) => c.table === 'event_controls')).toBeUndefined()
   })
 
+  describe('offline taps that sync after check-ins have closed (issue #161)', () => {
+    // A 200 started 30 hours ago. Its acceptance window (13h30 + 6h) closed
+    // more than ten hours ago.
+    const longAgo = torontoNowParts(-30 * 60 * 60 * 1000)
+    const oldStart = computeEventStart(longAgo.date, longAgo.time)
+
+    function makeFinishedRideRegistration() {
+      const registration = makeRegistration()
+      registration.events.event_date = longAgo.date
+      registration.events.start_time = longAgo.time
+      registration.events.status = 'completed'
+      return registration
+    }
+
+    it('keeps a tap made during the ride', async () => {
+      tables.registrations = {
+        singleResponse: { data: makeFinishedRideRegistration(), error: null },
+      }
+      tables.event_controls = { singleResponse: { data: makeControlRow(), error: null } }
+      // Tapped five hours into the ride, with no signal until the next day.
+      const tappedAt = new Date(oldStart.getTime() + 5 * 60 * 60 * 1000).toISOString()
+      const receivedAt = new Date().toISOString()
+      tables.control_checkins = {
+        insertResponse: {
+          data: {
+            control_id: 'ctrl-1',
+            checked_in_at: tappedAt,
+            received_at: receivedAt,
+            method: 'manual',
+            distance_to_control_m: null,
+          },
+          error: null,
+        },
+      }
+
+      const result = await checkInAtControl(TOKEN, { controlId: 'ctrl-1', checkedInAt: tappedAt })
+
+      expect(result.error).toBeUndefined()
+      expect(result.success).toBe(true)
+      const insert = fromCalls.find(
+        (call) => call.table === 'control_checkins' && call.ops.includes('insert')
+      )
+      expect(insert?.insertPayload).toMatchObject({ checked_in_at: tappedAt })
+      // The organizer sees it flagged as a late sync.
+      expect(result.data!.checkin.flags.lateSync).toBe(true)
+    })
+
+    it('rejects a tap made after check-ins closed', async () => {
+      tables.registrations = {
+        singleResponse: { data: makeFinishedRideRegistration(), error: null },
+      }
+
+      const result = await checkInAtControl(TOKEN, {
+        controlId: 'ctrl-1',
+        checkedInAt: new Date().toISOString(),
+      })
+
+      expect(result.success).toBe(false)
+      expect(result.error).toMatch(/after check-ins closed/i)
+      expect(fromCalls.find((c) => c.table === 'control_checkins')).toBeUndefined()
+    })
+
+    it('rejects any tap while the event is still more than two hours away', async () => {
+      const upcoming = torontoNowParts(5 * 60 * 60 * 1000)
+      const registration = makeRegistration()
+      registration.events.event_date = upcoming.date
+      registration.events.start_time = upcoming.time
+      tables.registrations = { singleResponse: { data: registration, error: null } }
+
+      const result = await checkInAtControl(TOKEN, {
+        controlId: 'ctrl-1',
+        checkedInAt: new Date().toISOString(),
+      })
+
+      expect(result.success).toBe(false)
+      expect(result.error).toMatch(/only accepted/i)
+    })
+  })
+
   it('accepts a checkedInAt inside the acceptance window (happy path)', async () => {
     tables.registrations = { singleResponse: { data: makeRegistration(), error: null } }
     tables.event_controls = { singleResponse: { data: makeControlRow(), error: null } }

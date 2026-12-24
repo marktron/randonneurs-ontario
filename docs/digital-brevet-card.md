@@ -517,11 +517,18 @@ never changes between events.
 - `checkInAtControl(token, input)` — input validation
   (`Number.isFinite` coordinates/accuracy, accuracy capped), rate limit
   (`isRateLimited('checkin', token, 30, 15 min)`), **event-window check**:
-  check-ins are rejected outside [event start − 2 h, event start + ACP time
-  limit + 6 h] with a clear message (prevents accidental test check-ins
-  from polluting real data). The **claimed tap time is bounded too**:
-  `checked_in_at` may not be in the future (beyond clock skew) or before
-  check-in opened — riders can't backdate outside the window. Normal writes
+  the window is [event start − 2 h, event start + ACP time limit + 6 h],
+  and a rejection carries a clear message (prevents accidental test
+  check-ins from polluting real data). Nothing is accepted before the
+  window opens on the server's clock. Past that, the window bounds the
+  **claimed tap time**, not the upload: `checked_in_at` may not be in the
+  future (beyond clock skew), before check-in opened, or after it closed.
+  A tap made during the ride is therefore stored even when the outbox
+  uploads it after the window has closed, and it shows the `lateSync` flag
+  for the organizer to judge (issue #161: the upload time used to be
+  checked, and the client drops a rejected outbox entry, so a rider who
+  had no signal until the next morning lost every queued check-in). A tap
+  made after the window closed is still rejected. Normal writes
   insert, with a unique conflict returning the existing check-in
   (idempotent). GPS enrichment requests take a separate update-only path:
   they match registration, control, `method='manual'`, undo window, and the
@@ -923,8 +930,10 @@ Each step lands as its own commit; the branch stays shippable throughout.
 1. **Route name**: `/card/[token]`.
 2. **Manual check-in policy**: allow + flag — never block a rider.
 3. **Ordering**: out-of-order check-ins allowed, flagged.
-4. **Event-day window**: check-ins rejected far outside the event window
-   ([start − 2 h, start + ACP limit + 6 h]) with a clear message.
+4. **Event-day window**: check-ins tapped far outside the event window
+   ([start − 2 h, start + ACP limit + 6 h]) are rejected with a clear
+   message. The tap time is what counts, so a late upload of an in-window
+   tap is kept and flagged.
 5. **Radius default**: **500 m** — deliberately generous while RWGPS
    control coordinates remain unaudited; tighten later per control.
 6. **Phase 1 event types**: `brevet`, `populaire`, and `permanent`.

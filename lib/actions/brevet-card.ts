@@ -22,7 +22,6 @@ import {
   deriveCheckinFlags,
   getCheckinAcceptanceWindow,
   isDigitalCardEventType,
-  isWithinCheckinAcceptanceWindow,
   resolveRecordedCheckinTime,
   RIDER_UNDO_WINDOW_MS,
   type CheckinFlags,
@@ -776,7 +775,18 @@ export async function checkInAtControl(token: string, input: CheckinInput): Prom
 
     const eventStart = resolveRiderStart(event, reg)
 
-    if (!isWithinCheckinAcceptanceWindow(eventStart, event.distance_km)) {
+    // The acceptance window bounds the tap, not the upload. A tap queued
+    // with no signal can reach the server long after the ride, and it must
+    // still be kept: the rider has no other record of that control. The row
+    // then carries the read-time `lateSync` flag for the organizer to judge.
+    const { opensAt: checkinOpensAt, closesAt: checkinClosesAt } = getCheckinAcceptanceWindow(
+      eventStart,
+      event.distance_km
+    )
+
+    // Nothing can have been tapped before check-in opens, so this one is
+    // judged on the server's clock.
+    if (Date.now() < checkinOpensAt.getTime()) {
       return {
         success: false,
         error:
@@ -796,11 +806,20 @@ export async function checkInAtControl(token: string, input: CheckinInput): Prom
     }
 
     // ...and taps backdated to before check-ins opened for this event.
-    const { opensAt: checkinOpensAt } = getCheckinAcceptanceWindow(eventStart, event.distance_km)
     if (checkedInAt.getTime() < checkinOpensAt.getTime()) {
       return {
         success: false,
         error: 'Check-in time is before check-in opened for this event (2 hours before the start)',
+      }
+    }
+
+    // ...and taps made after check-ins closed. A live tap the day after the
+    // ride lands here; a tap from during the ride that only synced now does not.
+    if (checkedInAt.getTime() > checkinClosesAt.getTime()) {
+      return {
+        success: false,
+        error:
+          'Check-in time is after check-ins closed for this event (6 hours after the time limit)',
       }
     }
 

@@ -93,9 +93,10 @@ export const CHECKIN_WINDOW_BEFORE_START_MS = 2 * 60 * 60 * 1000
 export const CHECKIN_WINDOW_AFTER_LIMIT_MS = 6 * 60 * 60 * 1000
 
 /**
- * The window during which the server accepts check-ins for an event:
- * [start − 2 h, start + ACP time limit + 6 h]. Outside it, check-ins are
- * rejected outright (prevents accidental test taps from polluting data).
+ * The window in which a check-in may be tapped:
+ * [start − 2 h, start + ACP time limit + 6 h]. A tap outside it is rejected
+ * outright (prevents accidental test taps from polluting data). The upload
+ * may arrive later: `checkInAtControl` applies the close to the tap time.
  */
 export function getCheckinAcceptanceWindow(
   eventStart: Date,
