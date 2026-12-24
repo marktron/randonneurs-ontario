@@ -338,12 +338,27 @@ export function ResultSubmissionForm({ token, initialData }: ResultSubmissionFor
               />
             </svg>
           </div>
-          <h2 className="font-serif text-2xl tracking-tight mb-2">Results Already Submitted</h2>
-          <p className="text-sm text-muted-foreground">
-            The results for this event have already been submitted to ACP.
-            <br />
-            Contact your chapter VP if you need to make changes.
-          </p>
+          {initialData.lockedReason === 'organizer' ? (
+            <>
+              <h2 className="font-serif text-2xl tracking-tight mb-2">
+                Result Recorded by the Organizer
+              </h2>
+              <p className="text-sm text-muted-foreground" data-testid="locked-by-organizer">
+                The organizer has already recorded your result for this event.
+                <br />
+                Contact your chapter VP if you need to make changes.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-serif text-2xl tracking-tight mb-2">Results Already Submitted</h2>
+              <p className="text-sm text-muted-foreground">
+                The results for this event have already been submitted to ACP.
+                <br />
+                Contact your chapter VP if you need to make changes.
+              </p>
+            </>
+          )}
         </div>
       </div>
     )

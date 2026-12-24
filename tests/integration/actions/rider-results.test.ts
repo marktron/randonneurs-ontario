@@ -75,9 +75,13 @@ vi.mock('@/lib/supabase-server', () => {
     __mockResultNotFound: () => {
       queryBuilder.single.mockResolvedValueOnce({ data: null, error: { code: 'PGRST116' } })
     },
-    __mockUpdateSuccess: () => {
+    // The rider update is conditional: .eq(token).is(organizer_edited_at).or(
+    // ownership) and resolves with a row count. `count` 0 means the row was
+    // no longer the rider's to write by the time the update ran.
+    __mockUpdateSuccess: (count = 1) => {
+      const terminal = { or: vi.fn().mockResolvedValue({ count, error: null }) }
       queryBuilder.update.mockReturnValueOnce({
-        eq: vi.fn().mockResolvedValue({ error: null }),
+        eq: vi.fn(() => ({ is: vi.fn(() => terminal) })),
       })
     },
     // Controls the registrations lookup used by getResultByToken to derive
@@ -135,7 +139,7 @@ const mockModule = await vi.importMock<{
   __reset: () => void
   __mockResultFound: (result: unknown) => void
   __mockResultNotFound: () => void
-  __mockUpdateSuccess: () => void
+  __mockUpdateSuccess: (count?: number) => void
   __mockRegistration: (
     checkinIds: string[] | null,
     preRide?: { pre_ride_date: string | null; pre_ride_start_time: string | null }
@@ -392,21 +396,19 @@ describe('submitRiderResult', () => {
   })
 
   it('accepts valid finish time formats', async () => {
-    // Mock result found for token validation
-    mockModule.__mockResultFound({
-      id: 'result-1',
-      events: { status: 'completed' },
-    })
-    mockModule.__mockUpdateSuccess()
-
-    // Test various valid formats
     const validTimes = ['1:30', '13:30', '105:45']
 
     for (const time of validTimes) {
+      mockModule.__reset()
+      // 1. token lookup, 2. conditional update, 3. revalidateResultsTags' event lookup
       mockModule.__mockResultFound({
         id: 'result-1',
+        event_id: 'event-1',
+        status: 'pending',
         events: { status: 'completed' },
       })
+      mockModule.__mockUpdateSuccess()
+      mockModule.__mockResultFound({ season: 2026, event_type: 'brevet', chapters: null })
 
       const result = await submitRiderResult({
         token: 'valid-token',
@@ -414,8 +416,7 @@ describe('submitRiderResult', () => {
         finishTime: time,
       })
 
-      // The validation should pass (even if the update fails due to mocking)
-      expect(result.error).not.toBe('Invalid finish time format. Use HH:MM (e.g., 13:30 or 105:45)')
+      expect(result).toMatchObject({ success: true })
     }
   })
 
@@ -436,6 +437,47 @@ describe('submitRiderResult', () => {
 
     // Verify update was attempted on the query builder
     expect(mockModule.__queryBuilder.update).toHaveBeenCalled()
+  })
+
+  it('refuses a row the organizer has ruled on, without writing', async () => {
+    mockModule.__mockResultFound({
+      id: 'result-1',
+      event_id: 'event-1',
+      status: 'otl',
+      submitted_at: '2026-06-06T20:00:00Z',
+      prefilled_at: null,
+      organizer_edited_at: '2026-06-07T09:00:00Z',
+      events: { status: 'completed' },
+    })
+
+    const result = await submitRiderResult({
+      token: 'valid-token',
+      status: 'finished',
+      finishTime: '13:30',
+    })
+
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/organizer has already recorded/)
+    expect(mockModule.__queryBuilder.update).not.toHaveBeenCalled()
+  })
+
+  it('reports a refusal when the organizer edit lands between the read and the write', async () => {
+    mockModule.__mockResultFound({
+      id: 'result-1',
+      event_id: 'event-1',
+      status: 'pending',
+      events: { status: 'completed' },
+    })
+    mockModule.__mockUpdateSuccess(0)
+
+    const result = await submitRiderResult({
+      token: 'valid-token',
+      status: 'finished',
+      finishTime: '13:30',
+    })
+
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/organizer has already recorded/)
   })
 
   it('revalidates the results cache after a successful submission', async () => {

@@ -348,6 +348,16 @@ export async function updateRegistrationTeamName(
 
 These actions support the rider self-service result submission flow. They use a token-based authentication system, where each result has a unique `submission_token` that is emailed to the rider after an event is completed.
 
+**Who owns a result row.** Three columns on `results` record who last wrote it, and `submitRiderResult` reads them before it writes:
+
+| Column                | Stamped by                                                                                       | Meaning                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `submitted_at`        | `submitRiderResult`                                                                              | The rider submitted it.                            |
+| `prefilled_at`        | `lib/events/finish-result.ts`                                                                    | The digital card pre-filled a finish.              |
+| `organizer_edited_at` | `createResult`, `updateResult`, `createBulkResults` (`lib/actions/results.ts`), non-pending only | An organizer ruled on it. The rider is locked out. |
+
+The rider's link may write a row that is `pending`, card pre-filled, or rider-submitted, and only while `organizer_edited_at` is null. A non-pending row with none of the markers was entered by an organizer before the column existed and is refused too. The same conditions are repeated in the UPDATE's filters, so an organizer edit that lands between the read and the write wins. An organizer hands a result back by setting it to `pending`, which clears the stamp. `getResultByToken` returns `canSubmit: false` with `lockedReason: 'organizer'` so the page shows why. Any new admin write path for results must set `organizer_edited_at`; without it a rider can undo an OTL, DQ or DNF and collect the awards that follow. Covered by `tests/integration-real/rider-result-organizer-lock.test.ts`.
+
 `submitRiderResult` busts the results caches via the shared `revalidateResultsTags` helper (`lib/revalidate-results.ts`) — the same helper the admin results actions use, so the two write paths can never drift on which tags a results change invalidates. The file-upload actions (`confirmResultUpload`, `deleteResultFile`) deliberately do **not** revalidate: the GPX/control-card fields they mutate are not selected by any public cached read (`lib/data/results.ts`, `lib/data/routes.ts`) and are only shown in the admin.
 
 ```typescript

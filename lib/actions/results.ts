@@ -19,6 +19,17 @@ import type {
 
 export type ResultStatus = 'pending' | 'finished' | 'dnf' | 'dns' | 'otl' | 'dq'
 
+/**
+ * Value for `results.organizer_edited_at` when an organizer writes a row.
+ *
+ * A stamped row belongs to the organizer: the rider's result link can no
+ * longer change it (`submitRiderResult`). A row left or put back at `pending`
+ * is not a ruling, so it carries no stamp and the rider can still submit.
+ */
+function organizerStamp(status: ResultStatus | null | undefined): string | null {
+  return status && status !== 'pending' ? new Date().toISOString() : null
+}
+
 export interface CreateResultData {
   eventId: string
   riderId: string
@@ -70,6 +81,7 @@ export async function createResult(data: CreateResultData): Promise<ActionResult
     note: note || null,
     season,
     distance_km: distanceKm,
+    organizer_edited_at: organizerStamp(status),
   }
 
   const { error } = await getSupabaseAdmin().from('results').insert(insertData)
@@ -350,13 +362,14 @@ export async function updateResult(
   // The event and rider names feed the audit entry; the update can't change them.
   const { data: target, error: targetError } = await getSupabaseAdmin()
     .from('results')
-    .select('event_id, events (name), riders (first_name, last_name)')
+    .select('event_id, status, events (name), riders (first_name, last_name)')
     .eq('id', resultId)
     .single()
   if (targetError || !target) {
     return { success: false, error: 'Result not found' }
   }
   const typedTarget = target as ResultWithEventId & {
+    status: ResultStatus | null
     events: { name: string } | null
     riders: { first_name: string; last_name: string } | null
   }
@@ -373,6 +386,10 @@ export async function updateResult(
     // An organizer editing a result makes it authoritative: clear the card
     // pre-fill marker so a later rider undo can never revert it.
     prefilled_at: null,
+    // ...and the rider's result link can no longer overwrite it. A partial
+    // edit (a note, a distance) keeps the stored status, so judge by the
+    // status the row ends up with.
+    organizer_edited_at: organizerStamp(data.status ?? typedTarget.status),
     ...(data.distanceKm !== undefined && { distance_km: data.distanceKm }),
   }
 
@@ -672,6 +689,8 @@ export async function createBulkResults(
     note: r.note || null,
     season,
     distance_km: distanceKm,
+    // Every row gets the key: a mixed-key bulk insert would null it elsewhere.
+    organizer_edited_at: organizerStamp(r.status),
   }))
 
   const { error } = await getSupabaseAdmin().from('results').insert(insertData)

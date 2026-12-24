@@ -42,7 +42,9 @@ export interface ResultSubmissionData {
   controlCardBackPath: string | null
   riderNotes: string | null
   submittedAt: string | null
-  canSubmit: boolean // false if event is already 'submitted'
+  canSubmit: boolean // false once the event is 'submitted' or the organizer has ruled
+  /** Why `canSubmit` is false; undefined while the rider can still submit. */
+  lockedReason?: 'event-submitted' | 'organizer'
   usedDigitalCard: boolean // true if the rider has any control_checkins for this event
   // The registration's approved pre-ride start, when set. Both null if the
   // rider registered on the official date, or if there's no registration row
@@ -77,6 +79,8 @@ export async function getResultByToken(token: string): Promise<ActionResult<Resu
       control_card_back_path,
       rider_notes,
       submitted_at,
+      prefilled_at,
+      organizer_edited_at,
       events (
         id,
         name,
@@ -122,8 +126,15 @@ export async function getResultByToken(token: string): Promise<ActionResult<Resu
     return { success: false, error: 'Invalid result data' }
   }
 
-  // Check if event allows submissions (not yet submitted to ACP)
-  const canSubmit = event.status !== 'submitted'
+  // Submissions close when the event goes to ACP, and for a single rider as
+  // soon as the organizer has ruled on their result.
+  const lockedReason: ResultSubmissionData['lockedReason'] =
+    event.status === 'submitted'
+      ? 'event-submitted'
+      : riderMaySubmit(typedResult as unknown as ResultOwnership)
+        ? undefined
+        : 'organizer'
+  const canSubmit = lockedReason === undefined
 
   // A rider who checked in at any control via the digital brevet card has no
   // paper card to photograph, so the form should hide that section. Mirrors
@@ -181,11 +192,37 @@ export async function getResultByToken(token: string): Promise<ActionResult<Resu
       riderNotes: typedResult.rider_notes,
       submittedAt: typedResult.submitted_at,
       canSubmit,
+      lockedReason,
       usedDigitalCard,
       preRideDate,
       preRideStartTime,
     },
   }
+}
+
+/** The columns that say who a result row belongs to. */
+interface ResultOwnership {
+  status: string | null
+  submitted_at: string | null
+  prefilled_at: string | null
+  organizer_edited_at: string | null
+}
+
+const ORGANIZER_RULED_ERROR =
+  'The organizer has already recorded your result for this event. Contact your chapter VP for changes.'
+
+/**
+ * Whether the rider's own link may write this row.
+ *
+ * Yes while the row is pending, is a finish the digital card pre-filled, or
+ * was submitted by the rider, and the organizer has not written to it since
+ * (`organizer_edited_at`, stamped by the admin actions in
+ * `lib/actions/results.ts`). A row with none of those markers was entered by
+ * an organizer before the stamp existed, and is theirs too.
+ */
+function riderMaySubmit(row: ResultOwnership): boolean {
+  if (row.organizer_edited_at) return false
+  return (row.status ?? 'pending') === 'pending' || !!row.prefilled_at || !!row.submitted_at
 }
 
 export interface SubmitResultInput {
@@ -229,7 +266,7 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
   // First, verify the token and check event status
   const { data: result, error: fetchError } = await supabase
     .from('results')
-    .select('id, event_id, events(status)')
+    .select('id, event_id, status, submitted_at, prefilled_at, organizer_edited_at, events(status)')
     .eq('submission_token', token)
     .single()
 
@@ -237,13 +274,17 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
     return { success: false, error: 'Result not found or invalid token' }
   }
 
-  const typedResult = result as ResultWithEventStatus
+  const typedResult = result as ResultWithEventStatus & ResultOwnership
 
   if (typedResult.events?.status === 'submitted') {
     return {
       success: false,
       error: 'Results have already been submitted to ACP. Contact your chapter VP for changes.',
     }
+  }
+
+  if (!riderMaySubmit(typedResult)) {
+    return { success: false, error: ORGANIZER_RULED_ERROR }
   }
 
   // Update the result
@@ -258,10 +299,16 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
     prefilled_at: null,
   }
 
-  const { error: updateError } = await supabase
+  // Re-assert in the write what was just checked, so an organizer edit that
+  // lands between the read and this update still wins.
+  // Counted, not `.select('id')`ed: with the `or` filter below, asking for a
+  // representation failed with "column results.status does not exist".
+  const { count: written, error: updateError } = await supabase
     .from('results')
-    .update(updateData)
+    .update(updateData, { count: 'exact' })
     .eq('submission_token', token)
+    .is('organizer_edited_at', null)
+    .or('status.eq.pending,prefilled_at.not.is.null,submitted_at.not.is.null')
 
   if (updateError) {
     return handleSupabaseError(
@@ -269,6 +316,9 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
       { operation: 'submitResult' },
       'Failed to submit result'
     )
+  }
+  if (!written) {
+    return { success: false, error: ORGANIZER_RULED_ERROR }
   }
 
   // Bust the results caches so the rider's submission appears on the public

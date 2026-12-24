@@ -523,6 +523,22 @@ describe('ResultSubmissionForm', () => {
     })
   })
 
+  describe('organizer has ruled', () => {
+    it('says the organizer recorded the result and offers no form', () => {
+      render(
+        <ResultSubmissionForm
+          token="test-token-123"
+          initialData={{ ...mockInitialData, canSubmit: false, lockedReason: 'organizer' }}
+        />
+      )
+
+      expect(screen.getByText('Result Recorded by the Organizer')).toBeInTheDocument()
+      expect(screen.getByTestId('locked-by-organizer')).toHaveTextContent(/chapter VP/)
+      expect(screen.queryByText('Results Already Submitted')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /submit your result/i })).not.toBeInTheDocument()
+    })
+  })
+
   describe('almost-done banner', () => {
     it('shows the almost-done banner when finished with no track', () => {
       render(
