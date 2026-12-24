@@ -132,6 +132,8 @@ Event slugs are `${createSlug(name)}-${distanceKm}km-${eventDate}`, built by `bu
 
 `/register/[slug]` tries the direct lookup first. On a miss it calls `getEventSlugRedirect`, which joins `events!inner(slug)` so RLS hides drafts from anon, and issues `permanentRedirect('/register/<currentSlug>')` (308). Only when both miss does it call `notFound()`. A query error is logged and rethrown, so a transient failure is never cached as a null.
 
+`event_slug_history` is readable only where its event is: the SELECT policy is `is_admin() OR EXISTS (SELECT 1 FROM events WHERE id = event_id)`, and the subquery runs under the caller's RLS on `events`. An old slug spells out the event name, distance and former date, so a draft's history must not be listable with the anon key. Rows are kept while the event is a draft and become visible when it is published. Covered by `tests/integration-real/event-slug-history-table.test.ts`.
+
 ### lib/data/results.ts
 
 ```typescript
