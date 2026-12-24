@@ -51,6 +51,9 @@ export function useRegistrationForm(options: UseRegistrationFormOptions = {}) {
   // UI state
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  // The rider picked in the match dialog already had a different email on
+  // file; it was not changed, and the success message says so.
+  const [emailChangePending, setEmailChangePending] = useState(false)
   const [membershipErrorVariant, setMembershipErrorVariant] =
     useState<MembershipErrorVariant | null>(null)
   // Season the membership error refers to (the event's season). Deliberately
@@ -158,6 +161,7 @@ export function useRegistrationForm(options: UseRegistrationFormOptions = {}) {
         brevetCardType,
       })
       setMatchDialogOpen(false)
+      setEmailChangePending(result.emailChangePending === true)
       setSuccess(true)
       router.refresh()
 
@@ -230,6 +234,7 @@ export function useRegistrationForm(options: UseRegistrationFormOptions = {}) {
     error,
     setError,
     success,
+    emailChangePending,
     membershipErrorVariant,
     setMembershipErrorVariant,
     membershipErrorSeason,

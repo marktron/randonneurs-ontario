@@ -118,7 +118,11 @@ export function FlecheRegistrationForm({
   if (form.success) {
     return (
       <div className={wrapperClassName}>
-        <RegistrationSuccess successRef={form.successRef} title="You're registered!">
+        <RegistrationSuccess
+          successRef={form.successRef}
+          title="You're registered!"
+          emailChangePending={form.emailChangePending}
+        >
           Team: {resolvedTeamName}
         </RegistrationSuccess>
 

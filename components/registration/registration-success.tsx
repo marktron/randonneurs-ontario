@@ -10,10 +10,20 @@ interface RegistrationSuccessProps {
   children: React.ReactNode
   /** Forms pass their focus ref so the success message receives focus. */
   successRef?: React.RefObject<HTMLDivElement | null>
+  /**
+   * The rider picked an existing record that has a different email on file.
+   * That record was left alone, so say where the confirmation went.
+   */
+  emailChangePending?: boolean
 }
 
 /** Green-checkmark success block shared by the registration and result forms. */
-export function RegistrationSuccess({ title, children, successRef }: RegistrationSuccessProps) {
+export function RegistrationSuccess({
+  title,
+  children,
+  successRef,
+  emailChangePending = false,
+}: RegistrationSuccessProps) {
   return (
     <div
       ref={successRef}
@@ -35,6 +45,16 @@ export function RegistrationSuccess({ title, children, successRef }: Registratio
       </div>
       <h2 className="font-serif text-2xl tracking-tight mb-2">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
+      {emailChangePending && (
+        <p
+          className="mt-4 rounded-lg border border-border bg-muted/30 p-3 text-left text-sm text-muted-foreground"
+          data-testid="email-change-pending"
+        >
+          Your rider record has a different email address on file. We sent that address a link to
+          confirm the new one. Until it is confirmed, result and brevet card emails go to the old
+          address. No access to it any more? Ask your chapter VP to update your email.
+        </p>
+      )}
     </div>
   )
 }

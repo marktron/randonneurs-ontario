@@ -158,6 +158,47 @@ describe('RegistrationForm', () => {
       })
     })
 
+    it('does not mention an email confirmation on an ordinary success', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<RegistrationForm {...defaultProps} />)
+
+      await user.type(screen.getByLabelText(/first name/i), 'John')
+      await user.type(screen.getByLabelText(/last name/i), 'Doe')
+      await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+      await user.type(container.querySelector('#emergencyContactName')!, 'Jane Doe')
+      await user.type(container.querySelector('#emergencyContactPhone')!, '555-1234')
+      await user.type(container.querySelector('#phone')!, '416-555-9999')
+
+      await user.click(screen.getByRole('button', { name: /register/i }))
+
+      await waitFor(() => {
+        expect(screen.getByText(/you're registered/i)).toBeInTheDocument()
+      })
+      expect(screen.queryByTestId('email-change-pending')).not.toBeInTheDocument()
+    })
+
+    it('says a confirmation went to the address on file when the email change is pending', async () => {
+      mockRegisterForEvent.mockResolvedValueOnce({ success: true, emailChangePending: true })
+
+      const user = userEvent.setup()
+      const { container } = render(<RegistrationForm {...defaultProps} />)
+
+      await user.type(screen.getByLabelText(/first name/i), 'John')
+      await user.type(screen.getByLabelText(/last name/i), 'Doe')
+      await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+      await user.type(container.querySelector('#emergencyContactName')!, 'Jane Doe')
+      await user.type(container.querySelector('#emergencyContactPhone')!, '555-1234')
+      await user.type(container.querySelector('#phone')!, '416-555-9999')
+
+      await user.click(screen.getByRole('button', { name: /register/i }))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('email-change-pending')).toHaveTextContent(
+          /different email address on file/i
+        )
+      })
+    })
+
     it('saves form data to localStorage on success', async () => {
       const user = userEvent.setup()
       const { container } = render(<RegistrationForm {...defaultProps} />)

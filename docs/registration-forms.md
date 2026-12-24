@@ -47,6 +47,49 @@ route/date/direction section) and its own submit handler:
    `<RegistrationDialogs form={form} onSelectRider={…} onConfirmEmail={handleEmailConfirm} />`
    after the form.
 
+## Rider match claims
+
+When the submitted email matches no rider but the name is close to existing
+riders, the form opens the match dialog and resubmits through
+`completeRegistrationWithRider` with the chosen rider's id. That id comes from
+the browser and the caller is not signed in, so a name is treated as enough to
+link a ride and nothing more.
+
+| The chosen rider                        | What `completeRegistrationWithRider` does                                                                                                                                               |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| is hidden, or the id does not exist     | Refuses with "Selected rider not found". The match search never offers hidden riders.                                                                                                   |
+| scores under 0.7 against the name typed | Refuses.                                                                                                                                                                                |
+| has no email on file                    | Sets email, phone and emergency contact, and writes a `rider_merges` row. The stored name is never overwritten. Gender is written only if the form sent one.                            |
+| has a different email on file           | Links the registration and changes nothing on the rider. Writes a `rider_email_change_requests` row, emails the address on file a confirm link, and returns `emailChangePending: true`. |
+| has the same email on file              | Updates phone and emergency contact, as the email-first path does.                                                                                                                      |
+
+**Do not write name or email onto an existing rider from this action.** The
+email is where result and brevet card links go, and it is the identity a rider
+account signs in with (`docs/rider-accounts.md` links an account to the rider
+whose `email` matches). Overwriting it from an unauthenticated form is account
+takeover.
+
+### Confirming a new email
+
+- `lib/riders/email-change.ts` holds the logic. `requestRiderEmailChange` keeps
+  one open request per rider and new address, re-sends at most once every 24
+  hours, and refreshes the token when it does. Links last 14 days.
+- The email (`buildRiderEmailChangeEmail`) goes only to the address on file,
+  with the chapter VP on reply-to.
+- `/registration/confirm-email/[token]` only reads. The change happens when the
+  rider presses the button, which calls `confirmRiderEmailChange`. Mail
+  scanners prefetch links, so a GET must never confirm.
+- Confirming moves `riders.email` and nothing else. It is refused when the link
+  has expired, when the rider's email is no longer the one the link was sent to,
+  or when another rider record already has the new address (`riders.email` has
+  no unique index). It is safe to repeat.
+- Until the change is confirmed, result and card emails keep going to the old
+  address. A rider who has lost that mailbox needs an admin to edit their email.
+- The first-claim rule for riders with no email is a known limit: whoever
+  claims a historical record first gets it. The `rider_merges` row is the trail.
+
+Covered by `tests/integration-real/registration/rider-match-claim.test.ts`.
+
 ## Testing
 
 - `tests/unit/lib/registration-storage.test.ts` and

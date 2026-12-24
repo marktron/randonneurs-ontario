@@ -113,6 +113,10 @@ The view carries no rider identity, so a registration cannot be joined to a ride
 
 Regression tests in `tests/integration-real/token-column-security.test.ts` verify that the anonymous client cannot read either token column.
 
+### Rider email change tokens
+
+`rider_email_change_requests.token` is a third capability token: it lets the holder move a rider's email to the address recorded on the request. It is sent only to the address the rider already has on file. The table has RLS enabled with a single admin-only SELECT policy, and `anon` has no grants on it. See "Rider match claims" in `docs/registration-forms.md`.
+
 ## Storage Bucket Policies
 
 The app uses two Supabase Storage buckets with distinct access policies:

@@ -860,6 +860,60 @@ export type Database = {
           },
         ]
       }
+      rider_email_change_requests: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          last_sent_at: string | null
+          new_email: string
+          previous_email: string
+          rider_id: string
+          source: string
+          token: string
+        }
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_sent_at?: string | null
+          new_email: string
+          previous_email: string
+          rider_id: string
+          source?: string
+          token?: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_sent_at?: string | null
+          new_email?: string
+          previous_email?: string
+          rider_id?: string
+          source?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'rider_email_change_requests_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'public_riders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'rider_email_change_requests_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'riders'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       rider_merges: {
         Row: {
           id: string

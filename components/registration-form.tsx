@@ -92,7 +92,11 @@ export function RegistrationForm({
   if (form.success) {
     return (
       <div className={wrapperClassName}>
-        <RegistrationSuccess successRef={form.successRef} title="You're registered!">
+        <RegistrationSuccess
+          successRef={form.successRef}
+          title="You're registered!"
+          emailChangePending={form.emailChangePending}
+        >
           See you at the start line.
         </RegistrationSuccess>
 

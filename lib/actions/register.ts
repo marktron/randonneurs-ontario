@@ -70,6 +70,8 @@ import {
   type FindOrCreateRiderMatchResult,
 } from './registration/rider'
 import { finalizeRegistration } from './registration/finalize'
+import { requestRiderEmailChange } from '@/lib/riders/email-change'
+import { formatRideName } from '@/lib/events/format'
 import { createOrJoinPermanentEvent, type ResolveRideStart } from './registration/permanent-event'
 import type { BaseEmailPayload } from './registration/types'
 import { normalizeBrevetCardType, type BrevetCardType } from '@/lib/brevet-card'
@@ -130,6 +132,12 @@ export interface RegistrationResult {
    * form asks the rider to confirm and resubmits with `emailConfirmed: true`.
    */
   emailSuggestion?: string
+  /**
+   * Set when the rider picked in the match dialog already has a different
+   * email on file. Their record was not changed; the address on file was
+   * asked to confirm the new one.
+   */
+  emailChangePending?: boolean
 }
 
 // Fields shared by the scheduled-event confirmation email for a given event.
@@ -732,26 +740,34 @@ export async function completeRegistrationWithRider(
     }
 
     let riderId: string
+    let emailChangePending = false
 
     if (selectedRiderId) {
-      // User selected an existing rider - update their email and create audit log
+      // The id comes from the browser, so nothing about it is trusted: the
+      // rider must be one the match search could have offered (not hidden,
+      // name close to the submitted one), and a name is only enough to link
+      // a ride. See docs/registration-forms.md, "Rider match claims".
       riderId = selectedRiderId
 
-      // Fetch current rider data for audit log
       const { data: currentRider, error: fetchError } = await getSupabaseAdmin()
         .from('riders')
-        .select('first_name, last_name, email')
+        .select('first_name, last_name, email, hidden')
         .eq('id', selectedRiderId)
         .single()
 
-      if (fetchError || !currentRider) {
+      const rider = currentRider as {
+        first_name: string
+        last_name: string
+        email: string | null
+        hidden: boolean | null
+      } | null
+
+      // A hidden rider is never offered by the match search, so selecting
+      // one is not something the dialog can do. Same message as a bad id.
+      if (fetchError || !rider || rider.hidden) {
         return { success: false, error: 'Selected rider not found' }
       }
 
-      const rider = currentRider as { first_name: string; last_name: string; email: string | null }
-
-      // Verify the submitted name matches the selected rider to prevent
-      // someone from claiming another rider's profile via the match picker
       const nameScore = fuzzyNameScore(
         trimmedFirstName,
         trimmedLastName,
@@ -762,42 +778,63 @@ export async function completeRegistrationWithRider(
         return { success: false, error: 'Selected rider does not match the submitted name' }
       }
 
-      // Create audit log entry in rider_merges table
-      const mergeInsert: RiderMergeInsert = {
-        rider_id: selectedRiderId,
-        submitted_first_name: trimmedFirstName,
-        submitted_last_name: trimmedLastName,
-        submitted_email: normalizedEmail,
-        previous_first_name: rider.first_name,
-        previous_last_name: rider.last_name,
-        previous_email: rider.email,
-        merge_source: 'registration',
-      }
-      await getSupabaseAdmin().from('rider_merges').insert(mergeInsert)
+      const emailOnFile = rider.email?.trim() || null
 
-      // Update rider with new email and info
-      const updateData: RiderUpdate = {
-        first_name: trimmedFirstName,
-        last_name: trimmedLastName,
-        email: normalizedEmail,
-        gender: parsedGender,
-        phone: normalizedPhone || null,
-        emergency_contact_name: data.emergencyContactName?.trim() || null,
-        emergency_contact_phone: normalizedEmergencyPhone || null,
-      }
-      const { error: updateError } = await getSupabaseAdmin()
-        .from('riders')
-        .update(updateData)
-        .eq('id', selectedRiderId)
-
-      // Surface (don't throw) — the rider already exists, so registration can
-      // proceed; log the failed write so a schema/RLS problem doesn't pass
-      // silently.
-      if (updateError) {
-        logError(updateError, {
-          operation: 'registerForEvent.updateMatchedRider',
-          context: { riderId: selectedRiderId, supabaseCode: updateError.code },
+      if (emailOnFile && emailOnFile.toLowerCase() !== normalizedEmail) {
+        // The rider already has an email and this is a different one. Link
+        // the registration, change nothing on the rider, and ask the address
+        // on file to confirm. Awaited so the request row exists before the
+        // success message promises an email.
+        await requestRiderEmailChange({
+          riderId: selectedRiderId,
+          riderFirstName: rider.first_name,
+          currentEmail: emailOnFile,
+          newEmail: normalizedEmail,
+          rideName: formatRideName(event.name, event.distance_km),
+          chapterSlug: event.chapters?.slug ?? null,
         })
+        emailChangePending = true
+      } else {
+        if (!emailOnFile) {
+          // Claiming a historical record that has no email. Log what was
+          // submitted against what was stored; the stored name is kept.
+          const mergeInsert: RiderMergeInsert = {
+            rider_id: selectedRiderId,
+            submitted_first_name: trimmedFirstName,
+            submitted_last_name: trimmedLastName,
+            submitted_email: normalizedEmail,
+            previous_first_name: rider.first_name,
+            previous_last_name: rider.last_name,
+            previous_email: rider.email,
+            merge_source: 'registration',
+          }
+          await getSupabaseAdmin().from('rider_merges').insert(mergeInsert)
+        }
+
+        // Contact details only, never the name. Gender is written only when
+        // the form sent one, so a blank optional field cannot erase it.
+        const updateData: RiderUpdate = {
+          email: normalizedEmail,
+          phone: normalizedPhone || null,
+          emergency_contact_name: data.emergencyContactName?.trim() || null,
+          emergency_contact_phone: normalizedEmergencyPhone || null,
+          ...(parsedGender ? { gender: parsedGender } : {}),
+        }
+        let update = getSupabaseAdmin().from('riders').update(updateData).eq('id', selectedRiderId)
+        // Only fill an email that is still empty: if a concurrent claim set
+        // one first, this write must not replace it.
+        if (!emailOnFile) update = update.is('email', null)
+        const { error: updateError } = await update
+
+        // Surface (don't throw) — the rider already exists, so registration can
+        // proceed; log the failed write so a schema/RLS problem doesn't pass
+        // silently.
+        if (updateError) {
+          logError(updateError, {
+            operation: 'registerForEvent.updateMatchedRider',
+            context: { riderId: selectedRiderId, supabaseCode: updateError.code },
+          })
+        }
       }
     } else {
       // User confirmed they're a new rider - create new rider record.
@@ -818,7 +855,7 @@ export async function completeRegistrationWithRider(
       }
     }
 
-    return await finalizeRegistration({
+    const result = await finalizeRegistration({
       eventId,
       riderId,
       firstName: trimmedFirstName,
@@ -846,6 +883,7 @@ export async function completeRegistrationWithRider(
         revalidatePath(`/register/${event.slug}`)
       },
     })
+    return emailChangePending ? { ...result, emailChangePending: true } : result
   } catch (error) {
     return handleActionError(
       error,

@@ -765,3 +765,80 @@ https://www.randonneursontario.ca
 
   return { subject, text, html }
 }
+
+// Sent to the address a rider already has on file when someone picks that
+// rider in the registration match dialog and submits a different email.
+export interface RiderEmailChangeEmailData {
+  riderFirstName: string
+  /** The ride the registration was for, e.g. "Gentle Start 200". */
+  rideName: string
+  newEmail: string
+  confirmUrl: string
+  /** Days the confirm link stays valid. */
+  expiresInDays: number
+}
+
+export function buildRiderEmailChangeEmail(data: RiderEmailChangeEmailData): {
+  subject: string
+  text: string
+  html: string
+} {
+  const subject = 'Confirm your new email address for Randonneurs Ontario'
+
+  const safe = {
+    riderFirstName: escapeHtml(data.riderFirstName),
+    rideName: escapeHtml(data.rideName),
+    newEmail: escapeHtml(data.newEmail),
+    confirmUrl: escapeHtml(data.confirmUrl),
+  }
+
+  const text = `
+Hi ${data.riderFirstName},
+
+Someone registered for ${data.rideName} under your name using a different email address: ${data.newEmail}
+
+If that was you, confirm the new address and we'll use it for your club record from now on:
+${data.confirmUrl}
+
+The link works for ${data.expiresInDays} days. Until you confirm, result and brevet card emails keep coming to this address.
+
+If that wasn't you, do nothing. Your record has not changed. You can reply to this email to let us know.
+
+Randonneurs Ontario
+https://www.randonneursontario.ca
+  `.trim()
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <p>Hi ${safe.riderFirstName},</p>
+
+  <p>Someone registered for <strong>${safe.rideName}</strong> under your name using a different email address: <strong>${safe.newEmail}</strong></p>
+
+  <p>If that was you, confirm the new address and we'll use it for your club record from now on.</p>
+
+  <p style="text-align: center; margin: 24px 0;">
+    <a href="${safe.confirmUrl}" style="display: inline-block; background-color: #4d7c0f; color: white; padding: 8px 16px; text-decoration: none; border-radius: 6px; font-weight: 600;">Confirm new email address</a>
+  </p>
+
+  <p>The link works for ${data.expiresInDays} days. Until you confirm, result and brevet card emails keep coming to this address.</p>
+
+  <p>If that wasn't you, do nothing. Your record has not changed. You can reply to this email to let us know.</p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 32px 0;">
+
+  <p>
+    <strong>Randonneurs Ontario</strong><br>
+    <a href="https://randonneursontario.ca" style="color: #0066cc;">randonneursontario.ca</a>
+  </p>
+</body>
+</html>
+  `.trim()
+
+  return { subject, text, html }
+}

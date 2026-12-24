@@ -296,7 +296,11 @@ export function PermanentRegistrationForm({ routes }: PermanentRegistrationFormP
   if (form.success) {
     return (
       <div className="rounded-2xl border border-border bg-card p-6 md:p-8">
-        <RegistrationSuccess successRef={form.successRef} title="You're registered!">
+        <RegistrationSuccess
+          successRef={form.successRef}
+          title="You're registered!"
+          emailChangePending={form.emailChangePending}
+        >
           Your permanent ride has been scheduled. You&apos;ll receive a confirmation email shortly.
         </RegistrationSuccess>
       </div>
