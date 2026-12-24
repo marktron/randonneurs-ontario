@@ -111,7 +111,30 @@ function openHours(d: number): number {
     }
     if (remaining <= 0) break
   }
+  // Past the last band the final speed carries on, so controls beyond
+  // 1300 km keep opening later instead of all opening at the 1300 km time.
+  if (remaining > 0) hours += remaining / OPEN_SEGMENTS[OPEN_SEGMENTS.length - 1].v
   return hours
+}
+
+/**
+ * Shortest route held to the long-event rule. The banded table ends at
+ * 1300 km, and a route measured a little over that is still a 1300.
+ */
+const LONG_EVENT_MIN_KM = 1400
+
+/** Overall average a long event must hold (km/h). */
+const LONG_EVENT_MIN_AVERAGE_KMH = 12
+
+/**
+ * Overall time limit in minutes. The nominal band sets it up to 1300 km;
+ * events of 1400 km and up are held to a 12 km/h overall average of the route.
+ */
+export function overallLimitMinutes(nominalKm: NominalDistance, routeKm: number): number {
+  if (routeKm >= LONG_EVENT_MIN_KM) {
+    return Math.round((routeKm / LONG_EVENT_MIN_AVERAGE_KMH) * 60)
+  }
+  return FINISH_LIMITS_MIN[nominalKm]
 }
 
 function addMinutes(t: Date, minutes: number): Date {
@@ -124,7 +147,8 @@ function addMinutes(t: Date, minutes: number): Date {
  * Compute opening & closing times for a control.
  * - Opening: 34/32/30/28/26 km/h by segment (to 1300)
  * - Closing: 1h + d/20 for first 60 km, then 15 km/h to 600, 11.428 to 1000, 13.333 to 1300
- * - Finish control is clamped to official overall limit (200–1300)
+ * - Finish control is clamped to the overall limit: the nominal band up to
+ *   1300 km, a 12 km/h overall average from 1400 km
  */
 export function computeControlTimes(
   start: Date,
@@ -149,7 +173,7 @@ export function computeControlTimes(
   // but the cutoff must use the *nominal* distance.
   const isFinish = dCtrl >= dRoute - 1e-4
   if (isFinish) {
-    closeMin = FINISH_LIMITS_MIN[nominalKm]
+    closeMin = overallLimitMinutes(nominalKm, dRoute)
   }
 
   const closeAt = addMinutes(start, closeMin)
@@ -176,6 +200,20 @@ export function getNominalDistance(distance: number): NominalDistance {
   if (distance <= 1000) return 1000
   if (distance <= 1200) return 1200
   return 1300
+}
+
+/** How far short of a band a measured route may fall and still count as it. */
+const ROUTE_LENGTH_TOLERANCE_KM = 5
+
+/**
+ * The BRM category of a measured route length: the longest band the route
+ * covers. A 204.6 km route is a 200, not a 300. Use this for lengths read
+ * from a map, and `getNominalDistance` for a stored event distance, which is
+ * already nominal.
+ */
+export function getNominalDistanceForRouteLength(routeKm: number): NominalDistance {
+  const bands: NominalDistance[] = [1300, 1200, 1000, 600, 400, 300, 200]
+  return bands.find((band) => routeKm >= band - ROUTE_LENGTH_TOLERANCE_KM) ?? 200
 }
 
 /**

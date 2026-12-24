@@ -26,6 +26,8 @@ describe('getAcpTimeLimitMinutes', () => {
     // LRM rule: randonnées of 1400 km and up are limited to distance/12 hours,
     // not a further extension of the ACP banded table.
     expect(getAcpTimeLimitMinutes(1400)).toBe(7000)
+    // A route a little over 1300 km is still a 1300.
+    expect(getAcpTimeLimitMinutes(1310)).toBe(108 * 60 + 20)
     expect(getAcpTimeLimitMinutes(1900)).toBe(9500)
     expect(getAcpTimeLimitMinutes(2000)).toBe(10000)
   })

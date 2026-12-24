@@ -1,4 +1,4 @@
-import { FINISH_LIMITS_MIN, getNominalDistance } from '@/lib/brmTimes'
+import { getNominalDistance, overallLimitMinutes } from '@/lib/brmTimes'
 import { parseLocalDate } from '@/lib/utils'
 
 export interface FinishDayOption {
@@ -15,10 +15,7 @@ export function getAcpTimeLimitMinutes(distanceKm: number): number {
   // LRM rule: randonnées of 1400 km and up are limited to an overall 12 km/h
   // global average, not a further extension of the ACP banded table (which
   // only defines limits through 1300 km).
-  if (distanceKm > 1300) {
-    return Math.round((distanceKm / 12) * 60)
-  }
-  return FINISH_LIMITS_MIN[getNominalDistance(distanceKm)]
+  return overallLimitMinutes(getNominalDistance(distanceKm), distanceKm)
 }
 
 /**

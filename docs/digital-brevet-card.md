@@ -1108,7 +1108,7 @@ events and pre-riders from recording their real finish:
   both the result form's day picker/OTL warning and `calculateClosingTime` in
   `/api/cron/complete-events`, which previously auto-completed 1400+ km events using
   `closeHours()` (only defined through 1300 km) and closed a 2000 km event ~17 hours early.
-  The printed control card's finish clamp is untouched — see the note in
+  The printed control card's finish clamp now uses the same rule (issue #171) — see
   `docs/control-cards.md` under "Finish clamping".
 - **Day picker stops exactly at the strict cutoff.** `getFinishDayOptions` now always adds
   one buffer day past the computed cutoff window, because the form already accepts (and

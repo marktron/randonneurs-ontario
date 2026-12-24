@@ -139,7 +139,9 @@ This is the only piece of real domain logic. It implements ACP/BRM control openi
 
 ### Nominal distances
 
-`getNominalDistance(distance)` rounds up to one of: `200 | 300 | 400 | 600 | 1000 | 1200 | 1300`. This is what `NominalDistance` means everywhere else — the official BRM category, not the measured route length.
+`getNominalDistance(distance)` rounds up to one of: `200 | 300 | 400 | 600 | 1000 | 1200 | 1300`. This is what `NominalDistance` means everywhere else — the official BRM category, not the measured route length. It is meant for stored event distances, which are already nominal.
+
+`getNominalDistanceForRouteLength(routeKm)` is for a measured length, and picks the longest band the route covers: 204.6 km is a 200, not a 300. A route up to 5 km short of a band still counts as that band, to absorb map measurement error. The public generator (`app/control-cards/print/page.tsx`) uses it because a route loaded by RWGPS link arrives with its measured length (issue #170).
 
 ### Opening times
 
@@ -152,6 +154,8 @@ Piecewise speed by segment (km/h):
 | 400–600 km    | 30    |
 | 600–1000 km   | 28    |
 | 1000–1300 km  | 26    |
+
+Past 1300 km the 26 km/h speed carries on. This is the code's own extension for the club's 1900 and 2000 km events, not a published LRM table.
 
 ### Closing times
 
@@ -174,10 +178,11 @@ The finish control's close time is **not** calculated from the banded formula ab
 | 1000    | 75h           |
 | 1200    | 90h           |
 | 1300    | 108h 20m      |
+| 1400+   | route km / 12 |
 
 Finish detection uses the **route length** (actual km if provided, else nominal), but the overall limit comes from the **nominal** distance. This is intentional: a 208 km route is still a BRM 200 with the 13h30m limit.
 
-`getNominalDistance` clamps anything above 1200 km to the 1300 km band, so this table — and the printed control card's finish close time — stops at 108h 20m regardless of actual route length. `lib/events/finish-time.ts`'s `getAcpTimeLimitMinutes` corrects this for the result-submission flow (see `docs/digital-brevet-card.md` §18) by applying the LRM 12 km/h overall-average rule for anything over 1300 km, but that fix does **not** reach the printed card — a printed card for a 2000 km event still shows a 108h20m close time. Known limitation; fixing it means threading the actual distance through `computeControlTimes`'s finish branch instead of the clamped nominal one.
+`getNominalDistance` clamps anything above 1200 km to the 1300 km band, so events of 1400 km and up do not read the table. `overallLimitMinutes(nominalKm, routeKm)` in `lib/brmTimes.ts` holds them to a 12 km/h overall average of the route (1900 km closes at 158h 20m, 2000 km at 166h 40m). Both the printed card's finish control and `getAcpTimeLimitMinutes` in `lib/events/finish-time.ts` go through it, so the card, the result form and the completion cron agree (issue #171). A route between 1300 and 1400 km is still a 1300.
 
 ### Timezone
 

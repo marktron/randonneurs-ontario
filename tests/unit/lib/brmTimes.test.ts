@@ -3,6 +3,7 @@ import {
   closeHours,
   computeControlTimes,
   getNominalDistance,
+  getNominalDistanceForRouteLength,
   formatHM,
   formatControlTime,
   formatCardDate,
@@ -234,6 +235,72 @@ describe('computeControlTimes', () => {
   it('closes a 30 km control on a 200 km event at 150 minutes (1h + 30/20)', () => {
     const { closeMin } = computeControlTimes(start, 30, 200)
     expect(closeMin).toBe(150)
+  })
+})
+
+describe('events over 1300 km (issue #171)', () => {
+  const start = new Date('2025-06-15T10:00:00Z')
+
+  it('closes a 1900 km finish at the 12 km/h overall limit (158h 20m)', () => {
+    const { closeMin } = computeControlTimes(start, 1900, 1300, 1900)
+    expect(closeMin).toBe(9500)
+  })
+
+  it('closes a 2000 km finish at 166h 40m', () => {
+    const { closeMin } = computeControlTimes(start, 2000, getNominalDistance(2000), 2000)
+    expect(closeMin).toBe(10000)
+  })
+
+  it('keeps opening later for controls past 1300 km', () => {
+    const at1300 = computeControlTimes(start, 1300, 1300, 1900).openMin
+    const at1600 = computeControlTimes(start, 1600, 1300, 1900).openMin
+    const at1900 = computeControlTimes(start, 1900, 1300, 1900).openMin
+    // 26 km/h continues past 1300 km
+    const hoursTo1000 = 200 / 34 + 200 / 32 + 200 / 30 + 400 / 28
+    expect(at1600).toBe(Math.round((hoursTo1000 + 600 / 26) * 60))
+    expect(at1600).toBeGreaterThan(at1300)
+    expect(at1900).toBeGreaterThan(at1600)
+  })
+
+  it('never closes an intermediate control after the finish', () => {
+    const finish = computeControlTimes(start, 1900, 1300, 1900).closeMin
+    const late = computeControlTimes(start, 1850, 1300, 1900).closeMin
+    expect(late).toBeLessThan(finish)
+  })
+
+  it('leaves a 1300 km finish at 108h 20m', () => {
+    expect(computeControlTimes(start, 1300, 1300, 1300).closeMin).toBe(6500)
+  })
+})
+
+describe('getNominalDistanceForRouteLength (issue #170)', () => {
+  it('treats a measured 204.6 km route as a 200', () => {
+    expect(getNominalDistanceForRouteLength(204.6)).toBe(200)
+  })
+
+  it('rounds down to the band the route covers', () => {
+    expect(getNominalDistanceForRouteLength(250)).toBe(200)
+    expect(getNominalDistanceForRouteLength(312.4)).toBe(300)
+    expect(getNominalDistanceForRouteLength(405)).toBe(400)
+    expect(getNominalDistanceForRouteLength(611)).toBe(600)
+    expect(getNominalDistanceForRouteLength(1008)).toBe(1000)
+    expect(getNominalDistanceForRouteLength(1215)).toBe(1200)
+    expect(getNominalDistanceForRouteLength(1900)).toBe(1300)
+  })
+
+  it('keeps exact nominal lengths', () => {
+    for (const km of [200, 300, 400, 600, 1000, 1200, 1300] as const) {
+      expect(getNominalDistanceForRouteLength(km)).toBe(km)
+    }
+  })
+
+  it('allows a route measured slightly short of its band', () => {
+    expect(getNominalDistanceForRouteLength(298.7)).toBe(300)
+    expect(getNominalDistanceForRouteLength(294)).toBe(200)
+  })
+
+  it('treats anything under 200 km as a 200', () => {
+    expect(getNominalDistanceForRouteLength(120)).toBe(200)
   })
 })
 

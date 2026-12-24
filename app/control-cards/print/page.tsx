@@ -1,7 +1,7 @@
 import { ControlCardsPrint } from '@/components/admin/control-cards-print'
 import {
   computeControlTimes,
-  getNominalDistance,
+  getNominalDistanceForRouteLength,
   formatControlTime,
   formatCardDate,
   createTorontoDate,
@@ -66,8 +66,10 @@ export default async function PrintPage({ searchParams }: PrintPageProps) {
   const [hours, minutes] = startTimeStr.split(':').map(Number)
   const startDate = createTorontoDate(year, month - 1, day, hours, minutes)
 
-  // Get nominal distance for BRM calculations
-  const nominalDistance = getNominalDistance(distance)
+  // The form sends the measured route length for RWGPS-loaded routes, so
+  // take the band the route covers. Rounding up would print a 204.6 km
+  // route with the 300 km limit.
+  const nominalDistance = getNominalDistanceForRouteLength(distance)
 
   // Calculate control times
   const controls: ControlPoint[] = controlInputs.map((input, index) => {
