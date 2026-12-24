@@ -565,6 +565,45 @@ describe('registerForEvent (real DB)', () => {
     expect(reg?.rider_id).toBe(IDS.rider)
   })
 
+  it('keeps the stored gender when the optional field is left blank', async () => {
+    searchCCNMembership.mockResolvedValue({
+      found: true,
+      membershipId: 42,
+      type: 'Individual Membership',
+      city: 'Toronto',
+      country: 'Canada',
+    })
+    await checked(
+      supabase.from('riders').update({ gender: 'F' }).eq('id', IDS.rider),
+      'set stored gender'
+    )
+    const storedGender = async () => {
+      const { data } = await supabase.from('riders').select('gender').eq('id', IDS.rider).single()
+      return (data as { gender: string | null }).gender
+    }
+
+    try {
+      const { registerForEvent } = await import('@/lib/actions/register')
+
+      // A returning rider on a new browser: no saved form data, field left blank.
+      const blank = await registerForEvent(
+        buildRegistrationData({ eventId: IDS.scheduledEvent, gender: undefined })
+      )
+      expect(blank.success).toBe(true)
+      expect(await storedGender()).toBe('F')
+
+      // A gender that is submitted still updates the record.
+      await supabase.from('registrations').delete().in('event_id', EVENT_IDS)
+      const changed = await registerForEvent(
+        buildRegistrationData({ eventId: IDS.scheduledEvent, gender: 'X' })
+      )
+      expect(changed.success).toBe(true)
+      expect(await storedGender()).toBe('X')
+    } finally {
+      await supabase.from('riders').update({ gender: null }).eq('id', IDS.rider)
+    }
+  })
+
   it('matches existing rider when stored email has mixed case', async () => {
     // Reproduces a bug where a rider stored with mixed-case domain (e.g.
     // `rider@Example.com`) would not be found when registering with the

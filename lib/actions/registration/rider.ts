@@ -142,9 +142,11 @@ export async function findOrCreateRider(
         await getSupabaseAdmin().from('rider_merges').insert(mergeInsert)
       }
 
-      // Update supplementary rider info only — never overwrite the name
+      // Update supplementary rider info only — never overwrite the name.
+      // Gender is optional on the form, so it is written only when one was
+      // submitted: a blank field must not erase what the rider gave before.
       const updateData: RiderUpdate = {
-        gender: parsedGender,
+        ...(parsedGender ? { gender: parsedGender } : {}),
         phone: phone || null,
         emergency_contact_name: emergencyContactName || null,
         emergency_contact_phone: emergencyContactPhone || null,
