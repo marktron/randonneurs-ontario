@@ -377,7 +377,7 @@ pg_cron (hourly) → /api/cron/complete-events → Update event status → Send 
 
 1. pg_cron triggers every hour at minute 0 (job `app-cron-complete-events`); the GitHub workflow also runs on its own schedule as a backstop
 2. Calls the `/api/cron/complete-events` endpoint with `CRON_SECRET` for auth
-3. The endpoint checks each scheduled event's closing time (start + BRM time limit)
+3. The endpoint checks each scheduled event's closing time: start + the event's time limit (`completionLimitMinutes` in the route). That is `getAcpTimeLimitMinutes` for 200 km and up (13h30, 20h, 27h, 40h, 75h, 90h, 108h20, then 12 km/h past 1300 km) and 24h for a flèche. It is deliberately not `closeHours(distance)`, the speed at which intermediate controls close, which ends a 200 at 13h20 and a 400 at 26h40. Events under 200 km still use `closeHours` until the club settles a populaire limit (issue #186)
 4. Events past their closing time are marked "completed"
 5. Registered riders receive emails with links to submit their results
 

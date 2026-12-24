@@ -11,7 +11,8 @@ import type { EventForCronCompletion, EventUpdate } from '@/types/queries'
  * Cron endpoint to automatically mark events as 'completed' once their
  * closing time has passed, and send result submission emails to riders.
  *
- * Closing time is calculated as: event_date + start_time + closeHours(distance)
+ * Closing time is event_date + start_time + the event's time limit (see
+ * completionLimitMinutes).
  * All times are interpreted as Toronto timezone (America/Toronto).
  *
  * This endpoint is called by pg_cron (see supabase/migrations/20261110120000_app_cron_triggers.sql),
@@ -21,8 +22,30 @@ import type { EventForCronCompletion, EventUpdate } from '@/types/queries'
 
 const DEFAULT_START_TIME = '08:00' // 8am default if no start time specified
 
-function calculateClosingTime(event: EventForCronCompletion): Date {
-  const { event_date, start_time, distance_km } = event
+type CronEvent = EventForCronCompletion & { event_type: string | null }
+
+const FLECHE_LIMIT_MIN = 24 * 60
+
+/**
+ * Minutes after the start at which an event is over.
+ *
+ * This is the event's time limit, not `closeHours(distance)`. closeHours is
+ * the speed at which intermediate controls close; at the finish it gives
+ * 13h20 for a 200 and 26h40 for a 400, where the limits are 13h30 and 27h00,
+ * and completing an event creates pending results and emails every rider
+ * while some are still on the road.
+ */
+function completionLimitMinutes(event: CronEvent): number {
+  // A flèche is 24 hours whatever distance the team rides.
+  if (event.event_type === 'fleche') return FLECHE_LIMIT_MIN
+  // Under 200 km there is no ACP limit and the club rule is undecided (#186),
+  // so these keep the closing-speed cutoff they have always had.
+  if (event.distance_km < 200) return closeHours(event.distance_km) * 60
+  return getAcpTimeLimitMinutes(event.distance_km)
+}
+
+function calculateClosingTime(event: CronEvent): Date {
+  const { event_date, start_time } = event
 
   // Parse event date and start time
   const [year, month, day] = event_date.split('-').map(Number)
@@ -31,11 +54,7 @@ function calculateClosingTime(event: EventForCronCompletion): Date {
   // Create start datetime in Toronto timezone (handles EST/EDT correctly)
   const startDate = createTorontoDate(year, month - 1, day, hours, minutes)
 
-  // closeHours' banded closing speeds are only defined through 1300 km;
-  // beyond that the LRM overall limit (12 km/h global average) applies, so
-  // defer to the same ACP/LRM time limit the result-submission form uses.
-  const closingMinutes =
-    distance_km > 1300 ? getAcpTimeLimitMinutes(distance_km) : closeHours(distance_km) * 60
+  const closingMinutes = completionLimitMinutes(event)
   const closingDate = new Date(startDate.getTime() + closingMinutes * 60 * 1000)
 
   return closingDate
@@ -55,7 +74,7 @@ export async function GET(request: Request) {
     // Fetch all scheduled events (exclude cancelled and already completed/submitted)
     const { data: events, error: fetchError } = await supabase
       .from('events')
-      .select('id, name, event_date, start_time, distance_km, chapters(name, slug)')
+      .select('id, name, event_date, start_time, distance_km, event_type, chapters(name, slug)')
       .eq('status', 'scheduled')
 
     if (fetchError) {
@@ -63,7 +82,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Failed to fetch events' }, { status: 500 })
     }
 
-    const scheduledEvents = (events || []) as EventForCronCompletion[]
+    const scheduledEvents = (events || []) as CronEvent[]
     const completedEvents: {
       id: string
       name: string

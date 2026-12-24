@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase-server', () => {
     event_date: string
     start_time: string | null
     distance_km: number
+    event_type?: string
     status: string
   }> = []
 
@@ -88,6 +89,7 @@ const mockModule = await vi.importMock<{
     event_date: string
     start_time: string | null
     distance_km: number
+    event_type?: string
     status: string
   }>
   __queryBuilder: Record<string, ReturnType<typeof vi.fn>>
@@ -98,6 +100,7 @@ const mockModule = await vi.importMock<{
     event_date: string
     start_time: string | null
     distance_km: number
+    event_type?: string
     status: string
   }) => void
 }>('@/lib/supabase-server')
@@ -239,5 +242,76 @@ describe('closing time beyond 1300 km (LRM 12 km/h rule)', () => {
     const json = await (await GET(request)).json()
 
     expect(json.completed).toBe(1)
+  })
+})
+
+describe('closing time is the event time limit, not the last control closing speed', () => {
+  const CRON_SECRET = 'test-cron-secret'
+  // 2026-06-06 06:00 Toronto (EDT, UTC-4). The clock is faked, so the fixed
+  // date never drifts into the past.
+  const start = new Date('2026-06-06T06:00:00-04:00')
+
+  beforeEach(() => {
+    mockModule.__reset()
+    vi.clearAllMocks()
+    mockCreatePendingResultsAndSendEmails.mockResolvedValue({
+      resultsCreated: 0,
+      emailsSent: 0,
+      errors: [],
+    })
+    vi.stubEnv('CRON_SECRET', CRON_SECRET)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function completedAt(
+    event: { event_type: string; distance_km: number },
+    minutesAfterStart: number
+  ): Promise<number> {
+    mockModule.__addEvent({
+      id: 'event-limit',
+      name: 'Limit Test',
+      event_date: '2026-06-06',
+      start_time: '06:00',
+      status: 'scheduled',
+      ...event,
+    })
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(start.getTime() + minutesAfterStart * 60 * 1000))
+    const request = new Request('http://localhost/api/cron/complete-events', {
+      headers: { authorization: `Bearer ${CRON_SECRET}` },
+    })
+    return (await (await GET(request)).json()).completed
+  }
+
+  // Completing an event creates pending results and emails every rider for
+  // their result, so it must not happen while riders are inside the limit.
+  it.each([
+    // [type, km, limit in minutes]
+    ['brevet', 200, 13 * 60 + 30], // was closed at 13h20
+    ['brevet', 300, 20 * 60],
+    ['brevet', 400, 27 * 60], // was closed at 26h40
+    ['brevet', 600, 40 * 60],
+    ['brevet', 1000, 75 * 60],
+    ['brevet', 1200, 90 * 60],
+    ['brevet', 1300, 108 * 60 + 20], // was closed at 97h30
+    ['permanent', 200, 13 * 60 + 30],
+    // A flèche is 24 hours whatever the team's distance. 360 km must not be
+    // rounded up to the 400 km limit of 27h.
+    ['fleche', 360, 24 * 60],
+  ])('a %s of %i km stays open until %i minutes after the start', async (type, km, limit) => {
+    expect(await completedAt({ event_type: type, distance_km: km }, limit - 1)).toBe(0)
+    mockModule.__reset()
+    expect(await completedAt({ event_type: type, distance_km: km }, limit + 1)).toBe(1)
+  })
+
+  // Under 200 km there is no ACP limit and the club rule is undecided (#186),
+  // so these keep the closing-speed cutoff they have always had: 6h40 for 100 km.
+  it('leaves events under 200 km on the existing cutoff', async () => {
+    expect(await completedAt({ event_type: 'populaire', distance_km: 100 }, 399)).toBe(0)
+    mockModule.__reset()
+    expect(await completedAt({ event_type: 'populaire', distance_km: 100 }, 401)).toBe(1)
   })
 })
