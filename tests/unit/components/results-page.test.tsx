@@ -63,6 +63,41 @@ describe('ResultsPage', () => {
     expect(screen.getByTestId('page-hero')).toHaveTextContent('Ottawa Chapter 2023 Results')
   })
 
+  it('counts only finishers toward the season distance, not pending or DNF results', () => {
+    // After the cron completes an event every registered rider has a pending
+    // result until the organizer submits. Those are not finishes.
+    const rider = (name: string, time: string) => ({
+      name,
+      slug: name.toLowerCase().replace(' ', '-'),
+      time,
+      isFirstBrevet: false,
+      isCompletedDevilWeek: false,
+    })
+    const events: EventResult[] = [
+      {
+        id: 'evt-300',
+        date: '2025-05-10',
+        name: 'Spring 300',
+        distance: '300',
+        routeSlug: 'spring-300',
+        riders: [
+          rider('Ann Finisher', '14:05'),
+          rider('Bo Pending', 'PENDING'),
+          rider('Cy Pending', 'PENDING'),
+          rider('Di Abandoned', 'DNF'),
+          // Old results can be finishes with no recorded time.
+          rider('Ed Untimed', ''),
+        ],
+      },
+    ]
+
+    render(<ResultsPage {...defaultProps} events={events} />)
+
+    // Two finishers x 300 km. Counting the two pending rows would give 1,200.
+    expect(screen.getByText('600 km')).toBeInTheDocument()
+    expect(screen.queryByText('1,200 km')).not.toBeInTheDocument()
+  })
+
   it('renders the event date in long form', () => {
     render(<ResultsPage {...defaultProps} />)
 

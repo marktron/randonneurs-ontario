@@ -205,6 +205,19 @@ export function formatStatus(status: string): string | null {
 }
 
 /**
+ * Whether a result's display string is a finish.
+ *
+ * Result rows reach the public pages as one `time` string: a finish time
+ * ("13:30"), an empty string for an old finish with no recorded time, or the
+ * label `formatStatus` gives every other status ("DNF", "OTL", "PENDING", ...).
+ * Any all-letters label is a non-finish, so a status added later is not
+ * counted as a finisher by default.
+ */
+export function isFinishedResultTime(time: string): boolean {
+  return !/^[A-Za-z]+$/.test(time.trim())
+}
+
+/**
  * Build a mailto: URL with participant emails in BCC and event details in the subject.
  * Filters out participants without email addresses.
  * Returns null if no participants have email addresses.

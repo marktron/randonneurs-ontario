@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   createSlug,
+  formatStatus,
+  isFinishedResultTime,
   formatEventType,
   parseLocalDate,
   formatFinishTime,
@@ -509,5 +511,22 @@ describe('Intl-free date helpers vs toLocaleDateString oracle', () => {
 
     expect(count).toBe(11323)
     expect(mismatches).toEqual([])
+  })
+})
+
+describe('isFinishedResultTime', () => {
+  it.each(['9:30', '13:30', '105:45', ''])('treats %j as a finish', (time) => {
+    expect(isFinishedResultTime(time)).toBe(true)
+  })
+
+  it.each(['DNF', 'DNS', 'OTL', 'DQ', 'PENDING'])('treats %s as not a finish', (time) => {
+    expect(isFinishedResultTime(time)).toBe(false)
+  })
+
+  it('agrees with formatStatus for every status the database allows', () => {
+    for (const status of ['pending', 'dnf', 'dns', 'otl', 'dq']) {
+      expect(isFinishedResultTime(formatStatus(status) ?? '')).toBe(false)
+    }
+    expect(isFinishedResultTime(formatStatus('finished') ?? '12:00')).toBe(true)
   })
 })

@@ -6,7 +6,7 @@ import { PageShell } from '@/components/page-shell'
 import { PageHero } from '@/components/page-hero'
 import { devData } from '@/lib/dev-data'
 import { type EventResult } from '@/lib/data/results'
-import { formatLongDate } from '@/lib/utils'
+import { formatLongDate, isFinishedResultTime } from '@/lib/utils'
 import { AwardBadge } from '@/components/award-badge'
 import {
   DropdownMenu,
@@ -45,16 +45,12 @@ export function ResultsPage({
       return (
         acc +
         event.teams.reduce((teamAcc, team) => {
-          const finishers = team.riders.filter(
-            (r) => !['DNF', 'DNS', 'OTL', 'DQ'].includes(r.time)
-          ).length
+          const finishers = team.riders.filter((r) => isFinishedResultTime(r.time)).length
           return teamAcc + (finishers > 0 ? parseFloat(team.distance) : 0)
         }, 0)
       )
     }
-    const finishers = event.riders.filter(
-      (r) => !['DNF', 'DNS', 'OTL', 'DQ'].includes(r.time)
-    ).length
+    const finishers = event.riders.filter((r) => isFinishedResultTime(r.time)).length
     return acc + parseInt(event.distance, 10) * finishers
   }, 0)
 
@@ -215,9 +211,7 @@ export function ResultsPage({
                     /* Fleche: Team-grouped layout */
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
                       {event.teams!.map((team) => {
-                        const allDnf = team.riders.every((r) =>
-                          ['DNF', 'DNS', 'OTL', 'DQ'].includes(r.time)
-                        )
+                        const allDnf = team.riders.every((r) => !isFinishedResultTime(r.time))
                         return (
                           <div
                             key={team.teamName}
@@ -235,7 +229,7 @@ export function ResultsPage({
                             {/* Riders */}
                             <div className="border-t border-border">
                               {team.riders.map((rider, index) => {
-                                const isDnf = ['DNF', 'DNS', 'OTL', 'DQ'].includes(rider.time)
+                                const isDnf = !isFinishedResultTime(rider.time)
                                 return (
                                   <div
                                     key={`${rider.name}-${index}`}

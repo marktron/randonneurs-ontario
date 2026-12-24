@@ -4,7 +4,7 @@ import { PageShell } from '@/components/page-shell'
 import { PageHero } from '@/components/page-hero'
 import { getRouteBySlug, getRouteResults, getChapterInfo } from '@/lib/data/routes'
 import { buildRwgpsCollectionUrl } from '@/lib/rwgps'
-import { formatLongDate } from '@/lib/utils'
+import { formatLongDate, isFinishedResultTime } from '@/lib/utils'
 import { AwardBadge } from '@/components/award-badge'
 import { BreadcrumbJsonLd } from '@/components/structured-data'
 
@@ -43,7 +43,7 @@ export default async function RouteDetailPage({ params }: PageProps) {
   // Calculate stats
   const totalEvents = results.length
   const totalFinishers = results.reduce((acc, event) => {
-    return acc + event.riders.filter((r) => !['DNF', 'OTL', 'DQ'].includes(r.time)).length
+    return acc + event.riders.filter((r) => isFinishedResultTime(r.time)).length
   }, 0)
 
   return (

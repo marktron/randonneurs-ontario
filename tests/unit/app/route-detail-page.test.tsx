@@ -84,4 +84,44 @@ describe('RouteDetailPage /routes/[chapter]/[slug]', () => {
     ])
     expect(data.itemListElement[3].item).toMatch(/\/routes\/toronto\/spring-200$/)
   })
+
+  it('counts only finishers, not pending or non-finishing results', async () => {
+    mockGetRouteBySlug.mockResolvedValue({
+      slug: 'spring-200',
+      name: 'Spring 200',
+      distanceKm: 200,
+      chapterName: 'Toronto',
+      rwgpsId: null,
+      rwgpsCollectionId: null,
+      cueSheetUrl: null,
+    })
+    const rider = (name: string, time: string) => ({
+      name,
+      slug: null,
+      time,
+      isFirstBrevet: false,
+      isCourseRecord: false,
+      isCompletedDevilWeek: false,
+    })
+    mockGetRouteResults.mockResolvedValueOnce([
+      {
+        date: '2025-05-10',
+        eventName: 'Spring 200',
+        riders: [
+          rider('Ann Finisher', '9:30'),
+          rider('Bo Pending', 'PENDING'),
+          rider('Cy Pending', 'PENDING'),
+          rider('Di Abandoned', 'DNF'),
+        ],
+      },
+    ])
+
+    const Page = await RouteDetailPage({
+      params: Promise.resolve({ chapter: 'toronto', slug: 'spring-200' }),
+    })
+    const { getByText } = render(Page)
+
+    const finishers = getByText('Finishers').parentElement!
+    expect(finishers).toHaveTextContent(/Finishers\s*1$/)
+  })
 })
