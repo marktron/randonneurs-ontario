@@ -135,7 +135,7 @@
         },
         {
           "label": "Paris-Brest-Paris",
-          "href": "/results/{{pbpYear}}/pbp"
+          "href": "/results/latest/pbp"
         },
         {
           "separator": true

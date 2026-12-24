@@ -26,7 +26,7 @@ const mockNav = {
           template: 'chapters',
         },
         { separator: true },
-        { label: 'PBP', href: '/results/{{pbpYear}}/pbp' },
+        { label: 'PBP', href: '/results/latest/pbp' },
         { label: 'Granite', href: '/results/{{graniteAnvilYear}}/granite-anvil' },
       ],
     },
@@ -74,7 +74,7 @@ describe('getNavigation', () => {
     expect(resultsChildren[0].href).toMatch(/^\/results\/\d{4}\/huron$/)
   })
 
-  it('resolves {{pbpYear}} and {{graniteAnvilYear}} variables', () => {
+  it('resolves {{graniteAnvilYear}} and leaves the PBP latest-results link alone', () => {
     vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify(mockNav))
     vi.mocked(fs.existsSync).mockReturnValue(true)
 
@@ -82,7 +82,7 @@ describe('getNavigation', () => {
     const resultsChildren = result.items[2].children!
 
     const pbpItem = resultsChildren.find((c) => c.label === 'PBP')!
-    expect(pbpItem.href).toMatch(/^\/results\/\d{4}\/pbp$/)
+    expect(pbpItem.href).toBe('/results/latest/pbp')
 
     const graniteItem = resultsChildren.find((c) => c.label === 'Granite')!
     expect(graniteItem.href).toMatch(/^\/results\/\d{4}\/granite-anvil$/)
