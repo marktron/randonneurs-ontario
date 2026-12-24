@@ -26,6 +26,9 @@ const IDS = {
   nextSeasonRegistration: '00000000-1a10-4000-a000-000000000012',
   lastYearEvent: '00000000-1a10-4000-a000-000000000013',
   lastYearResult: '00000000-1a10-4000-a000-000000000014',
+  cancelledEvent: '00000000-1a10-4000-a000-000000000015',
+  submittedEvent: '00000000-1a10-4000-a000-000000000016',
+  overdueEvent: '00000000-1a10-4000-a000-000000000017',
 }
 
 // Season constants are derived from the fixture dates, not from today's year,
@@ -62,6 +65,9 @@ const ALL_EVENT_IDS = [
   IDS.scheduledEvent,
   IDS.nextSeasonEvent,
   IDS.lastYearEvent,
+  IDS.cancelledEvent,
+  IDS.submittedEvent,
+  IDS.overdueEvent,
 ]
 
 describe('membership service (real DB)', () => {
@@ -157,6 +163,31 @@ describe('membership service (real DB)', () => {
         },
       ]),
       'insert next-season and last-year events'
+    )
+
+    // Past events in the completed event's season, one per status the trial
+    // check treats differently. The overdue one is the day-after gap: its
+    // date has passed but the completion cron has not run yet.
+    const pastEvent = (id: string, label: string, status: string) => ({
+      id,
+      slug: `inttest-${label}-200km-${pastDate}`,
+      name: `IntTest ${label}`,
+      chapter_id: TORONTO_CHAPTER_ID,
+      route_id: IDS.route,
+      event_type: 'brevet',
+      distance_km: 200,
+      event_date: pastDate,
+      status,
+    })
+    await checked(
+      supabase
+        .from('events')
+        .insert([
+          pastEvent(IDS.cancelledEvent, 'cancelled', 'cancelled'),
+          pastEvent(IDS.submittedEvent, 'submitted', 'submitted'),
+          pastEvent(IDS.overdueEvent, 'overdue', 'scheduled'),
+        ]),
+      'insert cancelled, submitted and overdue events'
     )
   })
 
@@ -680,7 +711,7 @@ describe('membership service (real DB)', () => {
       expect(result).toBe(false)
     })
 
-    it('returns false when rider has only pending result', async () => {
+    it('returns true when rider has a pending result (issue #166)', async () => {
       await checked(
         supabase.from('results').insert({
           id: IDS.pendingResult,
@@ -695,7 +726,7 @@ describe('membership service (real DB)', () => {
 
       const { isTrialUsed } = await import('@/lib/memberships/service')
       const result = await isTrialUsed(IDS.rider, PAST_SEASON)
-      expect(result).toBe(false)
+      expect(result).toBe(true)
     })
 
     it('returns false when rider has cancelled registration for future event', async () => {
@@ -714,20 +745,62 @@ describe('membership service (real DB)', () => {
       expect(result).toBe(false)
     })
 
-    it('returns false when rider has registration for past event only', async () => {
-      await checked(
+    const registerFor = (eventId: string) =>
+      checked(
         supabase.from('registrations').insert({
           id: IDS.pastRegistration,
           rider_id: IDS.rider,
-          event_id: IDS.completedEvent, // past date
+          event_id: eventId,
           status: 'registered',
         }),
         'insert past registration'
       )
 
+    it('returns true the day after a ride, before the event is completed (issue #166)', async () => {
+      await registerFor(IDS.overdueEvent)
+
       const { isTrialUsed } = await import('@/lib/memberships/service')
-      const result = await isTrialUsed(IDS.rider, PAST_SEASON)
-      expect(result).toBe(false)
+      expect(await isTrialUsed(IDS.rider, PAST_SEASON)).toBe(true)
+    })
+
+    it('returns true for a registration on a completed event with no result yet', async () => {
+      await registerFor(IDS.completedEvent)
+
+      const { isTrialUsed } = await import('@/lib/memberships/service')
+      expect(await isTrialUsed(IDS.rider, PAST_SEASON)).toBe(true)
+    })
+
+    it('returns false when the registered ride ended as a DNS', async () => {
+      await registerFor(IDS.completedEvent)
+      await checked(
+        supabase.from('results').insert({
+          id: IDS.dnsResult,
+          rider_id: IDS.rider,
+          event_id: IDS.completedEvent,
+          status: 'dns',
+          season: PAST_SEASON,
+          distance_km: 200,
+        }),
+        'insert dns result'
+      )
+
+      const { isTrialUsed } = await import('@/lib/memberships/service')
+      expect(await isTrialUsed(IDS.rider, PAST_SEASON)).toBe(false)
+    })
+
+    it('returns false for a registration on a cancelled event', async () => {
+      await registerFor(IDS.cancelledEvent)
+
+      const { isTrialUsed } = await import('@/lib/memberships/service')
+      expect(await isTrialUsed(IDS.rider, PAST_SEASON)).toBe(false)
+    })
+
+    it('returns false when a submitted event has no result for the rider', async () => {
+      // Results are final once submitted, so no row means the rider did not ride.
+      await registerFor(IDS.submittedEvent)
+
+      const { isTrialUsed } = await import('@/lib/memberships/service')
+      expect(await isTrialUsed(IDS.rider, PAST_SEASON)).toBe(false)
     })
 
     describe('is season-scoped', () => {

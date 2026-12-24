@@ -105,9 +105,16 @@ export async function getMembershipForRider(params: MembershipLookup): Promise<M
 /**
  * Check if a Trial Member has already used their trial event.
  *
- * Trial is "used" if:
- * 1. Any result with status finished/dnf/otl/dq in the given season
- * 2. Any registration for an event in the given season with event_date >= today
+ * The trial is used by:
+ * 1. Any result in the season other than a DNS. A `pending` result counts:
+ *    the event is over and nobody has said the rider did not start.
+ * 2. Any `registered` registration in the season for an event that is still
+ *    `scheduled` or `completed` and has no result row for the rider yet.
+ *    This holds whatever the event date, so the trial stays spent between
+ *    the ride and the completion cron creating the pending result.
+ *
+ * Cancelled events do not count. Neither does a submitted event with no
+ * result for the rider: its results are final, so no row means no ride.
  *
  * @param riderId - Rider's UUID
  * @param season - Season to check (the event's season)
@@ -115,30 +122,31 @@ export async function getMembershipForRider(params: MembershipLookup): Promise<M
  */
 export async function isTrialUsed(riderId: string, season: number): Promise<boolean> {
   const supabase = getSupabaseAdmin()
-  const today = new Date().toISOString().split('T')[0]
 
-  // Check for counting results (finished, dnf, otl, dq - not dns)
   const { data: results } = await supabase
     .from('results')
-    .select('id')
+    .select('event_id, status')
     .eq('rider_id', riderId)
     .eq('season', season)
-    .in('status', ['finished', 'dnf', 'otl', 'dq'])
-    .limit(1)
 
-  if (results && results.length > 0) {
+  const riderResults = (results ?? []) as { event_id: string; status: string }[]
+  if (riderResults.some((result) => result.status !== 'dns')) {
     return true
   }
 
-  // Check for upcoming registrations (excluding current registration being made)
+  // Every result left is a DNS, and a DNS frees the trial for that event.
+  const dnsEventIds = new Set(riderResults.map((result) => result.event_id))
+
+  // The registration being made is not in the table yet, so it is not counted.
   const { data: registrations } = await supabase
     .from('registrations')
-    .select('id, events!inner(event_date, season)')
+    .select('event_id, events!inner(season, status)')
     .eq('rider_id', riderId)
     .eq('status', 'registered')
-    .gte('events.event_date', today)
     .eq('events.season', season)
-    .limit(1)
+    .in('events.status', ['scheduled', 'completed'])
 
-  return registrations !== null && registrations.length > 0
+  return ((registrations ?? []) as { event_id: string }[]).some(
+    (registration) => !dnsEventIds.has(registration.event_id)
+  )
 }

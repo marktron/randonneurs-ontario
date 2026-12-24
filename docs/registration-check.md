@@ -51,7 +51,7 @@ The current schema only allows `registered` and `cancelled`. Add a migration to 
 4. Check `rider_memberships` for `(rider_id, event_season)`. If found and NOT Trial Member, skip to step 7. If Trial Member, proceed to step 5 to check for upgrade. If not found, proceed to step 5.
 5. Call CCN API with registrant's full name. If CCN returns a result: upsert into `rider_memberships` (with `ccn_id`, `membership_type`, `city`, `country`, `chapter_id`), then continue. If Trial Member and CCN returns a full membership type, the row is updated (upgrade).
 6. If CCN returns no result and no existing membership: create registration with `status = 'incomplete: membership'`, send email with warning, show error modal, stop. If Trial Member and CCN returns no result: preserve existing Trial data (graceful degradation).
-7. If membership type is Trial Member: check if trial is already used (results with status in `finished`, `dnf`, `otl`, `dq` OR other registrations for upcoming events (`event_date >= today`) in the event's season). If used, show error modal, stop.
+7. If membership type is Trial Member: check if trial is already used (see "Trial Member" below). If used, show error modal, stop.
 8. Create registration with `status = 'registered'`, send confirmation email, revalidate, return success.
 
 ### Event registration
@@ -95,8 +95,10 @@ Trial Member status works differently from the other membership types. Riders ca
 
 If a member tries to register for an event and has Trial Member status, check whether they have already "used" their trial:
 
-1. **Results:** Any result for the event's season with status `finished`, `dnf`, `otl`, or `dq` counts as used. (`dns` does not count.)
-2. **Upcoming registrations:** Any other registration for an upcoming event (`event_date >= today`) in the event's season means they have already committed their trial to an upcoming event. We want to prevent them from registering for another event on the trial tier—they must upgrade first.
+1. **Results:** Any result for the event's season other than `dns` counts as used. That includes `pending`: the event is over and nobody has said the rider did not start. Recording a DNS frees the trial again.
+2. **Registrations:** Any other `registered` registration in the event's season counts, whatever the event date, when the event is still `scheduled` or `completed` and the rider has no result row for it yet. This covers both a trial committed to an upcoming event and the gap between a ride and the completion cron creating its pending result. The check used to look only at `event_date >= today`, which let a trial member register again the day after riding (issue #166).
+
+Cancelled events do not count. Neither does a `submitted` event with no result for the rider, because its results are final.
 
 If the trial is used, show the error modal (same component as no-membership, with "trial used" content) and do not complete the registration. If they have not used their trial event yet, process the registration as normal.
 
