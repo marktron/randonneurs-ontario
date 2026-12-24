@@ -389,12 +389,11 @@ export async function getRegisteredRiders(eventId: string): Promise<RegisteredRi
  * Returns team names with member counts and captain display names.
  */
 const getFlecheTeamsInner = cache(async (eventId: string): Promise<FlecheTeam[]> => {
-  const { data: registrations, error } = await getSupabase()
-    .from('public_registrations')
-    .select('team_name, is_team_captain, riders(first_name, last_name)')
-    .eq('event_id', eventId)
-    .eq('status', 'registered')
-    .not('team_name', 'is', null)
+  // The RPC masks names in SQL: a captain who did not share their registration
+  // (or is hidden) comes back with null names, and the team shows no captain.
+  const { data: registrations, error } = await getSupabase().rpc('get_registered_riders', {
+    p_event_id: eventId,
+  })
 
   if (error || !registrations) {
     return handleDataError(error, { operation: 'getFlecheTeams', context: { eventId } }, [])
@@ -403,17 +402,13 @@ const getFlecheTeamsInner = cache(async (eventId: string): Promise<FlecheTeam[]>
   // Group by team_name
   const teamMap = new Map<string, { count: number; captain: string | null }>()
 
-  for (const reg of registrations as Array<{
-    team_name: string | null
-    is_team_captain: boolean
-    riders: { first_name: string; last_name: string } | null
-  }>) {
+  for (const reg of registrations as GetRegisteredRidersResult[]) {
     if (!reg.team_name) continue
     const existing = teamMap.get(reg.team_name) || { count: 0, captain: null }
     existing.count++
-    if (reg.is_team_captain && reg.riders) {
-      const lastInitial = reg.riders.last_name ? `${reg.riders.last_name.charAt(0)}.` : ''
-      existing.captain = `${reg.riders.first_name} ${lastInitial}`.trim()
+    if (reg.is_team_captain && reg.share_registration && reg.first_name) {
+      const lastInitial = reg.last_name ? `${reg.last_name.charAt(0)}.` : ''
+      existing.captain = `${reg.first_name} ${lastInitial}`.trim()
     }
     teamMap.set(reg.team_name, existing)
   }
@@ -439,11 +434,9 @@ export async function getFlecheTeams(eventId: string): Promise<FlecheTeam[]> {
  */
 const getRegisteredRidersWithTeamsInner = cache(
   async (eventId: string): Promise<RegisteredRider[]> => {
-    const { data: registrations, error } = await getSupabase()
-      .from('public_registrations')
-      .select('team_name, share_registration, riders(first_name, last_name, slug)')
-      .eq('event_id', eventId)
-      .eq('status', 'registered')
+    const { data: registrations, error } = await getSupabase().rpc('get_registered_riders', {
+      p_event_id: eventId,
+    })
 
     if (error || !registrations) {
       return handleDataError(
@@ -453,20 +446,14 @@ const getRegisteredRidersWithTeamsInner = cache(
       )
     }
 
-    return (
-      registrations as Array<{
-        team_name: string | null
-        share_registration: boolean | null
-        riders: { first_name: string; last_name: string; slug: string | null } | null
-      }>
-    ).map((reg) => {
-      if (!reg.share_registration || !reg.riders) {
+    return (registrations as GetRegisteredRidersResult[]).map((reg) => {
+      if (!reg.share_registration) {
         return { name: 'Anonymous', teamName: reg.team_name }
       }
       return {
-        name: `${reg.riders.first_name || ''} ${reg.riders.last_name || ''}`.trim(),
+        name: `${reg.first_name || ''} ${reg.last_name || ''}`.trim(),
         teamName: reg.team_name,
-        slug: reg.riders.slug ?? null,
+        slug: reg.slug ?? null,
       }
     })
   }

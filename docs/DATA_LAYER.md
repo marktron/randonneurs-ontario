@@ -118,7 +118,8 @@ export async function getEventSlugRedirect(oldSlug: string): Promise<string | nu
 // to /riders/[slug]; Anonymous rows have no slug.
 export async function getRegisteredRiders(eventId: string): Promise<RegisteredRider[]>
 
-// Get existing teams for a fleche event (for join-team dropdown)
+// Get existing teams for a fleche event (for join-team dropdown). The captain
+// is named only if they shared their registration.
 export async function getFlecheTeams(eventId: string): Promise<FlecheTeam[]>
 
 // Get registered riders with team info for fleche events (same `slug` rule)
@@ -447,8 +448,10 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
 ### Database Functions
 
 ```sql
--- Get registered riders for an event (respects share_registration setting;
--- also returns slug for profile links, NULL when hidden)
+-- Get registered riders for an event. The only public source of registrant
+-- names. first_name, last_name and slug are NULL unless the rider shared their
+-- registration and is not hidden; share_registration is the effective flag.
+-- Also returns team_name and is_team_captain for the fleche team lists.
 get_registered_riders(p_event_id UUID)
 
 -- Check if current user is an admin

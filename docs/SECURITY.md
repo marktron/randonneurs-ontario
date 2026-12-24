@@ -102,12 +102,14 @@ The admin login page validates redirect URLs to prevent open redirect attacks. O
 
 `registrations.management_token` and `results.submission_token` are capability tokens used for unauthenticated rider self-service flows (`/registration/manage/[token]` and `/results/submit/[token]`). These columns are hidden from the anonymous PostgREST role:
 
-| Table           | Mechanism                                        | Hidden Column      |
-| --------------- | ------------------------------------------------ | ------------------ |
-| `registrations` | `public_registrations` view (excludes the token) | `management_token` |
-| `results`       | Column-level `GRANT` (excludes the token)        | `submission_token` |
+| Table           | Mechanism                                                                | Hidden Column                           |
+| --------------- | ------------------------------------------------------------------------ | --------------------------------------- |
+| `registrations` | `public_registrations` view (excludes the token, `notes` and `rider_id`) | `management_token`, `notes`, `rider_id` |
+| `results`       | Column-level `GRANT` (excludes the token)                                | `submission_token`                      |
 
 All server actions that need the tokens use `getSupabaseAdmin()` (service role), which bypasses grants. Public queries use `public_registrations` (view) and the column-restricted `results` table.
+
+The view carries no rider identity, so a registration cannot be joined to a rider by the anon role. Registrant names come only from the `get_registered_riders` RPC, which masks name and slug in SQL unless the rider shared their registration and is not hidden. Do not add `rider_id` back to the view or embed `riders(...)` through it. Covered by `tests/integration-real/registration/public-registrations-privacy.test.ts`.
 
 Regression tests in `tests/integration-real/token-column-security.test.ts` verify that the anonymous client cannot read either token column.
 

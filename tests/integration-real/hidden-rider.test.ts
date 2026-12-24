@@ -250,6 +250,16 @@ describe('hidden rider suppression', () => {
     expect(slugs).not.toContain(SLUGS.hidden)
   })
 
+  it('excludes the rider from award recipient lists that carry season distance', async () => {
+    const { data, error } = await anon.rpc('get_award_recipients_with_distance', {
+      p_award_slug: 'super-randonneur',
+    })
+    expect(error).toBeNull()
+    const slugs = (data ?? []).map((r: { rider_slug: string }) => r.rider_slug)
+    expect(slugs).toContain(SLUGS.visible)
+    expect(slugs).not.toContain(SLUGS.hidden)
+  })
+
   it('excludes the rider from award-count leaderboards', async () => {
     const { data } = await anon.rpc('get_rider_award_counts', {
       p_award_slug: 'super-randonneur',

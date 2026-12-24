@@ -29,8 +29,10 @@ public client crafting raw PostgREST queries.
 ### 1. RLS is the boundary
 
 The public site reads riders through the `anon` role — directly, via the
-`security_invoker` views `public_riders` / `public_results`, and via PostgREST
-embeds on `public_registrations`. The SELECT policy on `riders` restricts what
+`security_invoker` views `public_riders` / `public_results`. (The
+`public_registrations` view no longer exposes `rider_id`, so riders cannot be
+embedded through it; registrant names come from `get_registered_riders`.) The
+SELECT policy on `riders` restricts what
 `anon` can see:
 
 ```sql

@@ -1091,9 +1091,7 @@ export type Database = {
           event_id: string | null
           id: string | null
           is_team_captain: boolean | null
-          notes: string | null
           registered_at: string | null
-          rider_id: string | null
           share_registration: boolean | null
           status: string | null
           team_name: string | null
@@ -1103,9 +1101,7 @@ export type Database = {
           event_id?: string | null
           id?: string | null
           is_team_captain?: boolean | null
-          notes?: string | null
           registered_at?: string | null
-          rider_id?: string | null
           share_registration?: boolean | null
           status?: string | null
           team_name?: string | null
@@ -1115,9 +1111,7 @@ export type Database = {
           event_id?: string | null
           id?: string | null
           is_team_captain?: boolean | null
-          notes?: string | null
           registered_at?: string | null
-          rider_id?: string | null
           share_registration?: boolean | null
           status?: string | null
           team_name?: string | null
@@ -1128,20 +1122,6 @@ export type Database = {
             columns: ['event_id']
             isOneToOne: false
             referencedRelation: 'events'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'registrations_rider_id_fkey'
-            columns: ['rider_id']
-            isOneToOne: false
-            referencedRelation: 'public_riders'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'registrations_rider_id_fkey'
-            columns: ['rider_id']
-            isOneToOne: false
-            referencedRelation: 'riders'
             referencedColumns: ['id']
           },
         ]
@@ -1341,10 +1321,12 @@ export type Database = {
       get_registered_riders: {
         Args: { p_event_id: string }
         Returns: {
-          first_name: string
-          last_name: string
+          first_name: string | null
+          last_name: string | null
           share_registration: boolean
-          slug: string
+          slug: string | null
+          team_name: string | null
+          is_team_captain: boolean | null
         }[]
       }
       get_report_event_stats: {

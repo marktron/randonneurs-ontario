@@ -4,68 +4,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
  * Integration tests for fleche team registration.
  */
 
-// Mock Supabase
+// Mock Supabase. Both fleche loaders read the get_registered_riders RPC, which
+// masks names in SQL: a rider who did not share (or is hidden) comes back with
+// null first_name / last_name / slug and share_registration false.
 vi.mock('@/lib/supabase', () => {
-  const createQueryBuilder = () => {
-    const builder: Record<string, ReturnType<typeof vi.fn>> = {}
-    const methods = [
-      'select',
-      'eq',
-      'neq',
-      'gte',
-      'lte',
-      'gt',
-      'lt',
-      'not',
-      'or',
-      'in',
-      'ilike',
-      'order',
-      'limit',
-      'range',
-      'single',
-      'maybeSingle',
-      'insert',
-      'update',
-      'delete',
-      'upsert',
-    ]
-
-    methods.forEach((method) => {
-      builder[method] = vi.fn(() => builder)
-    })
-
-    builder.then = vi.fn((resolve) => {
-      resolve({ data: [], error: null })
-    })
-    builder.single = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } })
-    builder.maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null })
-
-    return builder
-  }
-
-  const queryBuilder = createQueryBuilder()
+  const rpc = vi.fn().mockResolvedValue({ data: [], error: null })
 
   return {
-    getSupabase: vi.fn(() => ({
-      from: vi.fn(() => queryBuilder),
-      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
-    })),
-    __queryBuilder: queryBuilder,
+    getSupabase: vi.fn(() => ({ rpc })),
+    __rpc: rpc,
     __reset: () => {
-      queryBuilder.then.mockReset()
-      queryBuilder.then.mockImplementation((resolve) => {
-        resolve({ data: [], error: null })
-      })
-      queryBuilder.single.mockReset()
-      queryBuilder.single.mockResolvedValue({ data: null, error: { code: 'PGRST116' } })
-      queryBuilder.maybeSingle.mockReset()
-      queryBuilder.maybeSingle.mockResolvedValue({ data: null, error: null })
+      rpc.mockReset()
+      rpc.mockResolvedValue({ data: [], error: null })
     },
     __mockDataFound: (data: unknown[]) => {
-      queryBuilder.then.mockImplementationOnce((resolve) => {
-        resolve({ data, error: null })
-      })
+      rpc.mockResolvedValueOnce({ data, error: null })
     },
   }
 })
@@ -100,10 +53,26 @@ vi.mock('@/lib/errors', () => ({
 import { getFlecheTeams, getRegisteredRidersWithTeams } from '@/lib/data/events'
 
 const mockModule = await vi.importMock<{
-  __queryBuilder: Record<string, ReturnType<typeof vi.fn>>
+  __rpc: ReturnType<typeof vi.fn>
   __reset: () => void
   __mockDataFound: (data: unknown[]) => void
 }>('@/lib/supabase')
+
+function row(
+  first: string | null,
+  last: string | null,
+  opts: { team?: string | null; captain?: boolean; shared?: boolean } = {}
+) {
+  const shared = opts.shared ?? true
+  return {
+    first_name: shared ? first : null,
+    last_name: shared ? last : null,
+    share_registration: shared,
+    slug: shared && first && last ? `${first}-${last}`.toLowerCase() : null,
+    team_name: opts.team ?? null,
+    is_team_captain: opts.captain ?? false,
+  }
+}
 
 describe('getFlecheTeams', () => {
   beforeEach(() => {
@@ -113,25 +82,16 @@ describe('getFlecheTeams', () => {
 
   it('returns teams grouped with counts', async () => {
     mockModule.__mockDataFound([
-      {
-        team_name: 'Speed Demons',
-        is_team_captain: true,
-        riders: { first_name: 'Alice', last_name: 'Anderson', slug: 'alice-anderson' },
-      },
-      {
-        team_name: 'Speed Demons',
-        is_team_captain: false,
-        riders: { first_name: 'Bob', last_name: 'Brown', slug: 'bob-brown' },
-      },
-      {
-        team_name: 'Night Owls',
-        is_team_captain: true,
-        riders: { first_name: 'Carol', last_name: 'Clark', slug: 'carol-clark' },
-      },
+      row('Alice', 'Anderson', { team: 'Speed Demons', captain: true }),
+      row('Bob', 'Brown', { team: 'Speed Demons' }),
+      row('Carol', 'Clark', { team: 'Night Owls', captain: true }),
     ])
 
     const teams = await getFlecheTeams('event-1')
 
+    expect(mockModule.__rpc).toHaveBeenCalledWith('get_registered_riders', {
+      p_event_id: 'event-1',
+    })
     expect(teams).toHaveLength(2)
     // Sorted alphabetically
     expect(teams[0].teamName).toBe('Night Owls')
@@ -140,6 +100,28 @@ describe('getFlecheTeams', () => {
     expect(teams[1].teamName).toBe('Speed Demons')
     expect(teams[1].memberCount).toBe(2)
     expect(teams[1].captain).toBe('Alice A.')
+  })
+
+  it('counts a captain who did not share but does not name them', async () => {
+    mockModule.__mockDataFound([
+      row('Alice', 'Anderson', { team: 'Speed Demons', captain: true, shared: false }),
+      row('Bob', 'Brown', { team: 'Speed Demons' }),
+    ])
+
+    const teams = await getFlecheTeams('event-1')
+
+    expect(teams).toEqual([{ teamName: 'Speed Demons', memberCount: 2, captain: null }])
+  })
+
+  it('ignores registrations without a team', async () => {
+    mockModule.__mockDataFound([
+      row('Alice', 'Anderson', { team: 'Speed Demons', captain: true }),
+      row('Dan', 'Doe'),
+    ])
+
+    const teams = await getFlecheTeams('event-1')
+
+    expect(teams).toEqual([{ teamName: 'Speed Demons', memberCount: 1, captain: 'Alice A.' }])
   })
 
   it('returns empty array when no teams exist', async () => {
@@ -156,21 +138,9 @@ describe('getRegisteredRidersWithTeams', () => {
 
   it('returns riders with team names', async () => {
     mockModule.__mockDataFound([
-      {
-        team_name: 'Team A',
-        share_registration: true,
-        riders: { first_name: 'Alice', last_name: 'Anderson', slug: 'alice-anderson' },
-      },
-      {
-        team_name: 'Team A',
-        share_registration: true,
-        riders: { first_name: 'Bob', last_name: 'Brown', slug: 'bob-brown' },
-      },
-      {
-        team_name: null,
-        share_registration: true,
-        riders: { first_name: 'Carol', last_name: 'Clark', slug: 'carol-clark' },
-      },
+      row('Alice', 'Anderson', { team: 'Team A' }),
+      row('Bob', 'Brown', { team: 'Team A' }),
+      row('Carol', 'Clark'),
     ])
 
     const riders = await getRegisteredRidersWithTeams('event-1')
@@ -186,13 +156,7 @@ describe('getRegisteredRidersWithTeams', () => {
   })
 
   it('shows Anonymous for riders who opt out of sharing', async () => {
-    mockModule.__mockDataFound([
-      {
-        team_name: 'Team A',
-        share_registration: false,
-        riders: { first_name: 'Alice', last_name: 'Anderson', slug: 'alice-anderson' },
-      },
-    ])
+    mockModule.__mockDataFound([row('Alice', 'Anderson', { team: 'Team A', shared: false })])
 
     const riders = await getRegisteredRidersWithTeams('event-1')
 
