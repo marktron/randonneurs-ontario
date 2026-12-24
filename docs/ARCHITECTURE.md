@@ -352,7 +352,7 @@ types (populaire, flèche, permanent) in the current season, is unrestricted.
 Admin features:
 
 - Login at `/admin/login`
-- Settings page at `/admin/settings` for profile editing (name, phone, default chapter) and password changes
+- Settings page at `/admin/settings` for profile editing (name, phone, default chapter) and password changes. `updateProfile` writes the caller's own `admins` row with the service role, because the table's only UPDATE policy requires `super_admin` and a session-client update is silently filtered for every other role. A chapter admin's chapter is their access scope, so the form shows it read-only and the action keeps the stored value; only a super admin changes it, on `/admin/users`
 - Super admins can manage other admin users at `/admin/users`
 
 ## Scheduled Tasks

@@ -26,6 +26,7 @@ export default async function AdminSettingsPage() {
           initialPhone={admin.phone}
           initialChapterId={admin.chapter_id}
           chapters={chapters}
+          chapterLocked={admin.role === 'chapter_admin'}
         />
 
         <Card>

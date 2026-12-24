@@ -7,7 +7,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { AlertCircle, Loader2, Check } from 'lucide-react'
 import { updateProfile } from '@/lib/actions/auth'
 
@@ -22,9 +28,17 @@ interface EditProfileFormProps {
   initialPhone: string | null
   initialChapterId: string | null
   chapters: Chapter[]
+  /** A chapter admin's chapter is their access scope; the server ignores a change to it. */
+  chapterLocked?: boolean
 }
 
-export function EditProfileForm({ initialName, initialPhone, initialChapterId, chapters }: EditProfileFormProps) {
+export function EditProfileForm({
+  initialName,
+  initialPhone,
+  initialChapterId,
+  chapters,
+  chapterLocked = false,
+}: EditProfileFormProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -59,9 +73,7 @@ export function EditProfileForm({ initialName, initialPhone, initialChapterId, c
     <Card>
       <CardHeader>
         <CardTitle>Account Information</CardTitle>
-        <CardDescription>
-          Update your account details
-        </CardDescription>
+        <CardDescription>Update your account details</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -104,11 +116,11 @@ export function EditProfileForm({ initialName, initialPhone, initialChapterId, c
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="chapter">Default Chapter</Label>
+            <Label htmlFor="chapter">{chapterLocked ? 'Chapter' : 'Default Chapter'}</Label>
             <Select
               value={chapterId}
               onValueChange={setChapterId}
-              disabled={isPending}
+              disabled={isPending || chapterLocked}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select a chapter" />
@@ -121,6 +133,11 @@ export function EditProfileForm({ initialName, initialPhone, initialChapterId, c
                 ))}
               </SelectContent>
             </Select>
+            {chapterLocked && (
+              <p className="text-sm text-muted-foreground" data-testid="chapter-locked-note">
+                Your chapter is set by a super admin.
+              </p>
+            )}
           </div>
 
           <Button type="submit" disabled={isPending}>

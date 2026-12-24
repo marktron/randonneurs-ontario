@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase-server-client'
+import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { handleSupabaseError, createActionResult } from '@/lib/errors'
 import { isRateLimited } from '@/lib/rate-limit'
 import { normalizePhone } from '@/lib/utils/validation'
@@ -123,19 +124,49 @@ export async function updateProfile(
     return { success: false, error: 'Not authenticated' }
   }
 
-  // Update admin profile
-  const { error } = await supabase
+  // The only UPDATE policy on admins requires super_admin, so an update through
+  // the caller's session is silently filtered to zero rows for every other
+  // role. The caller is identified above; write their own row, and only theirs,
+  // with the service role.
+  const admin = getSupabaseAdmin()
+  const { data: current, error: lookupError } = await admin
+    .from('admins')
+    .select('id, role, chapter_id')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (lookupError) {
+    return handleSupabaseError(
+      lookupError,
+      { operation: 'updateProfile' },
+      'Failed to update profile'
+    )
+  }
+  if (!current) {
+    return { success: false, error: 'Not authorized' }
+  }
+
+  // For a chapter admin the chapter is an access boundary (publishSeasonDrafts
+  // refuses other chapters) that a super admin sets on the users page, so it is
+  // not theirs to change here. For other roles it is only a default filter.
+  const nextChapterId = current.role === 'chapter_admin' ? current.chapter_id : chapterId || null
+
+  const { data: updated, error } = await admin
     .from('admins')
     .update({
       name: name.trim(),
       phone: normalizedPhone,
-      chapter_id: chapterId || null,
+      chapter_id: nextChapterId,
       updated_at: new Date().toISOString(),
     })
     .eq('id', user.id)
+    .select('id')
 
   if (error) {
     return handleSupabaseError(error, { operation: 'updateProfile' }, 'Failed to update profile')
+  }
+  if (!updated || updated.length !== 1) {
+    return { success: false, error: 'Failed to update profile' }
   }
 
   return createActionResult()

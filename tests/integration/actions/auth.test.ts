@@ -17,6 +17,41 @@ let mockUpdateResult: { error: Error | null } = { error: null }
 let mockAdminRecord: { id: string } | null = { id: 'admin-1' }
 let mockProfileUpdateResult: { error: Error | null } = { error: null }
 
+// updateProfile writes the caller's own admins row with the service role (the
+// session client's update is filtered by RLS for every role but super_admin).
+let mockAdminRow: { id: string; role: string; chapter_id: string | null } | null = {
+  id: 'user-123',
+  role: 'admin',
+  chapter_id: null,
+}
+let mockUpdatedRows: Array<{ id: string }> = [{ id: 'user-123' }]
+const mockAdminUpdate = vi.fn()
+
+vi.mock('@/lib/supabase-server', () => ({
+  getSupabaseAdmin: vi.fn(() => ({
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(() => Promise.resolve({ data: mockAdminRow, error: null })),
+        })),
+      })),
+      update: vi.fn((values: unknown) => {
+        mockAdminUpdate(values)
+        return {
+          eq: vi.fn(() => ({
+            select: vi.fn(() =>
+              Promise.resolve({
+                data: mockProfileUpdateResult.error ? null : mockUpdatedRows,
+                error: mockProfileUpdateResult.error,
+              })
+            ),
+          })),
+        }
+      }),
+    })),
+  })),
+}))
+
 // Mock Supabase server client
 vi.mock('@/lib/supabase-server-client', () => ({
   createSupabaseServerClient: vi.fn(() =>
@@ -66,6 +101,9 @@ function resetMockState() {
   mockUpdateResult = { error: null }
   mockAdminRecord = { id: 'admin-1' }
   mockProfileUpdateResult = { error: null }
+  mockAdminRow = { id: 'user-123', role: 'admin', chapter_id: null }
+  mockUpdatedRows = [{ id: 'user-123' }]
+  mockAdminUpdate.mockClear()
 }
 
 describe('login', () => {
@@ -229,6 +267,42 @@ describe('updateProfile', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toBe('Failed to update profile')
+    })
+
+    it('reports a failure when the update changes no row', async () => {
+      mockUpdatedRows = []
+
+      const result = await updateProfile('Admin Name', '555-1234', null)
+
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('Failed to update profile')
+    })
+
+    it('refuses a signed-in user with no admins row', async () => {
+      mockAdminRow = null
+
+      const result = await updateProfile('Admin Name', '555-1234', null)
+
+      expect(result).toEqual({ success: false, error: 'Not authorized' })
+      expect(mockAdminUpdate).not.toHaveBeenCalled()
+    })
+
+    it("keeps a chapter admin's chapter whatever the form submits", async () => {
+      mockAdminRow = { id: 'user-123', role: 'chapter_admin', chapter_id: 'chapter-1' }
+
+      await updateProfile('Admin Name', null, 'chapter-2')
+
+      expect(mockAdminUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Admin Name', chapter_id: 'chapter-1' })
+      )
+    })
+
+    it('saves the submitted default chapter for other roles', async () => {
+      await updateProfile('Admin Name', null, 'chapter-2')
+
+      expect(mockAdminUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ chapter_id: 'chapter-2' })
+      )
     })
   })
 })
