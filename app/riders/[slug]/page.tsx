@@ -111,10 +111,26 @@ function getDisplayNote(result: RiderEventResult): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
-function ResultCard({ result, year }: { result: RiderEventResult; year: number }) {
-  const eventLink = result.chapterSlug
-    ? `/results/${year}/${result.chapterSlug}#event-${result.date}`
-    : null
+/**
+ * Link to the results page that lists this event.
+ *
+ * Flèche and permanent results live on /results/{year}/fleche and
+ * /results/{year}/permanent whichever chapter owns the event; chapter pages
+ * exclude both types (see getChapterResults). The year comes from the event
+ * date because that is what those pages filter on, and a result's stored
+ * season can differ from it.
+ */
+function resultsPageHref(result: RiderEventResult): string | null {
+  const page =
+    result.eventType === 'fleche' || result.eventType === 'permanent'
+      ? result.eventType
+      : result.chapterSlug
+  if (!page) return null
+  return `/results/${result.date.slice(0, 4)}/${page}#event-${result.date}`
+}
+
+function ResultCard({ result }: { result: RiderEventResult }) {
+  const eventLink = resultsPageHref(result)
   const displayNote = getDisplayNote(result)
   const hasAwards = result.awards && result.awards.length > 0
 
@@ -170,11 +186,7 @@ function YearSection({ yearData }: { yearData: RiderYearResults }) {
       {/* Mobile: Stacked cards */}
       <div className="md:hidden">
         {yearData.results.map((result, index) => (
-          <ResultCard
-            key={`${result.date}-${result.eventName}-${index}`}
-            result={result}
-            year={yearData.year}
-          />
+          <ResultCard key={`${result.date}-${result.eventName}-${index}`} result={result} />
         ))}
       </div>
 
@@ -198,9 +210,9 @@ function YearSection({ yearData }: { yearData: RiderYearResults }) {
               >
                 <TableCell className="text-muted-foreground">{formatDate(result.date)}</TableCell>
                 <TableCell className="font-medium">
-                  {result.chapterSlug ? (
+                  {resultsPageHref(result) ? (
                     <Link
-                      href={`/results/${yearData.year}/${result.chapterSlug}#event-${result.date}`}
+                      href={resultsPageHref(result)!}
                       className="hover:text-primary transition-colors"
                     >
                       {result.eventName}
