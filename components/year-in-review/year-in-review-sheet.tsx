@@ -71,8 +71,9 @@ export function YearInReviewSheet({ review }: { review: SeasonReview }) {
   )
 }
 
-function layoutInput({ awards, rides }: SeasonReview): SheetLayoutInput {
+function layoutInput({ rider, awards, rides }: SeasonReview): SheetLayoutInput {
   return {
+    riderName: rider.name,
     names: rides.map(rideDisplayName),
     hasAwards: awards.length > 0,
     // The legend lists every class but the flèche (see `buildSeasonMap`).

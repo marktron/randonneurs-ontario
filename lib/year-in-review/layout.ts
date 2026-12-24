@@ -20,6 +20,8 @@
  * next column's dates).
  */
 
+import { measureText, NAME_TRACKING_EM } from './postcard'
+
 export const SHEET_WIDTH = 816
 export const SHEET_HEIGHT = 1056
 /** 0.55 in on every side. */
@@ -68,6 +70,16 @@ export const TIMELINE_MAX_EXTRA = 40
  */
 const HEADER = 73.33
 const AWARDS_LINE = 26
+/**
+ * The rider's name in the header: 40 pt serif, one line tall for each line it
+ * takes, in the width left beside the logo. Measured in WebKit print on
+ * 2026-12-24. `HEADER` includes the first line.
+ */
+const NAME_SIZE = 160 / 3
+const NAME_LINE_HEIGHT = 160 / 3
+const NAME_WIDTH = 616
+/** Kept off the width so a name measured a hair narrow still counts as wrapping. */
+const NAME_WIDTH_MARGIN = 1
 const HEADER_GAP = 21.33
 const LEGEND = 24.66
 const TIMELINE_SECTION = 97.47
@@ -96,6 +108,8 @@ export const COMPACT_LONG_NAME_CHARS = 24
 const SLACK = 4
 
 export interface SheetLayoutInput {
+  /** The rider's name as the header shows it. A name that wraps makes the header taller. */
+  riderName?: string
   /** The ride names as the ride record shows them, in date order. */
   names: readonly string[]
   hasAwards: boolean
@@ -112,6 +126,34 @@ export interface SheetLayout {
   timelineExtra: number
 }
 
+/**
+ * How many lines the rider's name takes in the sheet's header. The browser
+ * breaks it at a space or after a hyphen; a single word too wide for the line
+ * overflows without wrapping. Widths come from the serif's advance table (the
+ * shareable image's), which matches WebKit to within a few px, on the wide
+ * side.
+ */
+export function headerNameLines(name: string): number {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  // Pieces a line can end after: "Wiechers-" then "Maxwell".
+  const pieces = words.flatMap((word, w) =>
+    (word.match(/[^-]+-*|-+/g) ?? [word]).map((text, i) => ({ text, space: i === 0 && w > 0 }))
+  )
+  const width = (text: string) => measureText(text, 'serif', NAME_SIZE, NAME_TRACKING_EM)
+  let lines = 1
+  let line = ''
+  for (const piece of pieces) {
+    const next = line + (piece.space ? ' ' : '') + piece.text
+    if (line && width(next) > NAME_WIDTH - NAME_WIDTH_MARGIN) {
+      lines++
+      line = piece.text
+    } else {
+      line = next
+    }
+  }
+  return lines
+}
+
 /** Height of one ride record column. */
 function columnHeight(names: readonly string[], compact: boolean): number {
   if (names.length === 0) return 0
@@ -124,12 +166,13 @@ function columnHeight(names: readonly string[], compact: boolean): number {
 
 /** Height of everything on the sheet but the map and the timeline's plot. */
 function fixedHeight(
-  { names, hasAwards, hasLegend = true }: SheetLayoutInput,
+  { names, hasAwards, hasLegend = true, riderName }: SheetLayoutInput,
   compact: boolean
 ): number {
   const list = Math.max(...listColumns(names).map((col) => columnHeight(col, compact)), 0)
   return (
     HEADER +
+    (riderName ? headerNameLines(riderName) - 1 : 0) * NAME_LINE_HEIGHT +
     (hasAwards ? AWARDS_LINE : 0) +
     HEADER_GAP +
     (hasLegend ? LEGEND : 0) +

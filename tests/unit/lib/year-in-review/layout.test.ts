@@ -7,6 +7,7 @@ import {
   GRID_COLUMN,
   GRID_GUTTER,
   gridSpan,
+  headerNameLines,
   listColumns,
   LONG_NAME_CHARS,
   MAP_MAX_HEIGHT,
@@ -167,5 +168,49 @@ describe('listColumns', () => {
     expect(sheetLayout({ names: names(1), hasAwards: false }).timelineExtra).toBe(
       TIMELINE_MAX_EXTRA
     )
+  })
+})
+
+describe('a rider name too long for one line', () => {
+  // Measured in WebKit print on 2026-12-24: the name has 616 px beside the
+  // logo, and each further line adds 40 pt.
+  it('counts the lines the name takes beside the logo', () => {
+    expect(headerNameLines('Karl Caris')).toBe(1)
+    expect(headerNameLines('Jean-Christophe Dumont')).toBe(1)
+    // 611.6 px and 627.4 px in WebKit: either side of the line's width.
+    expect(headerNameLines('Maximilian Featherstonii')).toBe(1)
+    expect(headerNameLines('Maximilian Featherstoniii')).toBe(2)
+    expect(headerNameLines('Brenda Wiechers-Maxwell')).toBe(2)
+    expect(headerNameLines('Anne-Marie St-Pierre-Lavoie')).toBe(2)
+  })
+
+  it('does not count a line for a single word that cannot break', () => {
+    expect(headerNameLines('Wolfeschlegelsteinhausenbergerdorff')).toBe(1)
+  })
+
+  it('takes the second line out of the map, so the season still fits one page', () => {
+    const season = { names: names(27), hasAwards: true }
+    const short = sheetLayout({ ...season, riderName: 'Karl Caris' })
+    const long = sheetLayout({ ...season, riderName: 'Brenda Wiechers-Maxwell' })
+    expect(short.mapHeight - long.mapHeight).toBeGreaterThanOrEqual(53)
+    expect(
+      sheetContentHeight({ ...season, riderName: 'Brenda Wiechers-Maxwell' }, long)
+    ).toBeLessThanOrEqual(CONTENT_HEIGHT)
+    expect(fitsOnePage({ ...season, riderName: 'Brenda Wiechers-Maxwell' })).toBe(true)
+  })
+
+  it('moves a season to the compact row a ride or two sooner', () => {
+    const season = { names: names(20), hasAwards: true }
+    expect(sheetLayout({ ...season, riderName: 'Karl Caris' }).compact).toBe(false)
+    expect(sheetLayout({ ...season, riderName: 'Brenda Wiechers-Maxwell' }).compact).toBe(true)
+  })
+
+  it('says a season does not fit one page when the second line is what tips it over', () => {
+    // The longest compact season that fits with a one-line name.
+    let n = 30
+    while (fitsOnePage({ names: names(n + 2), hasAwards: true, riderName: 'Karl Caris' })) n += 2
+    const season = { names: names(n), hasAwards: true }
+    expect(fitsOnePage({ ...season, riderName: 'Karl Caris' })).toBe(true)
+    expect(fitsOnePage({ ...season, riderName: 'Brenda Wiechers-Maxwell' })).toBe(false)
   })
 })

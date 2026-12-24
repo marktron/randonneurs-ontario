@@ -140,6 +140,14 @@ layout, so the screen is a preview of the print.
 - **The timeline's axis** stops at 1200 km (`AXIS_CAP_KM`). A longer ride's
   bar is drawn at that height and the top gridline reads "1200+ km", so one
   very long ride does not flatten the rest of the season.
+- **A long rider name.** The name is 40 pt and wraps at a space or after a
+  hyphen when it is wider than the 616 px beside the logo ("Brenda
+  Wiechers-Maxwell"). Each further line makes the header 40 pt taller.
+  `headerNameLines` counts the lines from the serif's advance widths and the
+  layout takes the height out of the map, or moves to the compact row sooner.
+  Before this the sheet came out 53 px taller than a page, and because a
+  one-page sheet prints as one unbreakable box, Safari printed a second,
+  blank page.
 - **Long seasons.** The full row fits 20 rides with an awards line and 22
   without, with the map shrunk to its 226 px minimum and the timeline at
   40 px. The map gives up height first so the outlines, ride type and start
