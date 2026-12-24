@@ -26,10 +26,27 @@ const chapters = getAllChapterSlugs()
 // Template variable resolution
 // ---------------------------------------------------------------------------
 
+/**
+ * Month (1-12) from which a PBP year's own results page is linked. PBP runs
+ * in late August and the club enters results afterwards; until then the link
+ * stays on the previous edition so it never lands on an empty page.
+ */
+const PBP_RESULTS_FROM_MONTH = 10
+
+/**
+ * The most recent Paris-Brest-Paris edition whose results should be linked.
+ * PBP is held every four years (2019, 2023, 2027, ...).
+ */
+export function latestPbpYear(now: Date = new Date()): number {
+  const year = now.getUTCFullYear()
+  const month = now.getUTCMonth() + 1
+  const edition = year - ((((year - 3) % 4) + 4) % 4)
+  return edition === year && month < PBP_RESULTS_FROM_MONTH ? edition - 4 : edition
+}
+
 export function getTemplateVariables(): Record<string, string> {
   const currentSeason = getCurrentSeasonLabel()
-  const currentYear = new Date().getFullYear()
-  const pbpYear = currentYear - ((currentYear - 3) % 4)
+  const pbpYear = latestPbpYear()
   const graniteAnvilYear = 2025
 
   return {

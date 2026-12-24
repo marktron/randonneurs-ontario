@@ -4,6 +4,7 @@ import {
   expandItem,
   resolveHref,
   getTemplateVariables,
+  latestPbpYear,
 } from '@/lib/navigation'
 
 describe('resolveHref', () => {
@@ -26,6 +27,26 @@ describe('resolveHref', () => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+})
+
+describe('latestPbpYear', () => {
+  // PBP runs in August every fourth year (2023, 2027, ...). The nav link must
+  // keep pointing at the last edition with results until the new one has them.
+  it.each([
+    ['2026-12-23T12:00:00Z', 2023],
+    ['2027-01-01T12:00:00Z', 2023], // the bug: this used to jump to 2027
+    ['2027-08-25T12:00:00Z', 2023], // during the event
+    ['2027-09-30T12:00:00Z', 2023],
+    ['2027-10-01T12:00:00Z', 2027],
+    ['2028-03-01T12:00:00Z', 2027],
+    ['2030-12-31T12:00:00Z', 2027],
+    ['2031-06-01T12:00:00Z', 2027],
+    ['2031-11-01T12:00:00Z', 2031],
+    ['2023-10-15T12:00:00Z', 2023],
+    ['2023-05-01T12:00:00Z', 2019],
+  ])('on %s points at %i', (now, expected) => {
+    expect(latestPbpYear(new Date(now))).toBe(expected)
+  })
 })
 
 describe('getTemplateVariables', () => {
