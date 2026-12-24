@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidateTag } from 'next/cache'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { closeHours, createTorontoDate } from '@/lib/brmTimes'
 import { getAcpTimeLimitMinutes } from '@/lib/events/finish-time'
@@ -142,6 +143,13 @@ export async function GET(request: Request) {
           errors.push({ id: event.id, name: event.name, error: err })
         }
       }
+    }
+
+    // A completed event must drop off the public calendars. Those listings
+    // are cached under these tags and nothing else here busts them.
+    if (completedEvents.length > 0) {
+      revalidateTag('events', { expire: 0 })
+      revalidateTag('permanents', { expire: 0 })
     }
 
     return NextResponse.json({

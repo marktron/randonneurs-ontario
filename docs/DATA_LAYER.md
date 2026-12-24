@@ -582,6 +582,17 @@ bypass the server actions (direct Supabase edits, post-deploy). `force-dynamic`
 is reserved for genuinely per-request pages — the token-gated ones
 (`/registration/manage/[token]`, `/results/submit/[token]`, `/card/[token]`).
 
+A page's `revalidate` re-renders the page but does not expire the
+`unstable_cache` entries it reads. An entry with no `revalidate` of its own
+lives until a tag busts it. The three "upcoming" listings in
+`lib/data/events.ts` (`getEventsByChapter`, `getAllUpcomingEvents`,
+`getPermanentEvents`) filter on today's date, so they set
+`revalidate: 3600` themselves. Without it a ride stayed listed after it had
+happened (issue #163). They take today from `torontoDateString`, not the UTC
+date, which rolls over at 7 or 8 p.m. Toronto time and would drop that
+evening's rides. Any new cached read that depends on the current date needs
+both.
+
 `/register/[slug]` is the site's most-crawled page and is cached on this model.
 Its reads are `getEventBySlug` (`events`, `event-${slug}`),
 `getRegisteredRiders` / `getRegisteredRidersWithTeams` / `getFlecheTeams`

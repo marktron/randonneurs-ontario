@@ -27,6 +27,7 @@ import { getSupabase } from '@/lib/supabase'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { isDraftPreviewEnabled } from '@/lib/draft-preview'
 import { formatEventType } from '@/lib/utils'
+import { torontoDateString } from '@/lib/brmTimes'
 import { handleDataError } from '@/lib/errors'
 import type { Event } from '@/components/event-card'
 import {
@@ -89,6 +90,13 @@ function draftCacheKey(): 'with-drafts' | 'no-drafts' {
 // ============================================================================
 
 /**
+ * How long an "upcoming" listing may be served before it is recomputed.
+ * These entries filter on today's date, so without an expiry a ride stays
+ * listed after it has happened until some write busts the `events` tag.
+ */
+const UPCOMING_REVALIDATE_SECONDS = 3600
+
+/**
  * Get upcoming events for a specific chapter.
  * Returns events that are scheduled and have a date >= today.
  *
@@ -105,7 +113,7 @@ const getEventsByChapterInner = cache(async (urlSlug: string): Promise<Event[]> 
   if (!dbSlug) return []
 
   // Fetch upcoming events for this chapter using a join, ordered by date
-  const today = new Date().toISOString().split('T')[0]
+  const today = torontoDateString(new Date())
 
   const client = publicEventsClient()
   const statuses = publicEventStatuses()
@@ -179,6 +187,7 @@ export async function getEventsByChapter(urlSlug: string): Promise<Event[]> {
     [`events-by-chapter-${urlSlug}`, draftCacheKey()],
     {
       tags: ['events', `chapter-${urlSlug}`],
+      revalidate: UPCOMING_REVALIDATE_SECONDS,
     }
   )()
 }
@@ -195,7 +204,7 @@ export async function getEventsByChapter(urlSlug: string): Promise<Event[]> {
  * // Returns upcoming events from all chapters
  */
 const getAllUpcomingEventsInner = cache(async (): Promise<Event[]> => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = torontoDateString(new Date())
   const { data: events, error } = await publicEventsClient()
     .from('events')
     .select(
@@ -235,6 +244,7 @@ export async function getAllUpcomingEvents(): Promise<Event[]> {
     ['all-upcoming-events', draftCacheKey()],
     {
       tags: ['events'],
+      revalidate: UPCOMING_REVALIDATE_SECONDS,
     }
   )()
 }
@@ -253,7 +263,7 @@ export async function getAllUpcomingEvents(): Promise<Event[]> {
  */
 const getPermanentEventsInner = cache(async (): Promise<Event[]> => {
   // Fetch upcoming permanent events, ordered by date
-  const today = new Date().toISOString().split('T')[0]
+  const today = torontoDateString(new Date())
   const { data: events, error } = await getSupabase()
     .from('events')
     .select('*, public_registrations(count), routes(rwgps_id, rwgps_collection_id)')
@@ -288,6 +298,7 @@ const getPermanentEventsInner = cache(async (): Promise<Event[]> => {
 export async function getPermanentEvents(): Promise<Event[]> {
   return unstable_cache(async () => getPermanentEventsInner(), ['permanent-events'], {
     tags: ['events', 'permanents'],
+    revalidate: UPCOMING_REVALIDATE_SECONDS,
   })()
 }
 

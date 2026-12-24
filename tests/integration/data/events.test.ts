@@ -719,6 +719,51 @@ describe('draft preview flag (SHOW_DRAFT_EVENTS)', () => {
   })
 })
 
+describe('upcoming listings do not go stale (issue #163)', () => {
+  beforeEach(() => {
+    mockModule.__reset()
+    vi.clearAllMocks()
+    vi.stubEnv('SHOW_DRAFT_EVENTS', undefined)
+    // 21:30 on June 5 in Toronto, already June 6 in UTC.
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-06-06T01:30:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  const cases = [
+    ['getEventsByChapter', () => getEventsByChapter('toronto')],
+    ['getAllUpcomingEvents', () => getAllUpcomingEvents()],
+    ['getPermanentEvents', () => getPermanentEvents()],
+  ] as const
+
+  it.each(cases)('%s keeps the evening rides of the Toronto day', async (_name, load) => {
+    mockModule.__mockEventsEmpty()
+
+    await load()
+
+    const dates = mockModule.__queryBuilder.gte.mock.calls
+      .filter(([column]) => column === 'event_date')
+      .map(([, value]) => value)
+    expect(dates.length).toBeGreaterThan(0)
+    expect(new Set(dates)).toEqual(new Set(['2027-06-05']))
+  })
+
+  it.each(cases)('%s expires its cache entry within the hour', async (_name, load) => {
+    mockModule.__mockEventsEmpty()
+
+    await load()
+
+    const calls = vi.mocked(unstable_cache).mock.calls
+    const options = calls[calls.length - 1][2]
+    expect(options?.revalidate).toBeGreaterThan(0)
+    expect(options?.revalidate).toBeLessThanOrEqual(3600)
+  })
+})
+
 describe('unstable_cache keys fold in the draft-preview flag state', () => {
   // Regression coverage for the Data Cache persisting across deployments:
   // if these wrappers' cache keys didn't vary with the flag, flipping

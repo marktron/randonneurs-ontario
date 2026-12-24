@@ -81,6 +81,7 @@ vi.mock('@/lib/events/complete-event', () => ({
 
 // Import the route handler after mocking
 import { GET } from '@/app/api/cron/complete-events/route'
+import { revalidateTag } from 'next/cache'
 
 const mockModule = await vi.importMock<{
   __events: Array<{
@@ -145,6 +146,40 @@ describe('complete-events cron endpoint', () => {
     expect(response.status).toBe(500)
     const json = await response.json()
     expect(json.error).toBe('Server configuration error')
+  })
+
+  describe('public listings cache (issue #163)', () => {
+    const run = () =>
+      GET(
+        new Request('http://localhost/api/cron/complete-events', {
+          headers: { authorization: `Bearer ${CRON_SECRET}` },
+        })
+      )
+
+    it('revalidates the events tags when it completes an event', async () => {
+      mockModule.__addEvent({
+        id: 'past-event',
+        name: 'Long Past 200',
+        event_date: '2020-06-06',
+        start_time: '07:00',
+        distance_km: 200,
+        status: 'scheduled',
+      })
+
+      const response = await run()
+
+      expect((await response.json()).completed).toBe(1)
+      const tags = vi.mocked(revalidateTag).mock.calls.map(([tag]) => tag)
+      expect(tags).toContain('events')
+      expect(tags).toContain('permanents')
+    })
+
+    it('leaves the cache alone when nothing was completed', async () => {
+      const response = await run()
+
+      expect((await response.json()).completed).toBe(0)
+      expect(revalidateTag).not.toHaveBeenCalled()
+    })
   })
 
   it('returns success with empty results when no scheduled events', async () => {
