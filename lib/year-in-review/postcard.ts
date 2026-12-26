@@ -243,19 +243,28 @@ export interface PostcardSpacing {
 }
 
 /**
- * Vertical gaps. The board's gaps for a one-line name and one row of awards.
- * A wrapped name takes back part of its extra height from the gaps above the
- * headline, map and figures, and a second row of awards sits closer to the
- * figures, so the card's bottom margin stays close to its padding.
+ * Vertical gaps. The board's gaps for a one-line name. The awards take a
+ * label and one or two rows at the foot of the card, and a wrapped name takes
+ * a second line at the top; the card's height is fixed, so each takes its
+ * height back from the gaps above the headline, map, figures and awards. The
+ * values keep the last awards row at least 16 px above the club's address.
+ * Without them the renderer squeezes the gap above the headline by itself.
  */
 export function postcardSpacing(nameLines: number, awardRowCount: number): PostcardSpacing {
   const twoLineName = nameLines > 1
-  return {
-    headline: twoLineName ? 24 : 36,
-    map: twoLineName ? 24 : 36,
-    footer: twoLineName ? 40 : 56,
-    awards: awardRowCount > 1 ? 28 : 40,
+  if (awardRowCount <= 1) {
+    return twoLineName && awardRowCount === 1
+      ? { headline: 20, map: 20, footer: 32, awards: 28 }
+      : {
+          headline: twoLineName ? 24 : 36,
+          map: twoLineName ? 24 : 36,
+          footer: twoLineName ? 40 : 56,
+          awards: 40,
+        }
   }
+  return twoLineName
+    ? { headline: 8, map: 16, footer: 28, awards: 20 }
+    : { headline: 32, map: 32, footer: 48, awards: 24 }
 }
 
 /** Scales every number in an SVG path made of absolute commands (M, L, Z), such as the map's water. */

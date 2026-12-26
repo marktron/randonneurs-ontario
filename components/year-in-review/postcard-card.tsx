@@ -64,6 +64,9 @@ const FIGURE_UNIT_LIFT = -4
 export const POSTCARD_SITE_URL = 'randonneursontario.ca'
 /** Distance from the card's bottom edge to the address's line box. */
 const SITE_URL_BOTTOM = 36
+/** Heads the awards rows, in the figure labels' style. */
+export const POSTCARD_AWARDS_LABEL = 'Awards'
+const AWARDS_LABEL_GAP = 4
 
 /** Wide enough for any town or lake name; the text is aligned inside it. */
 const LABEL_BOX = 600
@@ -490,6 +493,9 @@ export function postcardCard({ review, logoSrc, relief }: PostcardCardProps) {
         </div>
         {rows.length > 0 && (
           <div style={{ marginTop: space.awards, display: 'flex', flexDirection: 'column' }}>
+            <p style={{ ...eyebrow, lineHeight: '22px', marginBottom: AWARDS_LABEL_GAP }}>
+              {POSTCARD_AWARDS_LABEL}
+            </p>
             {rows.map((row) => (
               <div
                 key={row.join('|')}

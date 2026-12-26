@@ -210,8 +210,25 @@ describe('postcardSpacing', () => {
     expect(postcardSpacing(1, 0)).toEqual(postcardSpacing(1, 1))
   })
 
-  it('tightens the gaps under a wrapped name and above a second row of awards', () => {
-    expect(postcardSpacing(2, 2)).toEqual({ headline: 24, map: 24, footer: 40, awards: 28 })
+  // The awards label and each further row or name line take their height from
+  // the gaps: measured on rendered cards, these keep the last awards row 16 px
+  // or more above the club's address without the renderer squeezing anything.
+  it('gives up 20 px of gaps for a second row of awards', () => {
+    expect(postcardSpacing(1, 2)).toEqual({ headline: 32, map: 32, footer: 48, awards: 24 })
+  })
+
+  it('tightens the gaps under a wrapped name, more so with awards below', () => {
+    expect(postcardSpacing(2, 0)).toEqual({ headline: 24, map: 24, footer: 40, awards: 40 })
+    expect(postcardSpacing(2, 1)).toEqual({ headline: 20, map: 20, footer: 32, awards: 28 })
+    expect(postcardSpacing(2, 2)).toEqual({ headline: 8, map: 16, footer: 28, awards: 20 })
+  })
+
+  it('never gives a taller card more room than a shorter one', () => {
+    const total = (n: number, a: number) =>
+      Object.values(postcardSpacing(n, a)).reduce((sum, v) => sum + v, 0)
+    expect(total(1, 2)).toBeLessThan(total(1, 1))
+    expect(total(2, 1)).toBeLessThan(total(1, 1))
+    expect(total(2, 2)).toBeLessThan(total(2, 1))
   })
 })
 

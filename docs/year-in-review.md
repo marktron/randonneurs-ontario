@@ -315,9 +315,17 @@ bottom changes. The rules, all in `lib/year-in-review/postcard.ts`:
   kind of ride it was, so a permanent or flèche can be it.
 - **Totals of 10,000 km and more** fit at the headline size (a five-digit
   total with its unit is about 660 of the 936 px), so the headline never shrinks.
-- **Awards** that do not fit one row wrap between awards, never inside one,
-  and a second row sits closer to the figures. Colours are the hex values of
-  the badges' Tailwind text classes (`awardColour`).
+- **Awards** sit under an "Awards" label in the figure labels' style; a
+  rider with no awards has neither. Awards that do not fit one row wrap
+  between awards, never inside one. Colours are the hex values of the badges'
+  Tailwind text classes (`awardColour`).
+- **Gaps.** The card's height is fixed, so the awards label, a second row of
+  awards and a second line of the name each take their height from the gaps
+  above the headline, map, figures and awards (`postcardSpacing`). The values
+  were set on rendered cards so the last awards row stays 16 px or more above
+  the address. If the content is taller than the card the renderer squeezes
+  the gap above the headline without saying so, so re-measure after changing
+  anything in the card's column.
 - **No finished ride.** There is no postcard: the route answers 404 and the
   page has no download link.
 

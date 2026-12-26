@@ -77,6 +77,18 @@ describe('postcardCard', () => {
     expect(card(fredReview)!.querySelectorAll(`img[src="${src}"]`)).toHaveLength(0)
   })
 
+  it('heads the awards with a label, and leaves the label out when there are none', () => {
+    const withAwards = card(fredReview)!
+    const label = [...withAwards.querySelectorAll('p')].find((p) => p.textContent === 'Awards')
+    expect(label).toBeDefined()
+    // The label comes before the first award in its block.
+    expect(label!.parentElement!.textContent!.startsWith('Awards' + fredReview.awards[0])).toBe(
+      true
+    )
+    const without = card({ ...fredReview, awards: [] })!
+    expect([...without.querySelectorAll('p')].some((p) => p.textContent === 'Awards')).toBe(false)
+  })
+
   it('leaves out the awards line when there are none', () => {
     const host = card({ ...fredReview, awards: [] })!
     expect([...host.querySelectorAll('span')].some((s) => s.textContent === '·')).toBe(false)
