@@ -323,6 +323,26 @@ describe('assembleRideSpec', () => {
     expect(reason).toMatch(/no line to compare/i)
   })
 
+  it('places leg-tagged controls on a single route where the brevet card times them', () => {
+    // Distances restart on the second leg; the card (controlWindowDistancesKm)
+    // times "Finish" at 205 km from the start, not at 105.
+    const controls = [
+      control('Start', 0, { leg_rwgps_id: 'a', leg_name: 'Leg 1' }),
+      control('Midway', 100, { leg_rwgps_id: 'a', leg_name: 'Leg 1' }),
+      control('Midway out', 0, { leg_rwgps_id: 'b', leg_name: 'Leg 2' }),
+      control('Finish', 105, { leg_rwgps_id: 'b', leg_name: 'Leg 2' }),
+    ]
+
+    const spec = expectSpec(assembleRideSpec(input({ controls })))
+
+    expect(spec.controls.map((c) => [c.name, c.km])).toEqual([
+      ['Start', 0],
+      ['Midway', 100],
+      ['Midway out', 100],
+      ['Finish', 205],
+    ])
+  })
+
   it('takes the stricter time limit when the stored distance is not a standard one', () => {
     // A hand-entered 210 km event on a 212 km route is ridden as a 200, not a 300.
     const spec = expectSpec(
@@ -534,6 +554,7 @@ describe('loadRideSpecForEvent', () => {
     expect(result.routeSource).toBe('rwgps')
     expect(result.controlsSource).toBe('event_controls')
     expect(result.eventType).toBe('brevet')
+    expect(result.spec.controlsKnown).toBeUndefined()
     expect(result.spec.routePrecisionM).toBe(0)
     expect(result.spec.routeKm).toBeCloseTo(205, 5)
     expect(result.spec.submittedElapsedMin).toBe(626)
@@ -662,6 +683,8 @@ describe('loadRideSpecForEvent', () => {
     if (!result.ok) throw new Error(result.reason)
     expect(result.controlsSource).toBe('none')
     expect(result.spec.controls).toEqual([])
+    // ...but tells the engine nobody knows the controls, so it is never validated.
+    expect(result.spec.controlsKnown).toBe(false)
   })
 
   it('refuses when the controls are neither saved nor readable just now', async () => {
@@ -683,6 +706,33 @@ describe('loadRideSpecForEvent', () => {
 
     if (!result.ok) throw new Error(result.reason)
     expect(result.spec.startAt).toBe(createTorontoDate(2026, 5, 6, 6, 30).getTime())
+  })
+
+  it('refuses, and does not fall back to the event start, when the pre-ride lookup fails', async () => {
+    tables.registrations = { data: null, error: { message: 'connection reset' } }
+
+    const result = await loadRideSpecForEvent('event-1', { riderId: 'rider-1' })
+
+    expect(expectReason(result)).toMatch(/pre-ride/i)
+    expect(mockFetchRouteMap).not.toHaveBeenCalled()
+  })
+
+  it("refuses live controls that RideWithGPS could not re-base on the rider's start", async () => {
+    tables.events = { data: eventRow({ start_offset_km: 50 }), error: null }
+    tables.event_controls = { data: [], error: null }
+    mockLoadRwgpsControls.mockResolvedValue({
+      ok: true,
+      warning:
+        "The rider's start point is beyond the end of the current route, so it was not applied.",
+      controls: [
+        { name: 'Start', distanceKm: 0, lat: latAt(0), lng: -79 },
+        { name: 'Finish', distanceKm: 205, lat: latAt(205), lng: -79 },
+      ],
+    })
+
+    const result = await loadRideSpecForEvent('event-1')
+
+    expect(expectReason(result)).toMatch(/start/i)
   })
 
   it('uses the event start when no rider is named', async () => {

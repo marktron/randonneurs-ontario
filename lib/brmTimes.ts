@@ -16,24 +16,24 @@ export function createTorontoDate(
   hour: number,
   minute: number
 ): Date {
-  // Create a reference date at noon UTC on the target day
-  // (noon avoids DST transition edge cases which happen around 2am)
-  const refDate = new Date(Date.UTC(year, month, day, 12, 0, 0))
-
-  // Get Toronto's local hour at noon UTC using formatToParts
   // hourCycle 'h23', never hour12: false — the latter can yield hour "24"
-  // at midnight on some ICU builds (harmless here at noon UTC, but the
-  // pattern bit us elsewhere).
+  // at midnight on some ICU builds.
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone: TORONTO_TZ,
     hour: 'numeric',
     hourCycle: 'h23',
   })
-  const torontoHourAtNoonUTC = parseInt(formatter.format(refDate), 10)
+  // Hours Toronto is behind UTC at an instant (4 in summer, 5 in winter).
+  const offsetHoursAt = (instant: Date) =>
+    (instant.getUTCHours() - parseInt(formatter.format(instant), 10) + 24) % 24
 
-  // Calculate Toronto's offset from UTC in hours
-  // If noon UTC = 8am Toronto, Toronto is UTC-4, so offset = +4
-  const offsetHours = 12 - torontoHourAtNoonUTC
+  // First guess with the offset at noon UTC of the target day, then correct
+  // with the offset in force at that guess. They differ only for a time
+  // before the 2 am clock change on the two days a year the clocks move:
+  // a 01:00 start on the spring-forward day is still on standard time.
+  const noonOffset = offsetHoursAt(new Date(Date.UTC(year, month, day, 12, 0, 0)))
+  const guess = new Date(Date.UTC(year, month, day, hour + noonOffset, minute, 0, 0))
+  const offsetHours = offsetHoursAt(guess)
 
   // Create the date in UTC, adjusted so that when viewed in Toronto timezone
   // it shows the intended local time

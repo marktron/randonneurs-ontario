@@ -98,7 +98,7 @@ const track: ParsedTrack = {
   warnings: ['The file has two sessions.'],
 }
 
-const spec = { startAt: 0, nominalKm: 200 } as unknown as RideSpec
+const spec = { startAt: 0, nominalKm: 200, controls: [] } as unknown as RideSpec
 
 function validation(overrides: Partial<ValidationResult> = {}): ValidationResult {
   return {
@@ -214,6 +214,26 @@ describe('checkResultTrack', () => {
         source: 'file',
         trackRef: FILE_PATH,
       },
+    })
+  })
+
+  it('stores what the ride was judged against, so a later change to the event shows', async () => {
+    const judged = { ...spec, startAt: 1_781_348_400_000, controls: [{}, {}, {}] }
+    mockLoadRideSpec.mockResolvedValue({
+      ok: true,
+      spec: judged,
+      routeSource: 'rwgps',
+      eventType: 'brevet',
+      controlsSource: 'event_controls',
+      routeRef: 'route:4711',
+    })
+
+    await checkResultTrack('result-1')
+
+    expect((stored().report as { basis: unknown }).basis).toEqual({
+      startAt: 1_781_348_400_000,
+      savedControls: 3,
+      routeRef: 'route:4711',
     })
   })
 

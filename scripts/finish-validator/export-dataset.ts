@@ -149,19 +149,26 @@ async function loadAuditedAfterSubmission(rows: ResultRow[]): Promise<Set<string
   const audited = new Set<string>()
   for (let i = 0; i < rows.length; i += CHUNK) {
     const ids = rows.slice(i, i + CHUNK).map((r) => r.id)
-    const { data, error } = await supabase
-      .from('audit_logs')
-      .select('entity_id, created_at')
-      .eq('entity_type', 'result')
-      .eq('action', 'update')
-      .in('entity_id', ids)
-    if (error) throw new Error(`Failed to load the audit log: ${error.message}`)
-    for (const log of data ?? []) {
-      if (!log.entity_id || !log.created_at) continue
-      const submitted = submittedAt.get(log.entity_id)
-      if (!submitted || new Date(log.created_at).getTime() > new Date(submitted).getTime()) {
-        audited.add(log.entity_id)
+    // Paged: a result edited many times has many entries, and PostgREST
+    // returns at most 1000 rows a request.
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from('audit_logs')
+        .select('id, entity_id, created_at')
+        .eq('entity_type', 'result')
+        .eq('action', 'update')
+        .in('entity_id', ids)
+        .order('id')
+        .range(from, from + PAGE - 1)
+      if (error) throw new Error(`Failed to load the audit log: ${error.message}`)
+      for (const log of data ?? []) {
+        if (!log.entity_id || !log.created_at) continue
+        const submitted = submittedAt.get(log.entity_id)
+        if (!submitted || new Date(log.created_at).getTime() > new Date(submitted).getTime()) {
+          audited.add(log.entity_id)
+        }
       }
+      if (!data || data.length < PAGE) break
     }
   }
   return audited

@@ -15,8 +15,32 @@ export interface TrackMeta {
   warnings: string[]
 }
 
+/**
+ * What a ride was judged against, kept in the report so that a later change
+ * to the event (its start, its controls, its route) can be seen.
+ */
+export interface CheckBasis {
+  /** The start of the rider's clock, epoch ms. */
+  startAt: number
+  /** How many controls were saved on the event; 0 when they were read live or there were none. */
+  savedControls: number
+  /** `sourceRefFor` of the event's route, e.g. `route:4711`. */
+  routeRef: string | null
+}
+
+/** The same facts about the event as it is now, read from the database only. */
+export interface EventNow {
+  /** Null when the event no longer has a usable start. */
+  startAt: number | null
+  savedControls: number
+  /** The latest `created_at` / `updated_at` of the event's controls, ISO; null with none. */
+  controlsChangedAt: string | null
+  routeRef: string | null
+}
+
 /** `result_track_checks.report`: the engine's whole result, or only a reason when no check ran. */
-export type StoredTrackReport = (ValidationResult & { track?: TrackMeta }) | { reason: string }
+export type StoredTrackReport =
+  (ValidationResult & { track?: TrackMeta; basis?: CheckBasis }) | { reason: string }
 
 export interface ResultTrackCheck {
   resultId: string
@@ -30,6 +54,11 @@ export interface ResultTrackCheck {
   routeSource: string | null
   validatorVersion: string
   checkedAt: string
+  /**
+   * Set by the admin loader: the event's start, controls or route are not
+   * what this check judged the ride against (`eventChangedSince`).
+   */
+  eventChanged?: boolean
 }
 
 /** A `result_track_checks` row as the database returns it. */
@@ -81,6 +110,27 @@ export function isTrackCheckStale(check: ResultTrackCheck, currentRef: string | 
   return (check.trackRef ?? null) !== (currentRef ?? null)
 }
 
+/**
+ * True when the event is no longer what the check judged the ride against:
+ * the start of the clock moved, the controls were edited, added or removed,
+ * or another route was linked. A verdict from before such a change says
+ * nothing about the ride as the event now stands. Checks that stored no
+ * basis (they never ran) are left alone: their reason already says what to do.
+ */
+export function eventChangedSince(check: ResultTrackCheck, now: EventNow): boolean {
+  const basis = isValidationReport(check.report) ? check.report.basis : undefined
+  if (!basis) return false
+  if (basis.startAt !== now.startAt) return true
+  if ((basis.routeRef ?? null) !== (now.routeRef ?? null)) return true
+  if (basis.savedControls !== now.savedControls) return true
+  if (now.controlsChangedAt) {
+    const changed = new Date(now.controlsChangedAt).getTime()
+    const checked = new Date(check.checkedAt).getTime()
+    if (Number.isFinite(changed) && Number.isFinite(checked) && changed > checked) return true
+  }
+  return false
+}
+
 /** "10:26" from 626 minutes. */
 export function formatElapsed(minutes: number): string {
   const m = Math.max(0, Math.round(minutes))
@@ -102,6 +152,9 @@ export function describeTrackCheck(
 ): TrackCheckPill {
   if (isTrackCheckStale(check, currentRef)) {
     return { tone: 'stale', label: 'Track changed, check again' }
+  }
+  if (check.eventChanged) {
+    return { tone: 'stale', label: 'Event changed, check again' }
   }
   if (check.verdict === 'validated') {
     return {

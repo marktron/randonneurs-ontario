@@ -125,8 +125,15 @@ export function checkinDiffsMin(
   checkins: DatasetCheckin[] | undefined
 ): number[] {
   const out: number[] = []
+  // A check-in names its control by its place in `spec.controls`. The report
+  // is in ride order and may have a start or finish the spec did not list,
+  // so go by each passage's `sourceIndex`. Reports from before passages
+  // carried one are read by position, as they were written.
+  const bySource = result.passages.some((p) => p.sourceIndex !== undefined)
   for (const c of checkins ?? []) {
-    const p = result.passages[c.controlIndex]
+    const p = bySource
+      ? result.passages.find((q) => q.sourceIndex === c.controlIndex)
+      : result.passages[c.controlIndex]
     if (!p) continue
     const from = p.arrivedAt ?? p.passageAt
     const to = p.departedAt ?? p.passageAt

@@ -159,6 +159,29 @@ describe('fetchTrackFromLink', () => {
     expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('x-rwgps-api-key')
   })
 
+  it('never follows a redirect with the site credentials attached', async () => {
+    fetchMock.mockResolvedValueOnce(json(null, 403)).mockResolvedValueOnce(json(tripBody))
+
+    await fetchTrackFromLink('https://ridewithgps.com/trips/123')
+
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('error')
+    expect(fetchMock.mock.calls[1][1].redirect).toBe('follow')
+  })
+
+  it('does not read an answer too large to be a ride', async () => {
+    const huge = {
+      ...json({ trip: tripBody }),
+      headers: new Headers({ 'content-length': String(200 * 1024 * 1024) }),
+    }
+    const read = vi.spyOn(huge, 'json')
+    fetchMock.mockResolvedValue(huge)
+
+    const result = await fetchTrackFromLink('https://ridewithgps.com/trips/123')
+
+    expect(result.ok).toBe(false)
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('uses only the public address when the site has no credentials', async () => {
     vi.stubEnv('RWGPS_API_KEY', '')
     vi.stubEnv('RWGPS_AUTH_TOKEN', '')

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   describeTrackCheck,
+  eventChangedSince,
   formatElapsed,
   isTrackCheckStale,
   isValidationReport,
@@ -153,5 +154,54 @@ describe('formatElapsed', () => {
     expect(formatElapsed(65)).toBe('1:05')
     expect(formatElapsed(5400)).toBe('90:00')
     expect(formatElapsed(0)).toBe('0:00')
+  })
+})
+
+describe('eventChangedSince', () => {
+  const basis = { startAt: 1_000, savedControls: 3, routeRef: 'route:4711' }
+  const checked = (b: typeof basis | null = basis) =>
+    check({ report: { ...report(), ...(b ? { basis: b } : {}) } })
+  const now = {
+    startAt: 1_000,
+    savedControls: 3,
+    controlsChangedAt: '2026-06-01T00:00:00Z',
+    routeRef: 'route:4711',
+  }
+
+  it('is false while the event is as it was checked', () => {
+    expect(eventChangedSince(checked(), now)).toBe(false)
+  })
+
+  it('sees a moved start, which moves every control window', () => {
+    expect(eventChangedSince(checked(), { ...now, startAt: 2_000 })).toBe(true)
+    expect(eventChangedSince(checked(), { ...now, startAt: null })).toBe(true)
+  })
+
+  it('sees controls edited, added or removed after the check', () => {
+    expect(
+      eventChangedSince(checked(), { ...now, controlsChangedAt: '2026-06-14T01:00:01Z' })
+    ).toBe(true)
+    expect(eventChangedSince(checked(), { ...now, savedControls: 2 })).toBe(true)
+  })
+
+  it('sees another route linked to the event', () => {
+    expect(eventChangedSince(checked(), { ...now, routeRef: 'route:9' })).toBe(true)
+  })
+
+  it('says nothing about a check that stored no basis, or that never ran', () => {
+    expect(eventChangedSince(checked(null), { ...now, startAt: 2_000 })).toBe(false)
+    expect(
+      eventChangedSince(check({ verdict: 'unavailable', report: { reason: 'x' } }), {
+        ...now,
+        startAt: 2_000,
+      })
+    ).toBe(false)
+  })
+
+  it('shows on the pill, in words, and outranks the verdict', () => {
+    expect(describeTrackCheck(check({ eventChanged: true }), REF)).toEqual({
+      tone: 'stale',
+      label: 'Event changed, check again',
+    })
   })
 })

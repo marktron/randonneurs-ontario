@@ -302,6 +302,16 @@ describe('TrackCheckDialog', () => {
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
   })
 
+  it('warns that the event has changed since the check and offers no time from it', () => {
+    renderDialog({ check: check({ eventChanged: true }) })
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /start time, controls or route of this event have changed/
+    )
+    expect(screen.queryByRole('button', { name: /use this time/i })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
+  })
+
   it('says the check is advice and changes nothing', () => {
     renderDialog()
 
@@ -363,7 +373,10 @@ describe('TrackCheckDialog', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The check could not be saved.')
     expect(onChecked).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Check again' })).not.toBeDisabled()
+    // The transition ends a tick after the error shows.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Check again' })).not.toBeDisabled()
+    )
   })
 
   it('recovers when the request itself fails', async () => {
@@ -373,7 +386,9 @@ describe('TrackCheckDialog', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Check again' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The check could not be run.')
-    expect(screen.getByRole('button', { name: 'Check again' })).not.toBeDisabled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Check again' })).not.toBeDisabled()
+    )
   })
 
   it('clears the check when the result no longer has a track', async () => {

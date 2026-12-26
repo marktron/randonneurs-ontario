@@ -1,7 +1,7 @@
 /**
  * Property-style checks over a few hundred seeded, invented rides:
  *  - a clean ride with ordinary mess always validates;
- *  - a ride broken in any one way never does;
+ *  - a ride broken in any one way never does (short cuts, lifts, wrong clocks, road ridden out of order...);
  *  - whatever comes out as 'validated' satisfies the invariants a final result needs.
  * Invented rides find bugs; they are not a measure of the validator.
  */
@@ -66,7 +66,10 @@ function cleanPlan(rand: () => number, spec: RideSpec): SimulatedRide {
       stops,
       leaveAfterMin,
       noiseM: rand() * 15,
-      intervalS: 1 + Math.floor(rand() * 20),
+      // Mostly 8 to 30 s between points, as devices set to save battery
+      // record; one ride in thirty at 1 to 3 s. (Recording every second has
+      // its own tests in adversarial.test.ts; here it mostly costs time.)
+      intervalS: rand() < 0.033 ? 1 + Math.floor(rand() * 3) : 8 + Math.floor(rand() * 23),
       seed: 1 + Math.floor(rand() * 1e6),
       preRollMin: rand() * 10,
       lingerMin: rand() * 10,
@@ -145,6 +148,7 @@ describe('finish validator properties', () => {
         'otherDay',
         'backwards',
         'evenPace',
+        'outOfOrder',
       ]
       const kind = kinds[Math.floor(rand() * kinds.length)]
       if (kind === 'cut') {
@@ -187,6 +191,18 @@ describe('finish validator properties', () => {
       } else if (kind === 'evenPace') {
         plan.paceVariation = 0
         plan.stops = plan.stops?.slice(0, 2)
+      } else if (kind === 'outOfOrder') {
+        // Jump ahead, ride on, come back for the stretch skipped, jump ahead again.
+        const a = 5 + rand() * (T - 60)
+        const b = a + 8 + rand() * 20
+        const c = b + 8 + rand() * 20
+        route = buildRouteLine([
+          ...routeSlice(route, 0, a),
+          ...routeSlice(route, b, c),
+          ...routeSlice(route, a, b),
+          ...routeSlice(route, c, T),
+        ])
+        plan.stops = []
       }
       const r = validateRide(simulateRide(route, plan), spec)
       const label = `${kind} #${n}: ${JSON.stringify(plan)} -> ${r.summary}`
@@ -195,6 +211,6 @@ describe('finish validator properties', () => {
       seen.set(kind, (seen.get(kind) ?? 0) + 1)
     }
     // Every kind of breakage was actually exercised.
-    expect(seen.size).toBe(12)
+    expect(seen.size).toBe(13)
   })
 })

@@ -70,6 +70,11 @@ export function pointAtKm(route: RoutePoint[], km: number): { lat: number; lng: 
  *  - reversed, posted start: d' = T - d
  *  - alternate start o, as posted: d' = (d - o) mod T
  *  - alternate start o, reversed: d' = (o - d) mod T
+ *
+ * An alternate start only makes sense on a route that ends where it begins.
+ * On any other route the line returned here jumps from the posted finish to
+ * the posted start; `validateRide` sees the jump and answers with a
+ * `route_line_broken` blocker instead of judging a ride against it.
  */
 export function routeForRide(
   posted: RoutePoint[],
@@ -144,6 +149,7 @@ export class RouteIndex {
   private readonly cellLat: number
   private readonly cellLng: number
   private readonly reachM: number
+  private scratch = new Int32Array(256)
 
   constructor(route: RoutePoint[], corridorM: number) {
     this.line = densifyRoute(route, VERTEX_SPACING_M)
@@ -187,16 +193,25 @@ export class RouteIndex {
   }
 
   candidates(lat: number, lng: number, corridorM: number): RouteCandidate[] {
-    const [iy, ix] = this.cellOf(lat, lng)
-    const near: number[] = []
+    const iy = Math.floor(lat / this.cellLat)
+    const ix = Math.floor(lng / this.cellLng)
+    // Collected into one reused buffer and sorted as numbers: this runs for
+    // every point of every recording.
+    let count = 0
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const bucket = this.cells.get((iy + dy) * 2_000_003 + (ix + dx))
-        if (bucket) for (const i of bucket) near.push(i)
+        if (!bucket) continue
+        if (count + bucket.length > this.scratch.length) {
+          const bigger = new Int32Array(2 * (count + bucket.length))
+          bigger.set(this.scratch.subarray(0, count))
+          this.scratch = bigger
+        }
+        for (let k = 0; k < bucket.length; k++) this.scratch[count++] = bucket[k]
       }
     }
-    if (near.length === 0) return []
-    near.sort((a, b) => a - b)
+    if (count === 0) return []
+    const near = this.scratch.subarray(0, count).sort()
 
     const out: RouteCandidate[] = []
     let groupBest = -1
@@ -226,6 +241,10 @@ export class RouteIndex {
     // road back are both within reach. Each approach is then its own
     // candidate, so the matcher can tell the way out from the way back.
     let peak = -Infinity
+    // Flat-earth distance, as in `toSegment`: within a few hundred metres it
+    // is the same to well under a metre, and this loop runs for every point
+    // of every recording.
+    const kx = M_PER_DEG_LNG_EQUATOR * Math.cos((lat * Math.PI) / 180)
     for (const i of near) {
       const v = this.line[i]
       if (v.km - prevKm > SAME_PASS_KM) {
@@ -233,7 +252,7 @@ export class RouteIndex {
         peak = -Infinity
       }
       prevKm = v.km
-      const d = haversineMeters(lat, lng, v.lat, v.lng)
+      const d = Math.hypot((v.lng - lng) * kx, (v.lat - lat) * M_PER_DEG_LAT)
       if (
         groupBest >= 0 &&
         peak - groupBestDist >= SEPARATE_APPROACH_M &&

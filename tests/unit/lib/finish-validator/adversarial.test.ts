@@ -24,7 +24,16 @@ import {
   routeSlice,
   simulateRide,
 } from '@/lib/finish-validator/simulate'
+import { parseFit } from '@/lib/finish-validator/parse-fit'
 import { validateRide } from '@/lib/finish-validator/validate'
+import {
+  FILE_ID_FIELDS,
+  FitBuilder,
+  RECORD_FIELDS,
+  fitAltitude,
+  fitTimestamp,
+  semicircles,
+} from '@/tests/utils/fit-encoder'
 import type {
   ParsedTrack,
   RideSpec,
@@ -284,10 +293,12 @@ describe('rides that must not validate', () => {
     const r = validateRide(track, specFor(route, 5, { routeKm: T }))
     expect(r.verdict).toBe('review')
     expect(blockers(r)).toEqual(['route_gaps_total'])
-    // What the sparse-point rule is for: without it this 143 km ride of a 203 km route passes.
-    expect(
-      validateRide(track, specFor(route, 5, { routeKm: T }), { sparseHopM: 1e9 }).verdict
-    ).toBe('validated')
+    // With the sparse-point rule switched off, the points count as close together, and
+    // the recording is still found shorter than the road it is credited with (143 km of 203).
+    const lax = validateRide(track, specFor(route, 5, { routeKm: T }), { sparseHopM: 1e9 })
+    expect(lax.verdict).toBe('review')
+    expect(blockers(lax)).toEqual(['route_gaps_total'])
+    expect(lax.exceptions[0].message).toMatch(/shorter than the road it follows/)
   })
 
   it('many short gaps that add up', () => {
@@ -768,5 +779,244 @@ describe('messy rides that are fine and must validate', () => {
     const ms = performance.now() - t0
     expectClean(r)
     expect(ms).toBeLessThan(2000)
+  })
+})
+
+/** The loop's own roads ridden as the given stretches, joined by straight lines. */
+const stretches = (...legs: [number, number][]) =>
+  buildRouteLine(legs.flatMap(([a, b]) => routeSlice(loop, a, b)))
+
+describe('the route is ridden in order', () => {
+  it('skipping a stretch, riding on, and coming back for it later is not riding the route', () => {
+    // 0-60, straight across to 90, on to 150, back for 60-90, straight across to 150, home.
+    const r = validateRide(
+      simulateRide(stretches([0, 60], [90, 150], [60, 90], [150, 203]), { startAt, speedKmh: 30 }),
+      specFor(loop)
+    )
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['route_out_of_order'])
+    const e = r.exceptions[0]
+    expect(e.message).toMatch(/not ridden in order/)
+    expect(e.message).toMatch(/km 90\.\d to km 1(49|50)\.\d/)
+    // Only the road ridden in order counts as covered.
+    expect(r.stats.coveredKm).toBeLessThan(95)
+  })
+
+  it('skipping a stretch, riding to within a kilometre of the finish and going back for it', () => {
+    const r = validateRide(
+      simulateRide(stretches([0, 60], [90, 202], [60, 90], [202, 203]), { startAt, speedKmh: 30 }),
+      specFor(loop)
+    )
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['route_out_of_order'])
+  })
+
+  it('skipping a stretch, finishing, and riding it afterwards', () => {
+    const r = validateRide(
+      simulateRide(stretches([0, 60], [90, 203], [60, 90], [202, 203]), { startAt, speedKmh: 30 }),
+      specFor(loop)
+    )
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toContain('route_gap_shortcut')
+  })
+
+  it('the second half ridden before the first', () => {
+    const controls = controlsAlong(loop, 2)
+    const r = validateRide(
+      simulateRide(stretches([0, 2], [100, 201], [2, 100], [201, 203]), { startAt, speedKmh: 28 }),
+      specFor(loop, controls)
+    )
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toContain('route_out_of_order')
+  })
+
+  it('going 20 km back along the route and riding it again in order is fine', () => {
+    expectClean(
+      validateRide(
+        simulateRide(loop, { startAt, speedKmh: 26, doubleBacks: [{ km: 100, backKm: 20 }] }),
+        specFor(loop)
+      )
+    )
+    // Jumping ahead, then going back to where the route was left and riding everything from there.
+    expectClean(
+      validateRide(
+        simulateRide(stretches([0, 60], [90, 100], [60, 203]), { startAt, speedKmh: 27 }),
+        specFor(loop)
+      )
+    )
+    // A wrong turn rejoined 600 m on, noticed, and made good from 300 m after the turn.
+    const r = validateRide(
+      simulateRide(stretches([0, 50], [50.6, 51.5], [51.5, 50.3], [50.3, 203]), { startAt }),
+      specFor(loop)
+    )
+    expectClean(r)
+  })
+})
+
+describe('the start cannot be banked', () => {
+  it('leaving the start line early and waiting 400 m down the road gains 400 m at most, and is let through', () => {
+    const track = simulateRide(loop, {
+      startAt,
+      leaveAfterMin: -20,
+      stops: [{ km: 0.3, minutes: 19.5 }],
+    })
+    const r = validateRide(track, specFor(loop))
+    expectClean(r)
+    expect(r.passages[0].departedAt as number).toBeGreaterThanOrEqual(startAt - 60_000)
+  })
+
+  it('with a 2 km start radius, waiting 1.9 km down the road is an early start', () => {
+    for (const km of [0.8, 1.9]) {
+      const controls = controlsAlong(loop, 5)
+      controls[0].radiusM = 2000
+      const track = simulateRide(loop, {
+        startAt,
+        leaveAfterMin: -25,
+        stops: [{ km, minutes: 24 - km * 3 }],
+      })
+      const r = validateRide(track, specFor(loop, controls))
+      expect(r.verdict).toBe('review')
+      expect(blockers(r)).toEqual(['early_start'])
+      expect(r.passages[0].departedAt as number).toBeLessThan(startAt - 20 * MIN)
+    }
+  })
+
+  it('with a 2 km start radius and coordinates 1.2 km from the road, waiting where the road comes closest is on time', () => {
+    const controls = controlsAlong(loop, 5)
+    controls[0].radiusM = 2000
+    const s = pointAtKm(loop, 0)
+    const ahead = pointAtKm(loop, 0.1)
+    // Square to the road at the start.
+    const dx = ahead.lng - s.lng
+    const dy = ahead.lat - s.lat
+    const len = Math.hypot(dx, dy)
+    Object.assign(controls[0], movedBy(s, (-dy / len) * 1200, (dx / len) * 1200))
+    const r = validateRide(simulateRide(loop, { startAt, preRollMin: 15 }), specFor(loop, controls))
+    expectClean(r)
+    expect(Math.abs((r.passages[0].departedAt as number) - startAt)).toBeLessThanOrEqual(60_000)
+  })
+})
+
+describe('what the engine is told about the ride', () => {
+  const clean = simulateRide(loop, { startAt })
+
+  it('never validates against a simplified route line, clean ride or not', () => {
+    const r = validateRide(clean, specFor(loop, 5, { routePrecisionM: 400 }))
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['coarse_route_line'])
+    expect(r.exceptions[0].message).toMatch(/full route line/)
+    // The rest of the report is still there for the organizer.
+    expect(r.passages.map((p) => p.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok'])
+    const cut = validateRide(
+      simulateRide(loop, { startAt, cuts: [{ fromKm: 60, toKm: 90 }] }),
+      specFor(loop, 5, { routePrecisionM: 400 })
+    )
+    expect(blockers(cut)).toContain('coarse_route_line')
+    expect(blockers(cut)).toContain('route_gap_shortcut')
+  })
+
+  it('never validates a ride whose controls nobody knows', () => {
+    const r = validateRide(clean, specFor(loop, [], { controlsKnown: false }))
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['controls_unknown'])
+    expect(r.exceptions[0].message).toMatch(/controls/)
+    // Left out, the list is taken as given (the demo page and older callers).
+    expectClean(validateRide(clean, specFor(loop, [])))
+    expectClean(validateRide(clean, specFor(loop, 5, { controlsKnown: true })))
+  })
+
+  it('holds the ride to a time limit given in place of the ACP one', () => {
+    // 203 km at 22 km/h is 9:14.
+    const r = validateRide(clean, specFor(loop, 5, { limitMinOverride: 9 * 60 }))
+    expect(r.limitMin).toBe(540)
+    expect(r.passages[4].closeAt).toBe(startAt + 540 * MIN)
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['over_time_limit'])
+    expect(r.exceptions[0].message).toMatch(/The limit is 9:00/)
+    const ok = validateRide(clean, specFor(loop, 5, { limitMinOverride: 9 * 60 + 30 }))
+    expectClean(ok)
+    expect(ok.limitMin).toBe(570)
+    // No intermediate control closes after the ride's own limit.
+    for (const p of ok.passages) expect(p.closeAt).toBeLessThanOrEqual(startAt + 570 * MIN)
+    // A longer limit than ACP's lets a slow ride through at the finish.
+    const slow = simulateRide(loop, { startAt, speedKmh: 14.5 })
+    expect(blockers(validateRide(slow, specFor(loop, 2)))).toEqual(['over_time_limit'])
+    expectClean(validateRide(slow, specFor(loop, 2, { limitMinOverride: 15 * 60 })))
+    // Nonsense is ignored rather than obeyed.
+    for (const bad of [0, -5, NaN, Infinity]) {
+      expect(validateRide(clean, specFor(loop, 5, { limitMinOverride: bad })).limitMin).toBe(810)
+    }
+  })
+
+  it("says which of the caller's controls each passage is", () => {
+    const listed = controlsAlong(loop, 5).map((c, i) => ({ ...c, id: `row-${i}` }))
+    // Out of order, and with no start: the engine sorts them and adds one.
+    const given = [listed[3], listed[1], listed[4], listed[2]]
+    const r = validateRide(clean, specFor(loop, given))
+    expectClean(r)
+    expect(r.passages.map((p) => p.sourceIndex)).toEqual([null, 1, 3, 0, 2])
+    expect(r.passages.map((p) => p.id)).toEqual([undefined, 'row-1', 'row-2', 'row-3', 'row-4'])
+    for (const p of r.passages) {
+      if (p.sourceIndex != null) expect(given[p.sourceIndex].name).toBe(p.name)
+    }
+    // Also on a report that stops before judging anything.
+    const unreadable = validateRide({ ...clean, points: [] }, specFor(loop, given))
+    expect(unreadable.passages.map((p) => p.sourceIndex)).toEqual([null, 1, 3, 0, 2])
+  })
+
+  it('refuses to judge against an alternate start on a route that does not end where it begins', () => {
+    const route = makeStaircaseRoute(44.1, -79.6, 203, 600)
+    const alt = routeForRide(route, { direction: 'as_posted', startOffsetKm: 77.3 })
+    const r = validateRide(simulateRide(alt, { startAt }), specFor(alt))
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toEqual(['route_line_broken'])
+    expect(r.exceptions[0].message).toMatch(/does not end where it begins/)
+    expect(r.elapsedMin).toBeNull()
+    // The same on the reversed version; and a loop from another start is fine (tested above).
+    const rev = routeForRide(route, { direction: 'reversed', startOffsetKm: 77.3 })
+    expect(blockers(validateRide(simulateRide(rev, { startAt }), specFor(rev)))).toEqual([
+      'route_line_broken',
+    ])
+    // The route from its own start has no break.
+    expectClean(validateRide(simulateRide(route, { startAt }), specFor(route)))
+  })
+
+  it('a FIT file cut off 10 km before the finish cannot validate; cut off after the finish it can', () => {
+    const track = simulateRide(loop, { startAt, intervalS: 10, lingerMin: 10 })
+    const builder = new FitBuilder()
+      .define(0, 0, FILE_ID_FIELDS)
+      .message(0, [4, 1, 3122])
+      .define(1, 20, RECORD_FIELDS)
+    for (const p of track.points) {
+      builder.message(1, [
+        fitTimestamp((p.t as number) / 1000),
+        semicircles(p.lat),
+        semicircles(p.lng),
+        fitAltitude(100),
+      ])
+    }
+    const whole = builder.build()
+    const perPoint = (whole.length - 14 - 2) / track.points.length
+    const cutAfterPoint = (n: number) =>
+      whole.slice(0, Math.round(whole.length - 2 - (track.points.length - n) * perPoint) - 5)
+
+    // The last point 10 km short of the finish.
+    const short = track.points.findIndex(
+      (p) => (p.t as number) >= startAt + ((203 - 10) / 22) * 3_600_000
+    )
+    const cutShort = parseFit(cutAfterPoint(short))
+    expect(cutShort.warnings.join(' ')).toMatch(/cut off before its end/)
+    expect(cutShort.points.length).toBeGreaterThan(short - 3)
+    expect(cutShort.points.length).toBeLessThanOrEqual(short)
+    const r = validateRide(cutShort, specFor(loop))
+    expect(r.verdict).toBe('review')
+    expect(blockers(r)).toContain('finish_not_reached')
+
+    // Cut off while standing at the finish: the ride is all there, and the cut is a note.
+    const cutLate = parseFit(cutAfterPoint(track.points.length - 20))
+    expect(cutLate.warnings.join(' ')).toMatch(/cut off before its end/)
+    const ok = validateRide(cutLate, specFor(loop))
+    expectClean(ok)
+    expect(ok.exceptions.map((e) => `${e.severity} ${e.code}`)).toContain('note file_warning')
   })
 })

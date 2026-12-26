@@ -411,7 +411,10 @@ function RiderRow({
   const handleUseTrackTime = (time: string) => {
     setLocalTime(time)
     setShowTrackCheck(false)
-    toast.info(`Time ${time} filled in. Press Enter in the Time field to save it.`)
+    // Leaving the field saves it too, so say so: nothing here should be a surprise.
+    toast.info(
+      `Time ${time} filled in, not saved yet. It saves when you press Enter or leave the Time field.`
+    )
     // After the dialog has closed and handed focus back.
     setTimeout(() => timeInputRef.current?.focus(), 0)
   }

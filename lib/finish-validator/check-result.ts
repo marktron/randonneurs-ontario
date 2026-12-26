@@ -142,6 +142,12 @@ async function runCheck(
             creator: track.creator,
             warnings: track.warnings,
           },
+          // What the ride was judged against: see `eventChangedSince`.
+          basis: {
+            startAt: ride.spec.startAt,
+            savedControls: ride.controlsSource === 'event_controls' ? ride.spec.controls.length : 0,
+            routeRef: ride.routeRef,
+          },
         },
         routeSource: ride.routeSource,
       },

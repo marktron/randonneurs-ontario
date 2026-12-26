@@ -886,7 +886,9 @@ describe('EventResultsManager — track check', () => {
 
     expect(time.value).toBe('10:26')
     expect(updateResult).not.toHaveBeenCalled()
-    expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/press enter.*to save/i))
+    expect(toast.info).toHaveBeenCalledWith(
+      expect.stringMatching(/not saved yet.*press Enter or leave the Time field/i)
+    )
 
     // Saving is the existing flow: leaving the field (or Enter) writes it.
     fireEvent.blur(time)

@@ -10,6 +10,7 @@
 import {
   computeControlTimes,
   formatControlTime,
+  getNominalDistanceForRouteLength,
   overallLimitMinutes,
   torontoDateString,
 } from '@/lib/brmTimes'
@@ -26,7 +27,7 @@ import type {
   ValidatorOptions,
 } from './types'
 
-export const VALIDATOR_VERSION = '2026.12.2'
+export const VALIDATOR_VERSION = '2026.12.3'
 
 export const DEFAULT_OPTIONS: Required<ValidatorOptions> = {
   corridorM: 150,
@@ -46,6 +47,39 @@ export const DEFAULT_OPTIONS: Required<ValidatorOptions> = {
   vehicleLongWindowMin: 30,
   vehicleLongFactor: 1.5,
   sparseHopM: 250,
+  vehicleMovingSpeedKmh: 38,
+}
+
+/** Options that are lengths of time or ratios: zero would divide by zero and switch a test off. */
+const MUST_BE_POSITIVE: ReadonlySet<string> = new Set([
+  'vehicleWindowMin',
+  'vehicleLongWindowMin',
+  'vehicleLongFactor',
+])
+
+/**
+ * The defaults with the caller's settings laid over them. A setting that is
+ * missing, undefined, not a number, negative (or zero where that makes no
+ * sense) is ignored and the default stands: a bad setting must never switch
+ * a check off.
+ */
+export function resolveOptions(
+  options: Partial<ValidatorOptions> = {}
+): Required<ValidatorOptions> {
+  const out: Record<string, number | boolean> = { ...DEFAULT_OPTIONS }
+  for (const [key, fallback] of Object.entries(DEFAULT_OPTIONS)) {
+    const given = (options as Record<string, unknown>)[key]
+    if (typeof fallback === 'boolean') {
+      if (typeof given === 'boolean') out[key] = given
+    } else if (
+      typeof given === 'number' &&
+      Number.isFinite(given) &&
+      (MUST_BE_POSITIVE.has(key) ? given > 0 : given >= 0)
+    ) {
+      out[key] = given
+    }
+  }
+  return out as unknown as Required<ValidatorOptions>
 }
 
 const MIN = 60_000
@@ -67,12 +101,46 @@ const AT_CONTROL_M = 30
  */
 const ARRIVE_SLACK_M = 10
 const DEPART_SLACK_M = 20
-/** A rider who gets no closer to a control for this long has arrived where they are. */
+/** A rider who gets no closer to a control for this long has arrived where they are... */
 const SETTLE_MS = 3 * 60_000
+/**
+ * ...provided that is within this of the closest they come during the stay,
+ * metres along the road. Stopping further short than this (a puncture, a
+ * level crossing, a rest on the edge of the radius) is not arriving: the
+ * arrival is when the rider gets to the place.
+ */
+const SETTLE_NEAR_M = 150
+/** Within this of the closest they come, along the road, the rider is there, settled or not. */
+const ARRIVED_M = 50
+/** The same for leaving: within this of the closest they came, the rider has not left yet. */
+const NOT_LEFT_M = 100
+/**
+ * A stretch of route this long with no proof, with a control on it that the
+ * rider did not come within the corridor of, is a missed control whatever
+ * the gap limits allow.
+ */
+const CONTROL_GAP_KM = 0.3
+/** The steps of a recording may add up to this much less than the route they are credited with (corners cut between points), or `maxTotalGapKm` if that is more. */
+const SHORTFALL_SHARE = 0.06
 /** A step counts as crossing a control's distance when it ends within this of it, km. */
 const CROSSING_KM = 0.03
 /** Only the most recent stays at the start are tried as the departure. */
 const MAX_START_OPTIONS = 12
+/**
+ * The rider leaves the start no further than this from it (or from the
+ * closest they came, plus START_HOLD_SLACK_M, when the coordinates are
+ * further than that from the road). Waiting further down the road is having
+ * left, however large the start control's radius: an early start cannot bank
+ * more road than this.
+ */
+const START_HOLD_M = 500
+const START_HOLD_SLACK_M = 100
+/**
+ * A route line that moves this much further between two points than its own
+ * distances say is not one road: it jumps. (Legs of a collection may meet
+ * up to 2 km apart; see ride-spec.ts.)
+ */
+const LINE_BREAK_M = 2000
 /**
  * Invented times: the ride is cut into pieces of this length, and when nearly
  * all of them are at one speed to within the tolerance it is not a ride.
@@ -82,6 +150,8 @@ const SYNTHETIC_CHUNK_KM = 2
 const SYNTHETIC_TOLERANCE = 0.02
 const SYNTHETIC_SHARE = 0.85
 const SYNTHETIC_MIN_CHUNKS = 10
+/** This many pieces in a row at one speed (70 km) is invented too, whatever the rest of the ride is. */
+const SYNTHETIC_RUN_CHUNKS = 35
 
 interface Pt {
   lat: number
@@ -142,17 +212,45 @@ function emptyStats(track: ParsedTrack, routeKm: number): ValidationStats {
 }
 
 /** Start and finish are always judged, even when the control list lacks them. */
-function withEndpoints(controls: ValidatorControl[], routeKm: number): ValidatorControl[] {
+function withEndpoints(
+  controls: ValidatorControl[],
+  routeKm: number
+): { control: ValidatorControl; sourceIndex: number | null }[] {
   // Stable: controls listed at the same distance keep their order.
-  const sorted = [...controls].sort((a, b) => a.km - b.km)
-  const out = [...sorted]
-  if (out.length === 0 || out[0].km > 1) {
-    out.unshift({ name: 'Start', km: 0, lat: null, lng: null, radiusM: 500 })
+  const out = controls
+    .map((control, sourceIndex): { control: ValidatorControl; sourceIndex: number | null } => ({
+      control,
+      sourceIndex,
+    }))
+    .sort((a, b) => a.control.km - b.control.km)
+  if (out.length === 0 || out[0].control.km > 1) {
+    out.unshift({
+      control: { name: 'Start', km: 0, lat: null, lng: null, radiusM: 500 },
+      sourceIndex: null,
+    })
   }
-  if (out[out.length - 1].km < routeKm - 1.5 || out.length === 1) {
-    out.push({ name: 'Finish', km: routeKm, lat: null, lng: null, radiusM: 500 })
+  if (out[out.length - 1].control.km < routeKm - 1.5 || out.length === 1) {
+    out.push({
+      control: { name: 'Finish', km: routeKm, lat: null, lng: null, radiusM: 500 },
+      sourceIndex: null,
+    })
   }
   return out
+}
+
+/**
+ * Where the route line jumps: the first step whose two ends are much further
+ * apart on the ground than the line's own distances say. Null for a sound line.
+ */
+function lineBreak(route: RideSpec['route']): { km: number; jumpKm: number } | null {
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]
+    const b = route[i]
+    const groundM = haversineMeters(a.lat, a.lng, b.lat, b.lng)
+    const lineM = Math.abs(b.km - a.km) * 1000
+    if (groundM > LINE_BREAK_M + 1.1 * lineM) return { km: a.km, jumpKm: groundM / 1000 }
+  }
+  return null
 }
 
 /** Sort by time only when the file is out of order; report how far the clock ran backwards. */
@@ -308,35 +406,60 @@ const closeEnough = (m: number, closest: number, slackM: number) =>
   m * m <= closest * closest + AT_CONTROL_M * AT_CONTROL_M || m <= closest + slackM
 
 /**
- * When the rider arrives during a stay: the first point from which they get
- * no closer to the control in the next few minutes. Entering the radius is
- * not arriving (with a 500 m radius that would shave a minute off every
- * arrival); rolling up to the door, stopping a little short of sloppy
- * coordinates, and riding past without stopping all give the moment the
- * rider is really there. `from` skips points that are too early to count.
+ * When the rider arrives during a stay. Entering the radius is not arriving
+ * (with a 500 m radius that would shave a minute off every arrival, and a
+ * rider who stops 450 m short would be credited there). The arrival is the
+ * first point at which the rider is as close to the place as they come in
+ * the rest of the stay, to within ARRIVED_M along the road; or at which they
+ * settle, getting no closer for SETTLE_MS, within SETTLE_NEAR_M of it (the
+ * car park beside the door, sloppy coordinates). `from` skips points too
+ * early to count, and `minKm` points that are not yet far enough along the
+ * route to be at this control (a route that passes its finish and comes back
+ * to it).
  */
-function arrivalIndex(pts: Pt[], visit: Visit, from: (t: number) => boolean): number | null {
+function arrivalIndex(
+  pts: Pt[],
+  visit: Visit,
+  from: (t: number) => boolean,
+  est: number[],
+  minKm: number
+): number | null {
+  const n = visit.m.length
+  /** Closest the rider comes from each point to the end of the stay. */
+  const rest: number[] = new Array(n)
+  for (let k = n - 1; k >= 0; k--)
+    rest[k] = Math.min(visit.m[k], k + 1 < n ? rest[k + 1] : Infinity)
   for (let i = visit.first; i <= visit.last; i++) {
-    if (!from(pts[i].t)) continue
+    if (!from(pts[i].t) || est[i] < minKm) continue
+    const m = visit.m[i - visit.first]
+    const best = rest[i - visit.first]
+    if (m * m <= best * best + ARRIVED_M * ARRIVED_M) return i
+    if (m * m > best * best + SETTLE_NEAR_M * SETTLE_NEAR_M) continue
     let closest = Infinity
     for (let j = i; j <= visit.last && pts[j].t - pts[i].t <= SETTLE_MS; j++) {
       const d = visit.m[j - visit.first]
       if (d < closest) closest = d
     }
-    if (closeEnough(visit.m[i - visit.first], closest, ARRIVE_SLACK_M)) return i
+    if (closeEnough(m, closest, ARRIVE_SLACK_M)) return i
   }
   return null
 }
 
 /** When the rider leaves: the last point at which they are still as close as they have been in the last few minutes. */
-function departureIndex(pts: Pt[], visit: Visit, notBefore: number): number {
+function departureIndex(pts: Pt[], visit: Visit, notBefore: number, maxM = Infinity): number {
   for (let i = visit.last; i > notBefore; i--) {
+    // Too far away to still be "at" the place, whatever the radius.
+    const m = visit.m[i - visit.first]
+    if (m > maxM) continue
+    // Still within a few steps of the closest they came: not gone yet (moving
+    // from the door to where the group lines up is not leaving).
+    if (m * m <= visit.minM * visit.minM + NOT_LEFT_M * NOT_LEFT_M) return i
     let closest = Infinity
     for (let j = i; j >= visit.first && pts[i].t - pts[j].t <= SETTLE_MS; j--) {
       const d = visit.m[j - visit.first]
       if (d < closest) closest = d
     }
-    if (closeEnough(visit.m[i - visit.first], closest, DEPART_SLACK_M)) return i
+    if (closeEnough(m, closest, DEPART_SLACK_M)) return i
   }
   return notBefore
 }
@@ -363,10 +486,17 @@ function evenPace(
   pts: Pt[],
   from: number,
   to: number
-): { share: number; kmh: number; chunks: number } {
+): {
+  share: number
+  kmh: number
+  chunks: number
+  /** A long run of pieces in a row at one speed, wherever in the ride it is. */
+  run: { fromKm: number; toKm: number; kmh: number } | null
+} {
   // Measured along the route, not along the track: GPS scatter lengthens a
   // track by a varying amount but hardly moves a position on the route.
   const speeds: number[] = []
+  const spans: [number, number][] = []
   let start = -1
   for (let i = from; i <= to; i++) {
     const pos = pts[i].pos
@@ -382,16 +512,43 @@ function evenPace(
     } else if (km >= SYNTHETIC_CHUNK_KM) {
       const h = (pts[i].t - pts[start].t) / 3_600_000
       // A piece that hides a jump along the route is not a speed.
-      if (h > 0 && km < 2 * SYNTHETIC_CHUNK_KM) speeds.push(km / h)
+      if (h > 0 && km < 2 * SYNTHETIC_CHUNK_KM) {
+        speeds.push(km / h)
+        spans.push([pts[start].pos as number, pos])
+      }
       start = i
     }
   }
-  if (speeds.length === 0) return { share: 0, kmh: 0, chunks: 0 }
+  if (speeds.length === 0) return { share: 0, kmh: 0, chunks: 0, run: null }
   const sorted = [...speeds].sort((a, b) => a - b)
   const median = sorted[sorted.length >> 1]
   let even = 0
   for (const v of speeds) if (Math.abs(v - median) <= median * SYNTHETIC_TOLERANCE) even++
-  return { share: even / speeds.length, kmh: median, chunks: speeds.length }
+  // The longest stretch of neighbouring pieces whose speeds all sit within
+  // the tolerance of their middle value.
+  let run: { fromKm: number; toKm: number; kmh: number } | null = null
+  let bestLen = SYNTHETIC_RUN_CHUNKS - 1
+  for (let a = 0; a < speeds.length; a++) {
+    let lo = speeds[a]
+    let hi = speeds[a]
+    let b = a
+    while (b + 1 < speeds.length) {
+      const v = speeds[b + 1]
+      const nlo = Math.min(lo, v)
+      const nhi = Math.max(hi, v)
+      // Neighbouring pieces of road, and all within the band.
+      if (Math.abs(spans[b + 1][0] - spans[b][1]) > 0.05) break
+      if (nhi - nlo > SYNTHETIC_TOLERANCE * (nhi + nlo)) break
+      lo = nlo
+      hi = nhi
+      b++
+    }
+    if (b - a + 1 > bestLen) {
+      bestLen = b - a + 1
+      run = { fromKm: spans[a][0], toKm: spans[b][1], kmh: (lo + hi) / 2 }
+    }
+  }
+  return { share: even / speeds.length, kmh: median, chunks: speeds.length, run }
 }
 
 export function validateRide(
@@ -399,7 +556,7 @@ export function validateRide(
   ride: RideSpec,
   options: Partial<ValidatorOptions> = {}
 ): ValidationResult {
-  const opt: Required<ValidatorOptions> = { ...DEFAULT_OPTIONS, ...options }
+  const opt = resolveOptions(options)
   /** Length of the line we match against, and the length the event declares (control km are in the latter). */
   const routeKm = routeLengthKm(ride.route) || ride.routeKm
   const declaredKm = ride.routeKm || routeKm
@@ -407,8 +564,15 @@ export function validateRide(
   // a little differently, look for each control at the same fraction of it.
   const lineScale =
     declaredKm > 0 && Math.abs(routeKm / declaredKm - 1) < 0.1 ? routeKm / declaredKm : 1
-  const limitMin = overallLimitMinutes(ride.nominalKm, Math.trunc(declaredKm))
-  const controls = withEndpoints(ride.controls, declaredKm)
+  const limitOverridden =
+    ride.limitMinOverride != null &&
+    Number.isFinite(ride.limitMinOverride) &&
+    ride.limitMinOverride > 0
+  const limitMin = limitOverridden
+    ? (ride.limitMinOverride as number)
+    : overallLimitMinutes(ride.nominalKm, Math.trunc(declaredKm))
+  const listed = withEndpoints(ride.controls, declaredKm)
+  const controls = listed.map((l) => l.control)
   const stats = emptyStats(track, routeKm)
   const blockers: ValidationException[] = []
   const notes: ValidationException[] = []
@@ -417,21 +581,32 @@ export function validateRide(
   const note = (e: Omit<ValidationException, 'severity'>) => notes.push({ ...e, severity: 'note' })
 
   const windows = controls.map((c, i) => {
-    const { openAt, closeAt } = computeControlTimes(
+    // Minutes from the start, added here: the dates `computeControlTimes`
+    // returns are worked out on the wall clock of whatever time zone the
+    // process runs in, which is an hour out across a clock change.
+    const { openMin, closeMin } = computeControlTimes(
       new Date(ride.startAt),
       Math.min(c.km, declaredKm),
       ride.nominalKm,
       declaredKm
     )
+    const openAt = ride.startAt + openMin * MIN
+    const closeAt = ride.startAt + closeMin * MIN
     const isFinish = i === controls.length - 1
+    const limitAt = ride.startAt + limitMin * MIN
     return {
-      openAt: openAt.getTime(),
-      // The finish closes at the overall limit whatever its exact distance.
+      // A limit given in place of ACP's may be shorter than the ACP opening
+      // time allows for; no control opens after the ride must be over.
+      openAt: Math.min(openAt, limitAt),
+      // The finish closes at the overall limit whatever its exact distance,
+      // and no other control closes after it.
       closeAt: isFinish
-        ? ride.startAt + limitMin * MIN
+        ? limitAt
         : i === 0
           ? ride.startAt + opt.startCloseMin * MIN
-          : closeAt.getTime(),
+          : limitOverridden
+            ? Math.min(closeAt, limitAt)
+            : closeAt,
     }
   })
   const blankPassages = (): ControlPassage[] =>
@@ -446,6 +621,8 @@ export function validateRide(
       status: 'missed',
       closestM: null,
       basis: null,
+      sourceIndex: listed[i].sourceIndex,
+      ...(c.id != null ? { id: c.id } : {}),
     }))
 
   const finish = (
@@ -482,6 +659,57 @@ export function validateRide(
     return finish(
       'review',
       'Needs review: no route line for this event',
+      blankPassages(),
+      null,
+      null
+    )
+  }
+  // What the engine was given has to hold together before a ride is judged
+  // against it. The loader (ride-spec.ts) refuses most of this itself; the
+  // engine does not rely on that.
+  const dataProblem = ((): string | null => {
+    if (!Number.isFinite(ride.startAt)) return 'This ride has no start time.'
+    for (const c of ride.controls) {
+      if (!Number.isFinite(c.km) || c.km < 0) {
+        return `The control "${c.name}" has no distance along the route, so its place and its window cannot be worked out.`
+      }
+      if (!Number.isFinite(c.radiusM) || c.radiusM <= 0) {
+        return `The control "${c.name}" has no radius, so there is no saying how close a rider must come to it.`
+      }
+      if (c.km > declaredKm + 2) {
+        return `The control "${c.name}" is at ${km1(c.km)} km, but the route is ${km1(declaredKm)} km long. The controls and the route do not match.`
+      }
+    }
+    if (!(declaredKm > 0) || Math.abs(routeKm / declaredKm - 1) >= 0.1) {
+      return `The route line is ${km1(routeKm)} km long, but the ride is given as ${km1(declaredKm)} km. The line is not the route of this ride, or not all of it.`
+    }
+    return null
+  })()
+  if (dataProblem) {
+    block({
+      code: 'ride_data_inconsistent',
+      message: `${dataProblem} The recording was not judged.`,
+    })
+    return finish('review', `Needs review: ${dataProblem}`, blankPassages(), null, null)
+  }
+  // The wrong time-limit band is a blocker too, but the ride can still be
+  // read against it: the organizer sees the times and decides.
+  if (!limitOverridden && getNominalDistanceForRouteLength(declaredKm) < ride.nominalKm) {
+    block({
+      code: 'ride_data_inconsistent',
+      message: `This ride is held to the time limit of a ${ride.nominalKm} km event (${formatDuration(limitMin)} h), but its route is ${km1(declaredKm)} km long. The distance of the event or its route is wrong, so the limit and the control windows used here may be too generous.`,
+    })
+  }
+  const broken = lineBreak(ride.route)
+  if (broken) {
+    block({
+      code: 'route_line_broken',
+      km: broken.km,
+      message: `The route line for this ride jumps ${km1(broken.jumpKm)} km from one point to the next at km ${km1(broken.km)}. That happens when a ride is given another start point on a route that does not end where it begins: there is no road from its end back to its beginning. The recording was not judged; check the event's route and start point.`,
+    })
+    return finish(
+      'review',
+      'Needs review: the route line for this ride has a break in it',
       blankPassages(),
       null,
       null
@@ -642,6 +870,7 @@ export function validateRide(
   const passages = blankPassages()
   const kcs = controls.map((c) => Math.min(c.km * lineScale, routeKm))
   const bases: ControlPassage['basis'][] = []
+  const minKms: number[] = []
   const visitLists: { visit: Visit; gap: number }[][] = []
   const crossingLists: { ia: number; ib: number; at: number }[][] = []
   for (let c = 0; c < controls.length; c++) {
@@ -670,6 +899,12 @@ export function validateRide(
       }
     }
     bases.push(basis)
+    // The rider is not at a control before they are this far along the route:
+    // its distance, less its radius (coordinates may sit that far from where
+    // the line passes) and a little for rounding. The start has no "before".
+    minKms.push(
+      c === 0 ? -Infinity : kc - (control.radiusM + (ride.routePrecisionM ?? 0)) / 1000 - 0.1
+    )
     const tolKm = control.radiusM / 1000 + 1
     visitLists.push(
       visitsNear(pts, est, lat, lng, control.radiusM)
@@ -694,8 +929,8 @@ export function validateRide(
     crossingLists.push(crossings)
   }
 
-  const foundIn = (visit: Visit, arrIdx: number): Found => {
-    const depIdx = departureIndex(pts, visit, arrIdx)
+  const foundIn = (visit: Visit, arrIdx: number, maxDepartM = Infinity): Found => {
+    const depIdx = departureIndex(pts, visit, arrIdx, maxDepartM)
     return {
       arrivedAt: pts[arrIdx].t,
       departedAt: pts[depIdx].t,
@@ -721,7 +956,7 @@ export function validateRide(
     for (const { visit, gap } of visitLists[c]) {
       if (gap >= bestGap - 1e-9) continue
       if (!samePlace && pts[visit.first].t <= after) continue
-      const arrIdx = arrivalIndex(pts, visit, (t) => t >= after)
+      const arrIdx = arrivalIndex(pts, visit, (t) => t >= after, est, minKms[c])
       if (arrIdx == null) continue
       best = foundIn(visit, arrIdx)
       bestGap = gap
@@ -766,8 +1001,11 @@ export function validateRide(
   // before it counts towards the route.
   const startOptions: Found[] = []
   for (const { visit } of visitLists[0]) {
-    const arrIdx = arrivalIndex(pts, visit, () => true)
-    if (arrIdx != null) startOptions.push(foundIn(visit, arrIdx))
+    const arrIdx = arrivalIndex(pts, visit, () => true, est, -Infinity)
+    if (arrIdx == null) continue
+    startOptions.push(
+      foundIn(visit, arrIdx, Math.max(START_HOLD_M, visit.minM + START_HOLD_SLACK_M))
+    )
   }
   if (startOptions.length === 0) {
     const x = crossingLists[0][0]
@@ -795,7 +1033,16 @@ export function validateRide(
       // coordinates sit a little before the end of the line, the closest
       // approach comes early; if the rider is seen rolling on to the end
       // within a few minutes, that later moment is the arrival.
+      // A rider who has stood where they arrived for a minute has arrived:
+      // walking the bike to the door afterwards is not part of the ride.
+      const there = pts[f.arrIdx]
       for (let i = f.arrIdx; i <= f.lastIdx && pts[i].t - f.arrivedAt <= 3 * MIN; i++) {
+        if (
+          pts[i].t - there.t >= MIN &&
+          haversineMeters(there.lat, there.lng, pts[i].lat, pts[i].lng) <= DEPART_SLACK_M
+        ) {
+          break
+        }
         if (pts[i].pos != null && (pts[i].pos as number) >= kcs[c] - CROSSING_KM) {
           f.arrivedAt = pts[i].t
           f.arrIdx = i
@@ -836,13 +1083,21 @@ export function validateRide(
   /** Route distance beyond the straight line between points recorded far apart: road the recording cannot show. */
   let sparseSlackKm = 0
   let sparseHops = 0
+  /** Over neighbouring points closer together than that: the route they are credited with, and the length of the steps themselves. */
+  let closeCreditKm = 0
+  let closeStepsKm = 0
   for (const h of hops) {
     if (h.ia < coverFrom || h.ib > coverTo) continue
     if (h.kind === 'forward') {
       covered.push([h.fromKm, h.toKm])
-      if (h.straightKm * 1000 > opt.sparseHopM && h.toKm - h.fromKm > h.straightKm) {
-        sparseSlackKm += h.toKm - h.fromKm - h.straightKm
-        sparseHops++
+      if (h.straightKm * 1000 > opt.sparseHopM) {
+        if (h.toKm - h.fromKm > h.straightKm) {
+          sparseSlackKm += h.toKm - h.fromKm - h.straightKm
+          sparseHops++
+        }
+      } else if (h.ib === h.ia + 1) {
+        closeCreditKm += h.toKm - h.fromKm
+        closeStepsKm += h.straightKm
       }
     } else if (h.kind === 'backward') {
       // Riding back along the route proves nothing ridden; see the gap report below.
@@ -858,7 +1113,50 @@ export function validateRide(
   const forwardAnywhere = union(
     hops.filter((h) => h.kind === 'forward').map((h): [number, number] => [h.fromKm, h.toKm])
   )
-  stats.coveredKm = coveredUnion.reduce((sum, [a, b]) => sum + (b - a), 0)
+  /** Kilometres of [a, b] that the ride proves, at whatever time of day. */
+  const riddenWithin = (a: number, b: number) => {
+    let km = 0
+    for (const [c0, c1] of coveredUnion) km += Math.max(0, Math.min(c1, b) - Math.max(c0, a))
+    return km
+  }
+  // The route is ridden in order: a rider who leaves it rejoins where they
+  // left. Follow the ride through time and keep a frontier, the furthest
+  // point reached with everything before it ridden first. A step counts when
+  // it starts at or behind the frontier (riding on, or riding a stretch
+  // again), or when the road between the frontier and the step is never
+  // ridden at all (that road is a gap, reported as one below). A step that
+  // starts ahead of the frontier, over road the rider rides at some other
+  // time, is road taken out of turn and does not move the frontier: going
+  // back for a skipped stretch does not make good what was ridden beyond it,
+  // unless the rider then rides on from there.
+  let frontierKm = 0
+  let outOfTurn: { fromKm: number; aheadKm: number; at: number } | null = null
+  for (const h of hops) {
+    if (h.ia < coverFrom || h.ib > coverTo || h.kind !== 'forward') continue
+    if (h.toKm <= frontierKm) continue
+    if (
+      h.fromKm <= frontierKm + GAP_FLOOR_KM ||
+      riddenWithin(frontierKm, h.fromKm) <= GAP_FLOOR_KM
+    ) {
+      frontierKm = h.toKm
+      outOfTurn = null
+    } else if (!outOfTurn) {
+      outOfTurn = { fromKm: frontierKm, aheadKm: h.fromKm, at: pts[h.ia].t }
+    }
+  }
+  /** Road in the recording beyond the frontier: ridden, but not in its turn. */
+  const outOfOrderKm = riddenWithin(frontierKm, routeKm)
+  stats.coveredKm = coveredUnion.reduce((sum, [a, b]) => sum + (b - a), 0) - outOfOrderKm
+  // Does the recording ride the length of the road it follows? Each step is
+  // credited with the route between its two points, which may be up to half
+  // as long again as the step itself (a bend between two points). Summed
+  // over the ride the two must agree: GPS scatter only makes the steps
+  // longer. A recording much shorter than the route it is credited with has
+  // not ridden it, even with every point in the corridor (a line that winds
+  // within the corridor's width can be followed straight down its middle).
+  // Steps further apart than `sparseHopM` have their own count above.
+  const shortfallKm = closeCreditKm - closeStepsKm
+  const shortfallAllowedKm = Math.max(opt.maxTotalGapKm, SHORTFALL_SHARE * closeCreditKm)
 
   // ---- 6. Is the recording from this ride, on this clock? ------------------
   const startPassage = passages[0]
@@ -1096,6 +1394,24 @@ export function validateRide(
     }
     if (routeKm - cursor > GAP_FLOOR_KM) gaps.push([cursor, routeKm])
 
+    // A control on a stretch the ride does not prove, which the rider did not
+    // come close to either (it is up a lane, round a block, across a bridge
+    // they did not take): being within its radius from the main road is not
+    // having been there, even when the stretch is short enough to be allowed.
+    for (let c = 1; c < controls.length - 1; c++) {
+      const f = chain.found[c]
+      if (!f || f.minM == null || f.minM <= corridorM) continue
+      const gap = gaps.find(([g0, g1]) => g0 <= kcs[c] && kcs[c] <= g1 && g1 - g0 >= CONTROL_GAP_KM)
+      if (!gap) continue
+      passages[c].status = 'missed'
+      block({
+        code: 'control_missed',
+        controlIndex: c,
+        km: controls[c].km,
+        message: `${controls[c].name} (km ${km1(controls[c].km)}): the recording comes no closer to it than ${Math.round(f.minM)} m, and the stretch of route it is on (km ${km1(gap[0])} to ${km1(gap[1])}) is not in the recording. The rider did not go to the control.`,
+      })
+    }
+
     let smallTotal = 0
     let smallCount = 0
     const firstKm = coveredUnion.length > 0 ? coveredUnion[0][0] : routeKm
@@ -1186,28 +1502,66 @@ export function validateRide(
           message: `Km ${km1(g0)} to ${km1(g1)} (${km1(len)} km) of the route is not in the recording: between ${clock(a.t)} and ${clock(b.t)} it has a hole of ${km1(biggestHopM / 1000)} km with no point for ${minutesText(biggestHopMin)}. The recording was paused or the device stopped${kmh > 40 ? `; riding the missing stretch in the ${minutesText(awayMin)} it took would need ${Math.round(kmh)} km/h` : ''}.`,
         })
       } else if (offKm < 0.5 && haversineMeters(a.lat, a.lng, b.lat, b.lng) < 300) {
-        // The same spot on a road the route uses twice: the rider turned round early.
+        // One spot that the route passes twice (the road out and back, or a
+        // junction a side loop returns to). Whether the rider turned round
+        // there or rode straight through, the recording cannot say.
         block({
           code: 'route_gap_shortcut',
           km: g0,
           at: a.t,
-          message: `The rider turned round at km ${km1(g0)} (${clock(a.t)}), on a road the route comes back along at km ${km1(g1)}. The ${km1(len)} km of route in between was not ridden.`,
-        })
-      } else if (offKm >= len - 0.05) {
-        block({
-          code: 'route_gap_detour',
-          km: g0,
-          at: a.t,
-          message: `The rider left the route at km ${km1(g0)} (${clock(a.t)}) and rejoined it at km ${km1(g1)} (${clock(b.t)}) after ${km1(offKm)} km off it. ${km1(len)} km of the route was not ridden; the way taken was ${offKm - len < 0.05 ? 'as long' : `${km1(offKm - len)} km longer`}.`,
+          message: `At ${clock(a.t)} the recording goes straight from km ${km1(jump.fromKm)} of the route to km ${km1(jump.toKm)}, which are at the same place. The ${km1(len)} km of route between km ${km1(g0)} and km ${km1(g1)} was not ridden.`,
         })
       } else {
-        block({
-          code: 'route_gap_shortcut',
-          km: g0,
-          at: a.t,
-          message: `The rider left the route at km ${km1(g0)} (${clock(a.t)}) and rejoined it at km ${km1(g1)} (${clock(b.t)}) after ${km1(offKm)} km. ${km1(len)} km of the route was not ridden: the way taken was ${km1(len - offKm)} km shorter.`,
-        })
+        // Where the rider really left and rejoined the route. That can be
+        // behind the start of the unridden stretch, when they rode back
+        // along the route before leaving it: the way they took is compared
+        // with the route between those two points.
+        const leftKm = jump.fromKm
+        const backKm = jump.toKm
+        const routeBetweenKm = backKm - leftKm
+        const notRidden =
+          Math.abs(leftKm - g0) < 0.05 && Math.abs(backKm - g1) < 0.05
+            ? `${km1(len)} km of the route was not ridden`
+            : `Km ${km1(g0)} to ${km1(g1)} of the route (${km1(len)} km) was not ridden`
+        if (offKm >= routeBetweenKm - 0.05) {
+          block({
+            code: 'route_gap_detour',
+            km: g0,
+            at: a.t,
+            message: `The rider left the route at km ${km1(leftKm)} (${clock(a.t)}) and rejoined it at km ${km1(backKm)} (${clock(b.t)}) after ${km1(offKm)} km off it. ${notRidden}; the way taken was ${offKm - routeBetweenKm < 0.05 ? 'as long' : `${km1(offKm - routeBetweenKm)} km longer`}.`,
+          })
+        } else {
+          block({
+            code: 'route_gap_shortcut',
+            km: g0,
+            at: a.t,
+            message: `The rider left the route at km ${km1(leftKm)} (${clock(a.t)}) and rejoined it at km ${km1(backKm)} (${clock(b.t)}) after ${km1(offKm)} km. ${notRidden}: the way taken was ${km1(routeBetweenKm - offKm)} km shorter.`,
+          })
+        }
       }
+    }
+    if (outOfTurn && outOfOrderKm >= opt.maxGapKm) {
+      // When is the road between in the recording: before this moment or after it?
+      let between: number | null = null
+      for (const h of hops) {
+        if (h.ia < coverFrom || h.ib > coverTo || h.kind !== 'forward') continue
+        const overlap =
+          Math.min(h.toKm, outOfTurn.aheadKm) - Math.max(h.fromKm, outOfTurn.fromKm + GAP_FLOOR_KM)
+        if (overlap > 0 && h.toKm > h.fromKm) {
+          between = pts[h.ia].t
+          break
+        }
+      }
+      block({
+        code: 'route_out_of_order',
+        km: outOfTurn.fromKm,
+        at: outOfTurn.at,
+        message: `The route was not ridden in order. At ${clock(outOfTurn.at)} the rider is at km ${km1(outOfTurn.aheadKm)}, having ridden the route in order only as far as km ${km1(outOfTurn.fromKm)}; the road from km ${km1(outOfTurn.fromKm)} to km ${km1(outOfTurn.aheadKm)} is in the recording only ${between != null && between < outOfTurn.at ? `earlier (from ${clock(between)})` : between != null ? `later (from ${clock(between)})` : 'at another time'}. A rider who leaves the route rejoins it where they left, so the ${km1(outOfOrderKm)} km of route in the recording after km ${km1(outOfTurn.fromKm)} are not confirmed.`,
+      })
+    } else if (outOfOrderKm > GAP_FLOOR_KM) {
+      // Too little to be worth a sentence of its own: held to the same total as short gaps.
+      smallTotal += outOfOrderKm
+      smallCount++
     }
     if (smallTotal + sparseSlackKm > opt.maxTotalGapKm) {
       const parts: string[] = []
@@ -1224,6 +1578,11 @@ export function validateRide(
       block({
         code: 'route_gaps_total',
         message: `${parts.join('; and ')}. That is more than the ${km1(opt.maxTotalGapKm)} km allowed in total.`,
+      })
+    } else if (shortfallKm > shortfallAllowedKm) {
+      block({
+        code: 'route_gaps_total',
+        message: `The recording is shorter than the road it follows: where it is on the route, its points are ${km1(closeStepsKm)} km apart in all, but the route between them is ${km1(closeCreditKm)} km, ${km1(shortfallKm)} km more. A recording can stay within the ${Math.round(corridorM)} m allowed either side of a winding line without riding its length. More than ${km1(shortfallAllowedKm)} km of difference needs a person.`,
       })
     } else if (smallTotal >= 0.3) {
       note({
@@ -1315,6 +1674,12 @@ export function validateRide(
         at: a.t,
         message: `Between ${clock(a.t)} and ${clock(b.t)} the recording covers ${km1(long.km)} km, an average of ${Math.round(long.kmh)} km/h${where(long.from)}. Over the whole ride the rider moves at ${Math.round(movingKmh)} km/h.`,
       })
+    } else if (movingKmh > opt.vehicleMovingSpeedKmh && movingKm >= 20) {
+      // No one stretch stands out because the whole ride is at that speed.
+      block({
+        code: 'vehicle_speed',
+        message: `Over the whole ride the recording moves at ${Math.round(movingKmh)} km/h whenever it moves (${km1(movingKm)} km in ${formatDuration(movingMs / MIN)} h, stops left out). That is faster than a bicycle holds for a whole ride.`,
+      })
     }
 
     // ---- 12. A route line with invented times ---------------------------------
@@ -1323,6 +1688,12 @@ export function validateRide(
       block({
         code: 'synthetic_track',
         message: `The speed in this file hardly changes: ${Math.round(pace.share * 100)}% of the ride is at ${pace.kmh.toFixed(1)} km/h to within ${Math.round(SYNTHETIC_TOLERANCE * 100)}%, measured ${SYNTHETIC_CHUNK_KM} km at a time. A ride on a road does not hold one speed like that; a planned route with times added by a program does.`,
+      })
+    } else if (pace.run) {
+      block({
+        code: 'synthetic_track',
+        km: pace.run.fromKm,
+        message: `From km ${km1(pace.run.fromKm)} to km ${km1(pace.run.toKm)} the speed in this file hardly changes: every ${SYNTHETIC_CHUNK_KM} km of those ${km1(pace.run.toKm - pace.run.fromKm)} km is at ${pace.run.kmh.toFixed(1)} km/h to within ${Math.round(SYNTHETIC_TOLERANCE * 100)}%. A ride on a road does not hold one speed like that; a planned route with times added by a program does.`,
       })
     }
   }
@@ -1339,10 +1710,20 @@ export function validateRide(
     }
   }
 
+  // ---- 13b. What the check itself could not be given ---------------------------
   if ((ride.routePrecisionM ?? 0) > 0) {
-    note({
+    // True whether or not anything else was found: the other exceptions, if
+    // any, are listed beside this one.
+    block({
       code: 'coarse_route_line',
-      message: `Checked against a simplified route line (accurate to about ${Math.round(ride.routePrecisionM as number)} m), so short cuts smaller than that cannot be seen.`,
+      message: `This ride was checked against a simplified copy of the route line (accurate to about ${Math.round(ride.routePrecisionM as number)} m), not against the full line. Short cuts smaller than that cannot be seen on it, so the ride cannot be confirmed from this check alone: check it again against the full route line.`,
+    })
+  }
+  if (ride.controlsKnown === false) {
+    block({
+      code: 'controls_unknown',
+      message:
+        'No controls are known for this ride: the route marks none and none are saved on the event. Only the start, the finish and the road between them were checked, so the controls have to be confirmed by a person.',
     })
   }
 

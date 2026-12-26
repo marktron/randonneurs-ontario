@@ -8,6 +8,8 @@ const mockFrom = vi.fn((table: string) => {
   const builder: Record<string, unknown> = {
     select: () => builder,
     eq: () => builder,
+    not: () => builder,
+    single: () => builder,
     in: (column: string, values: unknown[]) => {
       inFilters.push({ table, column, values })
       return builder
@@ -76,6 +78,7 @@ describe('getEventTrackChecksForAdmin', () => {
       data: [row('result-1'), row('result-3', 'review')],
       error: null,
     }
+    tables.events = { data: null, error: { message: 'gone' } }
 
     const res = await getEventTrackChecksForAdmin('event-1')
 
@@ -96,6 +99,51 @@ describe('getEventTrackChecksForAdmin', () => {
         values: ['result-1', 'result-2', 'result-3'],
       },
     ])
+  })
+
+  it('flags a check run before the event start was moved, and uses each rider’s own start', async () => {
+    const basis = (startAt: number) => ({
+      passages: [],
+      basis: { startAt, savedControls: 0, routeRef: 'route:4711' },
+    })
+    const eventStart = Date.parse('2026-06-13T11:00:00Z') // 07:00 Toronto
+    const preRideStart = Date.parse('2026-06-06T10:30:00Z') // 06:30 Toronto
+    tables.results = {
+      data: [
+        { id: 'result-1', rider_id: 'rider-1' },
+        { id: 'result-2', rider_id: 'rider-2' },
+        { id: 'result-3', rider_id: 'rider-3' },
+      ],
+      error: null,
+    }
+    tables.result_track_checks = {
+      data: [
+        { ...row('result-1'), report: basis(eventStart) },
+        // Checked when the event started an hour earlier.
+        { ...row('result-2'), report: basis(eventStart - 3_600_000) },
+        { ...row('result-3'), report: basis(preRideStart) },
+      ],
+      error: null,
+    }
+    tables.events = {
+      data: {
+        event_date: '2026-06-13',
+        start_time: '07:00:00',
+        routes: { rwgps_id: '4711', rwgps_collection_id: null },
+      },
+      error: null,
+    }
+    tables.registrations = {
+      data: [{ rider_id: 'rider-3', pre_ride_date: '2026-06-06', pre_ride_start_time: '06:30:00' }],
+      error: null,
+    }
+    tables.event_controls = { data: [], error: null }
+
+    const res = await getEventTrackChecksForAdmin('event-1')
+
+    expect(res.data?.['result-1'].eventChanged).toBe(false)
+    expect(res.data?.['result-2'].eventChanged).toBe(true)
+    expect(res.data?.['result-3'].eventChanged).toBe(false)
   })
 
   it('returns nothing, without a second query, for an event with no results', async () => {

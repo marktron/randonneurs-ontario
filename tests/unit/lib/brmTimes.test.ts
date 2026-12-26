@@ -374,6 +374,25 @@ describe('formatHM', () => {
 })
 
 describe('createTorontoDate', () => {
+  // The offset must be the one in force at the start itself, not at noon UTC
+  // of that day: a start before the 2 am clock change is on the old offset.
+  it('uses standard time for a start before the clocks go forward', () => {
+    // 2026-03-08: EST until 02:00, EDT after. 01:00 EST is 06:00 UTC.
+    expect(createTorontoDate(2026, 2, 8, 1, 0).toISOString()).toBe('2026-03-08T06:00:00.000Z')
+    expect(createTorontoDate(2026, 2, 8, 0, 0).toISOString()).toBe('2026-03-08T05:00:00.000Z')
+    // After the change: 07:00 EDT is 11:00 UTC.
+    expect(createTorontoDate(2026, 2, 8, 7, 0).toISOString()).toBe('2026-03-08T11:00:00.000Z')
+  })
+
+  it('uses daylight time for a start before the clocks go back', () => {
+    // 2026-11-01: EDT until 02:00, EST after. 00:30 EDT is 04:30 UTC.
+    expect(createTorontoDate(2026, 10, 1, 0, 30).toISOString()).toBe('2026-11-01T04:30:00.000Z')
+    // After the change: 07:00 EST is 12:00 UTC.
+    expect(createTorontoDate(2026, 10, 1, 7, 0).toISOString()).toBe('2026-11-01T12:00:00.000Z')
+    // The night before is untouched: 22:00 EDT on Oct 31 is 02:00 UTC on Nov 1.
+    expect(createTorontoDate(2026, 9, 31, 22, 0).toISOString()).toBe('2026-11-01T02:00:00.000Z')
+  })
+
   it('creates a date that formats to the intended Toronto local time', () => {
     // June 15 at 09:00 Toronto (EDT, UTC-4)
     const date = createTorontoDate(2025, 5, 15, 9, 0)

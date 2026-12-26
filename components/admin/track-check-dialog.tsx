@@ -142,7 +142,10 @@ export function TrackCheckDialog({
   const blockers = report?.exceptions.filter((e) => e.severity === 'blocker') ?? []
   const notes = report?.exceptions.filter((e) => e.severity === 'note') ?? []
   const trackWarnings = report?.track?.warnings ?? []
-  const elapsed = !stale && check?.elapsedMinutes != null ? check.elapsedMinutes : null
+  // The event is no longer what this check judged the ride against.
+  const eventChanged = !stale && !!check?.eventChanged
+  const elapsed =
+    !stale && !eventChanged && check?.elapsedMinutes != null ? check.elapsedMinutes : null
 
   const runCheck = () => {
     setError(null)
@@ -195,6 +198,19 @@ export function TrackCheckDialog({
               <span>
                 The rider has changed their GPS file or link since this check was run. What follows
                 is for the old one. Check again to see the new one.
+              </span>
+            </p>
+          )}
+
+          {eventChanged && (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-md border border-dashed border-border p-3"
+            >
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                The start time, controls or route of this event have changed since this check was
+                run. What follows was judged against the event as it was. Check again.
               </span>
             </p>
           )}

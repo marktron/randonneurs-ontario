@@ -308,6 +308,23 @@ describe('checkinDiffsMin', () => {
     expect(diffs).toEqual([3, 0, 5])
     expect(checkinDiffsMin(result, undefined)).toEqual([])
   })
+
+  it("matches a check-in to its control by the control's place in the spec, not in the report", () => {
+    // The engine added a start the spec did not list, so every passage sits one further on.
+    const shifted = {
+      passages: [
+        { arrivedAt: null, departedAt: 10 * MIN, passageAt: 10 * MIN, sourceIndex: null },
+        { arrivedAt: 200 * MIN, departedAt: 220 * MIN, passageAt: 200 * MIN, sourceIndex: 0 },
+        { arrivedAt: 400 * MIN, departedAt: 400 * MIN, passageAt: 400 * MIN, sourceIndex: 1 },
+      ],
+    } as unknown as ValidationResult
+    const diffs = checkinDiffsMin(shifted, [
+      { controlIndex: 0, at: 210 * MIN, method: 'gps' },
+      { controlIndex: 1, at: 403 * MIN, method: 'gps' },
+      { controlIndex: 2, at: 500 * MIN, method: 'gps' },
+    ])
+    expect(diffs).toEqual([0, 3])
+  })
 })
 
 describe('runRide', () => {

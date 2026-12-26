@@ -23,6 +23,12 @@ export type TrackLinkFetch = { ok: true; track: ParsedTrack } | { ok: false; rea
 /** How long RideWithGPS may take to answer. */
 export const TRACK_LINK_TIMEOUT_MS = 10_000
 
+/**
+ * The largest answer that is read. A 1200 km trip recorded every second is
+ * some 30 MB of JSON; anything far beyond that is not a ride.
+ */
+export const TRACK_LINK_MAX_BYTES = 80 * 1024 * 1024
+
 const ASK_FOR_FILE = 'Ask the rider to upload the GPX or FIT file of the ride instead.'
 
 interface RwgpsTripPoint {
@@ -89,8 +95,13 @@ async function getJson(
       headers: { Accept: 'application/json', ...headers },
       signal: controller.signal,
       cache: 'no-store',
+      // The site's credentials travel in custom headers, which a redirect
+      // would carry to wherever it points. The API does not redirect.
+      redirect: Object.keys(headers).length > 0 ? 'error' : 'follow',
     })
     if (!response.ok) return { status: response.status, body: null }
+    const declared = Number(response.headers?.get('content-length') ?? 0)
+    if (declared > TRACK_LINK_MAX_BYTES) return { status: response.status, body: null }
     return { status: response.status, body: await response.json().catch(() => null) }
   } catch {
     return null

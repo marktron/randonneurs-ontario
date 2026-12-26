@@ -11,7 +11,7 @@ import { logError } from '@/lib/errors'
 import { fetchRwgpsRouteMap } from '@/lib/rwgps'
 import { loadRwgpsControlsForEvent } from '@/lib/events/import-controls'
 import { computeEventStart } from '@/lib/brevet-card'
-import { cumulativeLegDistanceKm } from '@/lib/controlPoints'
+import { controlWindowDistancesKm, cumulativeLegDistanceKm } from '@/lib/controlPoints'
 import {
   getNominalDistance,
   getNominalDistanceForRouteLength,
@@ -57,6 +57,8 @@ export type RideSpecResult =
       eventType: string
       /** Where the controls came from: saved on the event, read live from RideWithGPS, or none at all. */
       controlsSource: ControlsSource
+      /** `sourceRefFor` of the event's route, e.g. `route:4711`: which RideWithGPS object was read. */
+      routeRef: string | null
     }
   | { ok: false; reason: string }
 
@@ -300,7 +302,15 @@ export function assembleRideSpec(input: AssembleRideSpecInput): AssembleRideSpec
     controlKm = joined.controlKm
   } else {
     posted = toRouteLine(input.route.points, input.route.totalKm)
-    controlKm = controls.map((c) => Number(c.distance_km))
+    // The distance the brevet card computes each window from: stored as is,
+    // or summed over the legs when every control is tagged with a leg.
+    controlKm = controlWindowDistancesKm(
+      controls.map((c) => ({
+        distanceKm: Number(c.distance_km),
+        legRwgpsId: c.leg_rwgps_id ?? null,
+        legName: c.leg_name ?? null,
+      }))
+    )
     // The simplified stored line cuts corners, so it measures short. Stretch
     // it to the distance of the last control when that is plausibly the finish.
     if (input.routePrecisionM > 0 && controlKm.length > 0) {
@@ -476,12 +486,19 @@ export async function loadRideSpecForEvent(
 
     let startOverride: AssembleRideSpecInput['startOverride'] = null
     if (opts.riderId) {
-      const { data: registration } = await supabase
+      const { data: registration, error: registrationError } = await supabase
         .from('registrations')
         .select('pre_ride_date, pre_ride_start_time')
         .eq('event_id', eventId)
         .eq('rider_id', opts.riderId)
         .maybeSingle()
+      // Never fall back to the event's start on a failed read: a pre-ride
+      // would be judged against the wrong clock.
+      if (registrationError) {
+        return fail(
+          'Whether this rider has an approved pre-ride start could not be read, so the start of their clock is not known. Try again.'
+        )
+      }
       const pre = registration as {
         pre_ride_date: string | null
         pre_ride_start_time: string | null
@@ -578,6 +595,14 @@ export async function loadRideSpecForEvent(
     if (controls.length === 0 && rwgpsId) {
       try {
         const imported = await withTimeout(loadRwgpsControlsForEvent(eventId), RWGPS_TIMEOUT_MS)
+        // The import could not place the rider's own start on today's route
+        // (it has changed since they chose it), so these controls and the
+        // line below would not be measured from the same point.
+        if (imported.ok && imported.warning) {
+          return fail(
+            'This event has no controls saved, and the route has changed since the rider chose their start, so the controls cannot be worked out safely. Import the controls on the event and check them, then check again.'
+          )
+        }
         if (imported.ok && imported.controls.length > 0) {
           controls = imported.controls.map((c) => ({
             name: c.name,
@@ -616,10 +641,14 @@ export async function loadRideSpecForEvent(
     if (!assembled.ok) return assembled
     return {
       ok: true,
-      spec: assembled.spec,
+      // No control list at all: the engine checks start, finish and road, and
+      // never validates (`controls_unknown`).
+      spec:
+        controlsSource === 'none' ? { ...assembled.spec, controlsKnown: false } : assembled.spec,
       routeSource,
       eventType: event.event_type,
       controlsSource,
+      routeRef: sourceRefFor(event.routes),
     }
   } catch (err) {
     logError(err, { operation: 'loadRideSpecForEvent', context: { eventId } })

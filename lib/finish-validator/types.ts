@@ -72,6 +72,20 @@ export interface RideSpec {
   routePrecisionM?: number
   /** Elapsed time the rider typed with their result, minutes. Compared, never trusted. */
   submittedElapsedMin?: number | null
+  /**
+   * False when nobody knows this ride's controls (the route marks none and
+   * none are saved): the ride is then never validated, because a brevet is
+   * not judged on its start, finish and road alone. Left out, the control
+   * list is taken as it is given.
+   */
+  controlsKnown?: boolean
+  /**
+   * Overall time limit in minutes, replacing the ACP limit for `nominalKm`
+   * and the closing time of the finish. For rides the ACP table does not
+   * cover (under 200 km), once the club has set their limit. Intermediate
+   * controls never close later than this.
+   */
+  limitMinOverride?: number
 }
 
 /** Club-tunable limits. Every default is in `DEFAULT_OPTIONS` (validate.ts). */
@@ -115,6 +129,12 @@ export interface ValidatorOptions {
    * is added to the short gaps held to `maxTotalGapKm`.
    */
   sparseHopM?: number
+  /**
+   * Third vehicle test (default 38 km/h): the speed the rider moves at over
+   * the whole ride, stops left out. Above this it is not a bicycle, however
+   * evenly the speed is held (a car driven at 44 km/h all day).
+   */
+  vehicleMovingSpeedKmh?: number
 }
 
 export type Verdict =
@@ -163,6 +183,14 @@ export type ExceptionCode =
   | 'file_damaged'
   /** Something else the parser noticed, passed on as a note. */
   | 'file_warning'
+  /** Road ridden, but not in the order of the route (ahead first, back for the rest later). */
+  | 'route_out_of_order'
+  /** `RideSpec.controlsKnown` is false: there is no control list to judge the ride on. */
+  | 'controls_unknown'
+  /** The route line jumps from one place to another (an alternate start on a route that is not a loop). */
+  | 'route_line_broken'
+  /** The ride as given contradicts itself (a control with no distance, a route far from the declared length, the wrong time-limit band). */
+  | 'ride_data_inconsistent'
 
 export interface ValidationException {
   code: ExceptionCode
@@ -174,7 +202,12 @@ export interface ValidationException {
   km?: number
   /** When it happened, epoch ms. */
   at?: number
-  /** Index into `controls` when the exception is about one control. */
+  /**
+   * Index into `ValidationResult.passages` when the exception is about one
+   * control. Not an index into the caller's `RideSpec.controls`: the engine
+   * sorts controls by distance and adds a start or finish that is missing.
+   * Use the passage's `sourceIndex` or `id` to get back to the caller's list.
+   */
   controlIndex?: number
 }
 
@@ -204,6 +237,14 @@ export interface ControlPassage {
   closestM: number | null
   /** 'at_control': seen within the radius. 'on_route': time taken from passing its distance on the route. */
   basis: 'at_control' | 'on_route' | null
+  /**
+   * Where this control sits in the caller's `RideSpec.controls`; null for a
+   * start or finish the engine added because the list had none. Passages are
+   * in ride order, which need not be the caller's order.
+   */
+  sourceIndex?: number | null
+  /** The control's `id` (`event_controls.id`) when the caller gave one. */
+  id?: string
 }
 
 export interface ValidationStats {
