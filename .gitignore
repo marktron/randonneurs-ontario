@@ -63,3 +63,6 @@ backups/
 docs/superpowers/
 # year in review send logs (rider email addresses)
 year-in-review-sent-*.log
+
+# real routes for the finish validator try-it page (scripts/finish-validator/demo-page/build-events.ts)
+.finish-check-data/

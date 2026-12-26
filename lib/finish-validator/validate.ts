@@ -27,7 +27,7 @@ import type {
   ValidatorOptions,
 } from './types'
 
-export const VALIDATOR_VERSION = '2026.12.3'
+export const VALIDATOR_VERSION = '2026.12.4'
 
 export const DEFAULT_OPTIONS: Required<ValidatorOptions> = {
   corridorM: 150,
@@ -135,6 +135,14 @@ const MAX_START_OPTIONS = 12
  */
 const START_HOLD_M = 500
 const START_HOLD_SLACK_M = 100
+/**
+ * The same bound along the route: a rider whose place on the route is
+ * further than this past the start's own distance has left it, wherever
+ * that puts them on the map. A route may come back inside the radius of its
+ * start a kilometre or two later (a hook out of town, a lap round the block);
+ * being there is not being at the start.
+ */
+const START_HOLD_KM = (START_HOLD_M + START_HOLD_SLACK_M) / 1000
 /**
  * A route line that moves this much further between two points than its own
  * distances say is not one road: it jumps. (Legs of a collection may meet
@@ -872,6 +880,8 @@ export function validateRide(
   const bases: ControlPassage['basis'][] = []
   const minKms: number[] = []
   const visitLists: { visit: Visit; gap: number }[][] = []
+  /** Where the start is looked for: its coordinates, or the route at its distance. */
+  let startPlace = { lat: ride.route[0].lat, lng: ride.route[0].lng }
   const crossingLists: { ia: number; ib: number; at: number }[][] = []
   for (let c = 0; c < controls.length; c++) {
     const control = controls[c]
@@ -899,6 +909,7 @@ export function validateRide(
       }
     }
     bases.push(basis)
+    if (c === 0) startPlace = { lat, lng }
     // The rider is not at a control before they are this far along the route:
     // its distance, less its radius (coordinates may sit that far from where
     // the line passes) and a little for rounding. The start has no "before".
@@ -999,13 +1010,82 @@ export function validateRide(
   // who rode to the start with the device on, or went back for something
   // forgotten, is timed from when they really set off; and nothing ridden
   // before it counts towards the route.
-  const startOptions: Found[] = []
-  for (const { visit } of visitLists[0]) {
+  //
+  // The start is a point on the route as well as a place on the map. While
+  // the rider's place on the route is past START_HOLD_KM they are down the
+  // road, not at the start, even where the route brings them back inside its
+  // radius: each stay near the start is cut down to the stretches in which
+  // the rider is not down the road, and a stretch with nothing left is no
+  // stay at all. Otherwise a pass at km 1.3 would be taken for the departure
+  // (later than the real one, hiding an early start) and the road ridden
+  // before it would not count.
+  const startTolKm = controls[0].radiusM / 1000 + 1
+  const lineEnd = ride.route[ride.route.length - 1]
+  // On a loop the rider riding in over the last of the route is at the
+  // start's place, at the far end of the line: not down the road.
+  const endsAtStart =
+    haversineMeters(startPlace.lat, startPlace.lng, lineEnd.lat, lineEnd.lng) <=
+    controls[0].radiusM + (ride.routePrecisionM ?? 0)
+  const downTheRoad = (pos: number) =>
+    pos > kcs[0] + START_HOLD_KM && !(endsAtStart && pos >= routeKm - startTolKm)
+  /** The parts of a stay near the start in which the rider is at the start, and whether the route shows it. */
+  const atStart = (visit: Visit): { visit: Visit; shown: boolean }[] => {
+    const parts: { visit: Visit; shown: boolean }[] = []
+    let first = -1
+    let shown = false
+    const flush = (end: number) => {
+      if (first < 0) return
+      const m = visit.m.slice(first - visit.first, end - visit.first)
+      let minM = Infinity
+      let posMin = Infinity
+      let posMax = -Infinity
+      for (let k = 0; k < m.length; k++) {
+        if (m[k] < minM) minM = m[k]
+        if (est[first + k] < posMin) posMin = est[first + k]
+        if (est[first + k] > posMax) posMax = est[first + k]
+      }
+      parts.push({ visit: { first, last: end - 1, minM, posMin, posMax, m }, shown })
+      first = -1
+      shown = false
+    }
+    // A point off the route is where the rider was last seen on it, within this stay.
+    let down = false
+    for (let i = visit.first; i <= visit.last; i++) {
+      const pos = pts[i].pos
+      if (pos != null) down = downTheRoad(pos)
+      if (down) {
+        flush(i)
+        continue
+      }
+      if (first < 0) first = i
+      if (pos != null) shown = true
+    }
+    flush(visit.last + 1)
+    return parts
+  }
+  const optionIn = (visit: Visit): Found | null => {
     const arrIdx = arrivalIndex(pts, visit, () => true, est, -Infinity)
-    if (arrIdx == null) continue
-    startOptions.push(
-      foundIn(visit, arrIdx, Math.max(START_HOLD_M, visit.minM + START_HOLD_SLACK_M))
-    )
+    if (arrIdx == null) return null
+    return foundIn(visit, arrIdx, Math.max(START_HOLD_M, visit.minM + START_HOLD_SLACK_M))
+  }
+  /** Stays in which the route shows the rider at the start... */
+  const shownOptions: Found[] = []
+  /** ...and stays near it but off the route (a car park, coordinates away from the road). */
+  const offRouteOptions: Found[] = []
+  for (const { visit } of visitLists[0]) {
+    for (const part of atStart(visit)) {
+      const option = optionIn(part.visit)
+      if (option) (part.shown ? shownOptions : offRouteOptions).push(option)
+    }
+  }
+  const startOptions = shownOptions.length > 0 ? shownOptions : offRouteOptions
+  if (startOptions.length === 0) {
+    // A recording that begins inside the radius with the rider already down
+    // the road: where they were is known, when they left is worked out from
+    // it below (see `rolledOutAt`).
+    const begun = visitLists[0].find(({ visit }) => visit.first === 0)
+    const option = begun ? optionIn(begun.visit) : null
+    if (option) startOptions.push(option)
   }
   if (startOptions.length === 0) {
     const x = crossingLists[0][0]

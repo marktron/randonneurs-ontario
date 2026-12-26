@@ -31,6 +31,96 @@
     },
   }
   const exampleCache = {}
+
+  // ---- Real club events (events.json and routes/ beside this page) -----------
+  // Filled by loadEvents(). A route file is fetched when its event is chosen.
+  const realEvents = {}
+  const routeCache = {}
+  const isReal = (key) => typeof key === 'string' && key.startsWith('ev:')
+  let selection = 0
+
+  async function loadEvents() {
+    let list
+    try {
+      const response = await fetch('events.json')
+      if (!response.ok) return
+      list = await response.json()
+    } catch {
+      return // opened from a file, or published without the data: the examples still work
+    }
+    if (!Array.isArray(list) || list.length === 0) return
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
+    let html = ''
+    for (const e of list) {
+      if (!e || !e.id || !e.routeKey || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) continue
+      const key = `ev:${e.id}`
+      realEvents[key] = e
+      const day = fmt.format(new Date(`${e.date}T12:00:00Z`))
+      const name = /\d{3,4}\s*(km)?\s*$/i.test(e.name) ? e.name : `${e.name} ${e.distanceKm}`
+      const where = e.chapter ? `, ${e.chapter}` : ''
+      const bare = e.controlCount === 0 ? ' (no controls marked on the route)' : ''
+      html += `<option value="${esc(key)}">${esc(`${day}: ${name}${where}${bare}`)}</option>`
+    }
+    $('real-events').innerHTML = html
+    $('real-events').hidden = html === ''
+  }
+
+  async function loadRoute(routeKey) {
+    if (!routeCache[routeKey]) {
+      const response = await fetch(`routes/${encodeURIComponent(routeKey)}.json`)
+      if (!response.ok)
+        throw new Error(`The route of this event could not be loaded (${response.status}).`)
+      const file = await response.json()
+      const posted = V.buildRouteLine(
+        file.line.map((p) => ({ lat: p[0], lng: p[1] })),
+        file.totalKm
+      )
+      routeCache[routeKey] = {
+        posted,
+        controls: file.controls.map((c) => ({
+          name: c.name,
+          km: c.km,
+          lat: c.lat,
+          lng: c.lng,
+          radiusM: 500,
+        })),
+        // A route with no controls marked is checked on its start, finish and road, and never validated.
+        controlsKnown: file.controls.length > 0,
+      }
+    }
+    return routeCache[routeKey]
+  }
+
+  /** Switch to a real event: its date and start time (unless `keep`), its route, then an invented ride on it. */
+  async function selectRealEvent(key, sampleId, keep) {
+    const e = realEvents[key]
+    const mine = ++selection
+    state.eventKey = key
+    if (!keep) {
+      state.date = e.date
+      state.time = e.startTime
+    }
+    track = null
+    $('track-name').textContent = ''
+    syncInputs()
+    if (!routeCache[e.routeKey]) {
+      renderIdle('Loading the route', `Fetching the route and controls of ${e.name}.`)
+    }
+    try {
+      await loadRoute(e.routeKey)
+    } catch (err) {
+      if (mine === selection) {
+        renderIdle('The route could not be loaded', String(err && err.message ? err.message : err))
+      }
+      return
+    }
+    if (mine !== selection) return // another event was chosen meanwhile
+    loadSample(sampleId)
+  }
   const SAMPLES = [
     {
       id: 'clean',
@@ -86,6 +176,10 @@
   let trackLabel = ''
 
   function currentEvent() {
+    if (isReal(state.eventKey)) {
+      const e = realEvents[state.eventKey]
+      return (e && routeCache[e.routeKey]) || null
+    }
     if (state.eventKey === 'own') {
       if (!ownPosted) return null
       return {
@@ -144,6 +238,7 @@
       route,
       controls,
       submittedElapsedMin: parseHM(state.submitted),
+      ...(ev.controlsKnown === false ? { controlsKnown: false } : {}),
     }
   }
 
@@ -444,6 +539,8 @@
 
   function wire() {
     $('event').addEventListener('change', (e) => {
+      if (isReal(e.target.value)) return selectRealEvent(e.target.value, 'clean', false)
+      selection++
       state.eventKey = e.target.value
       track = null
       $('track-name').textContent = ''
@@ -541,14 +638,28 @@
       }
       if (saved.options && typeof saved.options === 'object') state.options = saved.options
       if (state.eventKey === 'own') state.eventKey = 'ex-loop' // the route file itself is not kept
-      if (!examples[state.eventKey]) state.eventKey = 'ex-loop'
+      if (!examples[state.eventKey] && !isReal(state.eventKey)) state.eventKey = 'ex-loop'
     }
+    // A real event can only be restored once the list of events has loaded.
+    const wanted = isReal(state.eventKey) ? state.eventKey : null
+    if (wanted) state.eventKey = 'ex-loop'
+    const sampleId =
+      state.sampleId && SAMPLES.some((s) => s.id === state.sampleId) ? state.sampleId : 'clean'
     $('version').textContent =
       `Validator version ${V.VALIDATOR_VERSION}. The examples are invented routes and rides.`
     wire()
     syncInputs()
-    if (state.sampleId && SAMPLES.some((s) => s.id === state.sampleId)) loadSample(state.sampleId)
-    else loadSample('clean')
+    if (wanted) renderIdle('Loading the event', 'Fetching the 2026 club events.')
+    else loadSample(sampleId)
+    loadEvents().then(() => {
+      if (Object.keys(realEvents).length > 0) {
+        $('version').textContent =
+          `Validator version ${V.VALIDATOR_VERSION}. The 2026 events use the club's real routes and controls from RideWithGPS. The rides offered here are invented, and so are the two example routes.`
+      }
+      if (!wanted) return
+      if (realEvents[wanted]) selectRealEvent(wanted, sampleId, true)
+      else loadSample(sampleId)
+    })
   }
 
   const hot = window.claude && window.claude.hot

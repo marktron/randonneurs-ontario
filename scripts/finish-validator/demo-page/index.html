@@ -555,6 +555,11 @@
             <div class="field">
               <label for="event">Event</label>
               <select id="event">
+                <optgroup
+                  id="real-events"
+                  label="2026 club events (real routes and controls)"
+                  hidden
+                ></optgroup>
                 <option value="ex-loop">Example: 200 km loop (invented route)</option>
                 <option value="ex-oab">Example: 300 km out and back (invented route)</option>
                 <option value="own">Your own route file</option>
@@ -634,7 +639,7 @@
             <p class="err" id="track-err" hidden></p>
             <div id="samples-box" style="margin-top: 12px">
               <div class="lab" style="margin-bottom: 6px">
-                Or try an invented ride on the example route
+                Or try an invented ride on this route
               </div>
               <div class="chips" id="samples"></div>
             </div>
@@ -723,15 +728,18 @@
               branch.
             </li>
             <li>
-              <b>Network access to <code>ridewithgps.com</code></b> for this cloud environment, so I
-              can load real club routes and controls into this page's event list and test the
-              trip-link reader. I will send an approval card for it.
+              <b>Route fixes in the club's data.</b> "Hard and Short" 600 is linked to a 266 km
+              route and "Hard, Short and Long" 1000 to a 334 km route. Six routes have missing or
+              incomplete controls (RWGPS 49458319, 52890555, 49145539, 49722153, 36743814,
+              41549566), and route 52474678 is not public. Rides on these go to an organizer until
+              the data is fixed.
             </li>
             <li>
               <b>Three club decisions.</b> How far off the route is acceptable (proposed: 150 m, and
               no single stretch over 1 km unridden). Whether a clean verdict may be final with no
               person looking (built, switched off). Whether riders' tracks may be published as an
-              open test set.
+              open test set. Also: rides under 200 km have no club time limit yet, so they all
+              go to an organizer.
             </li>
             <li>
               <b>The 8 in 10 floor.</b> Confirm it, or name another share of approved rides that
@@ -749,13 +757,62 @@
           <div class="scroll">
             <table class="status-table">
               <tbody id="status">
-              <tr><td>Matching engine</td><td><span class="done">Working.</span> Follows loops, out-and-backs, reversed and alternate-start rides. Judges the start, each control window, the finish and the time limit. Names every gap, shortcut, detour, early start, wrong clock, car lift and invented recording.</td></tr>
-              <tr><td>File readers</td><td><span class="done">Working.</span> GPX, TCX and FIT, checked against Garmin's own decoder on real device files.</td></tr>
-              <tr><td>Adversarial testing</td><td><span class="todo">Round two running.</span> Round one found seven ways a bad ride validated; all seven are fixed and tested.</td></tr>
-              <tr><td>Site integration</td><td><span class="done">Built, on the branch.</span> FIT and TCX uploads, a check on every submitted result, a verdict beside each result in the admin. The real-database tests have not run (no Docker here).</td></tr>
-              <tr><td>Scoring tools</td><td><span class="done">Built.</span> Export and scoring scripts for you to run. The export has never touched a real database: start with <code>--limit 20</code>.</td></tr>
-              <tr><td>Score on real rides</td><td><span class="wait">Not measured.</span> Needs your export. Everything shown here uses invented rides, which find bugs but are not a score.</td></tr>
-            </tbody>
+                <tr>
+                  <td>Matching engine</td>
+                  <td>
+                    <span class="done">Working.</span> Follows loops, out-and-backs, reversed and
+                    alternate-start rides. Judges the start, each control window, the finish and the
+                    time limit. Names every gap, shortcut, detour, early start, wrong clock, car
+                    lift and invented recording.
+                  </td>
+                </tr>
+                <tr>
+                  <td>File readers</td>
+                  <td>
+                    <span class="done">Working.</span> GPX, TCX and FIT, checked against Garmin's
+                    own decoder on real device files.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Adversarial testing</td>
+                  <td>
+                    <span class="done">Two rounds done.</span> They found 25 ways a bad ride
+                    validated or a message was untrue; all are fixed and tested. Known gaps remain:
+                    a recording borrowed from another rider, or a whole ride shifted in time.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Real club routes</td>
+                  <td>
+                    <span class="done">Checked on 54 routes.</span> Invented rides on each route, as
+                    posted and reversed: every clean ride validates (one route has no controls and
+                    goes to review), and none of 162 shortcut, abandoned or over-limit rides
+                    validates. The event list above uses these real 2026 events.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Site integration</td>
+                  <td>
+                    <span class="done">Built, on the branch.</span> FIT and TCX uploads, a check on
+                    every submitted result, a verdict beside each result in the admin. The
+                    real-database tests have not run (no Docker here).
+                  </td>
+                </tr>
+                <tr>
+                  <td>Scoring tools</td>
+                  <td>
+                    <span class="done">Built.</span> Export and scoring scripts for you to run. The
+                    export has never touched a real database: start with <code>--limit 20</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Score on real rides</td>
+                  <td>
+                    <span class="wait">Not measured.</span> Needs your export. Everything shown here
+                    uses invented rides, which find bugs but are not a score.
+                  </td>
+                </tr>
+              </tbody>
             </table>
           </div>
           <p class="hint" style="margin-top: 10px" id="version"></p>

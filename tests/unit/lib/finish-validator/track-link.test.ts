@@ -121,6 +121,81 @@ describe('parseRwgpsTrip', () => {
   })
 })
 
+/**
+ * The shape `ridewithgps.com/trips/<id>.json` answered with when checked
+ * against the live service (December 2026): the trip at the top level, points
+ * with distance, speed, temperature, heart rate and cadence beside x/y/e/t,
+ * and a first point that may carry no position yet. Coordinates are made up.
+ */
+const livePublicTrip = {
+  id: 100000000,
+  distance: 310.4,
+  visibility: 0,
+  departed_at: 1660647801,
+  name: 'Morning ride',
+  is_stationary: false,
+  track_type: 'loop',
+  points_of_interest: [],
+  course_points: [],
+  track_points: [
+    { t: 1660647801, h: 144, c: 85 },
+    { x: -79.4, y: 43.7, d: 0, s: 0, t: 1660647802 },
+    { x: -79.4012, y: 43.7008, e: 208.7, d: 130.2, s: 7.78, T: 13, t: 1660647820 },
+    { x: -79.4031, y: 43.7019, e: 209.1, d: 310.4, s: 5.14, T: 13, t: 1660647851, h: 101, c: 45 },
+  ],
+}
+
+describe('the answers RideWithGPS really gives', () => {
+  it('reads the public trip answer: positions, seconds turned into milliseconds, elevation', () => {
+    const track = parseRwgpsTrip(livePublicTrip)
+
+    expect(track?.kind).toBe('track')
+    expect(track?.name).toBe('Morning ride')
+    // The first point has a time but no position: it is not a place.
+    expect(track?.points).toEqual([
+      { lat: 43.7, lng: -79.4, t: 1660647802000, ele: null },
+      { lat: 43.7008, lng: -79.4012, t: 1660647820000, ele: 208.7 },
+      { lat: 43.7019, lng: -79.4031, t: 1660647851000, ele: 209.1 },
+    ])
+    expect(new Date(track!.points[0].t as number).toISOString()).toBe('2022-08-16T11:03:22.000Z')
+  })
+
+  it('reads a public trip when the API answers 401 to the site credentials', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ errors: ['Failed to authenticate the request'] }, 401))
+      .mockResolvedValueOnce(json(livePublicTrip))
+
+    const result = await fetchTrackFromLink('https://ridewithgps.com/trips/100000000')
+
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.track.points).toHaveLength(3)
+    expect(fetchMock.mock.calls[1][0]).toBe('https://ridewithgps.com/trips/100000000.json')
+  })
+
+  it.each([
+    [
+      'private',
+      403,
+      { error: 'This resource is private. Login or contact the owner about making it public.' },
+    ],
+    ['deleted or never there', 404, { success: 0, message: 'Record not found' }],
+  ])('says a %s trip is private or deleted', async (_what, status, body) => {
+    vi.stubEnv('RWGPS_API_KEY', '')
+    vi.stubEnv('RWGPS_AUTH_TOKEN', '')
+    fetchMock.mockResolvedValueOnce(json(body, status))
+
+    const result = await fetchTrackFromLink('https://ridewithgps.com/trips/500000')
+
+    expect(result).toEqual({
+      ok: false,
+      reason: expect.stringMatching(
+        /private or has been deleted.*make the trip public.*GPX or FIT/
+      ),
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('fetchTrackFromLink', () => {
   it('fetches a RideWithGPS trip through the API with the site credentials', async () => {
     fetchMock.mockResolvedValue(json({ trip: tripBody }))

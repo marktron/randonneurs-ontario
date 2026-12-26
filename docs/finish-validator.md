@@ -269,6 +269,14 @@ the advice to make it public or upload the file.
 The club's credentials see public trips and the club account's own. They do
 not see another rider's private trip.
 
+Checked against the live service in December 2026: the public address
+answers with the trip at the top level, points carrying `x`, `y`, `e`, `t`
+(seconds) beside distance, speed, heart rate and cadence, sometimes a first
+point with a time and no position (skipped); 403 with a "resource is private"
+message for a private trip and 404 "Record not found" for one that does not
+exist; the API answers 401 without valid credentials. The shape of the
+authenticated API answer has not been checked against the live service.
+
 ## Schema
 
 `result_track_checks`, created in
@@ -400,6 +408,16 @@ Leaving works the other way round: the rider has left once they are more than
 they stood. The rider counts as leaving the start no more than 500 m from it,
 whatever the radius, so an early start cannot be hidden by waiting down the
 road.
+
+The start is a point on the route as well as a place: a rider placed more
+than 600 m along the route is down the road, not at the start, even where the
+route brings them back inside the start's radius (a hook out of town that
+passes 470 m from the start after a kilometre, a lap round the block). Such a
+pass is never the departure, so the rider is timed from when they left km 0
+and the road ridden since counts. (On a loop, riding in over the last
+kilometres of the route is arriving at the start, not being down the road.)
+If the recording begins inside the radius with the rider already down the
+road, the departure is worked back from the distance and speed it shows.
 
 Windows are the minutes `computeControlTimes` gives, added to the start
 instant, so they do not depend on the time zone the code runs in.
@@ -586,7 +604,7 @@ recording may be 6% shorter than the route it is credited with
 A simplified route line widens the corridor by its precision (150 m + 400 m),
 and is never validated against.
 
-`VALIDATOR_VERSION` (`2026.12.3`) is stored with every check. Bump it whenever
+`VALIDATOR_VERSION` (`2026.12.4`) is stored with every check. Bump it whenever
 a rule or a default changes, so stored verdicts can be told apart.
 
 ## What it cannot see
@@ -624,3 +642,38 @@ windows. It cannot tell:
 
 These are reasons a clean verdict is advice to an organizer until the club
 decides otherwise (see "What is never automatic").
+
+## The try-it page
+
+`scripts/finish-validator/demo-page/` is a standalone page that runs the same
+engine in the browser (nothing is uploaded). It is not part of the site.
+
+```
+npx tsx scripts/finish-validator/demo-page/build-events.ts   # once: real events, into .finish-check-data
+node scripts/finish-validator/demo-page/build.mjs <out-dir> [<data-dir>]
+```
+
+`build-events.ts` reads the public calendar in `supabase/seed.sql` (events and
+routes only), keeps the season's brevets of 200 km and more that have a start
+time and a route with one RideWithGPS id, and fetches each route once (calls
+300 ms apart, cached, `--max-routes` 60 by default). It writes `events.json`
+and one `routes/<rwgpsId>.json` per route: the full line (thinned to 15 m only
+when a file would pass 400 KB) and the controls. An event the site itself
+would refuse (`assembleRideSpec`: under 200 km, a route far from the event's
+distance) is left out and listed in the summary.
+
+With `RWGPS_API_KEY` and `RWGPS_AUTH_TOKEN` set, routes come through
+`fetchRwgpsRouteForImport`, exactly as the site imports controls. Without
+them the script reads the public `ridewithgps.com/routes/<id>.json` and
+reshapes it for the same `extractControlsWithCoords`: there a pin's type is
+`poi_type_name`, and its passes are the track points that carry its id as
+`poi_id`. A control pin that is not attached to the track has no distance
+that way and is skipped (the summary counts them); routes that also mark
+their controls as course points lose nothing.
+
+`build.mjs` copies `events.json` and `routes/` beside the page when the data
+folder has them. The page fetches them relatively; opened from a file, or
+built without data, it offers its two invented example routes only.
+
+`tests/unit/lib/finish-validator/real-route.test.ts` runs the engine offline
+on one of these files (`tests/fixtures/finish-validator/rwgps-route-35854243.json`).
