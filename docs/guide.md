@@ -294,7 +294,7 @@ Two warnings can appear above the control list after an import. One says the rou
 ### After an event
 
 1. Check the dashboard for the "Events needing attention" card.
-2. Review all rider-submitted results and their evidence.
+2. Review all rider-submitted results and their evidence. When a rider sends a GPS file (GPX, FIT or TCX) or a RideWithGPS trip link, the site compares the recording with the route and each control's opening and closing time, and shows the outcome beside the evidence: "Track OK 10:26" means the ride followed the route and passed every control inside its window, "Check: 2 exceptions" means something needs your eye, and "No track data" or "Unreadable" means there was nothing to compare (a Strava, Garmin or Komoot link, for example, can only be opened by a person; ask the rider for the file). Click it to see each control's passage time and the reason for every exception. "Check again" re-runs it, and "Use this time" fills in the Time field for you to save. The check is advice: it never sets a status or a time by itself, and you make the ruling. Rides under 200 km, flèches and events with no start time or route are not checked. See `docs/finish-validator.md`.
 3. Enter any additional results for riders (status and finish time).
 4. Click "Submit Results" when everything is entered to submit results to VP of Brevet Administration.
 

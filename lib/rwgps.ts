@@ -384,7 +384,7 @@ export function extractControlsWithCoords(route: RwgpsRoute): ParsedControlWithC
  * straight to the organizer, so a misconfigured deployment says so rather
  * than failing as a bare 401.
  */
-function rwgpsApiHeaders(): Record<string, string> {
+export function rwgpsApiHeaders(): Record<string, string> {
   const apiKey = process.env.RWGPS_API_KEY
   const authToken = process.env.RWGPS_AUTH_TOKEN
   if (!apiKey || !authToken) {

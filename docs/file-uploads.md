@@ -76,7 +76,7 @@ The bucket configuration lives in two places:
 
 ## Rider Submissions Bucket
 
-The `rider-submissions` bucket stores GPX files and control card photos uploaded by riders through the self-service result submission flow.
+The `rider-submissions` bucket stores ride files (GPX, FIT or TCX) and control card photos uploaded by riders through the self-service result submission flow.
 
 - **Upload path:** Two-step signed URL flow in `lib/actions/rider-results.ts`:
   1. `createResultUploadUrl()` — service-role client validates token / size / content type and mints a one-time signed upload URL via `supabase.storage.from(...).createSignedUploadUrl(path)`
@@ -85,10 +85,17 @@ The `rider-submissions` bucket stores GPX files and control card photos uploaded
 - **Why signed URLs:** Vercel caps Serverless Function request bodies at 4.5 MB (and Next.js Server Actions default to 1 MB). Direct-to-Storage uploads bypass both limits so we can support uploads well beyond either ceiling.
 - **Access control:** Token-based (each result row has a unique `submission_token` UUID); both server actions validate the token before issuing or confirming an upload
 - **RLS policies:** Public read (the bucket is public), no anonymous insert — uploads happen via service-role-issued signed URLs
-- **Allowed types:** JPEG, PNG, WebP, HEIC/HEIF (converted to JPEG client-side), GPX/XML
+- **Allowed types:** JPEG, PNG, WebP, HEIC/HEIF (converted to JPEG client-side), and ride files: GPX, FIT and TCX (a `.xml` file is accepted when its content is GPX or TCX)
+- **Ride files are recognised by content, then checked by name and type:**
+  - Browsers report a FIT file as `application/octet-stream` (or nothing) and Safari often reports `""` for `.gpx`, so the form (`components/result-submission-form.tsx`) reads the first 8 KB of the chosen file and works out what it is with `detectTrackUpload` (`lib/finish-validator/upload-format.ts`). A photo, a zip, a web page or a KML file is turned away with a message before anything is uploaded, and so is a file whose name contradicts its content (a FIT file named `.gpx`).
+  - The form then uploads the file under that format's type: `application/gpx+xml`, `application/vnd.garmin.tcx+xml` or `application/vnd.ant.fit`.
+  - `createResultUploadUrl` sees only the name and the declared type. It accepts the extensions `.gpx`, `.tcx`, `.fit` and `.xml` with one of those types (or `application/xml` / `text/xml`), and requires a `.fit` name and the FIT type to go together (`isAllowedTrackUpload`).
+  - The bucket's own allowlist carries the same types (`supabase/migrations/20261226120100_rider_submissions_accept_fit_tcx.sql`, and `supabase/config.toml` for local dev).
+  - The upload slot is still called `gpx` in code and in the stored path (`gpx-{timestamp}-{id}.fit`), and the column is still `results.gpx_file_path`.
+- **After upload:** the ride file is compared with the route and controls by the finish validator, and the organizer sees the outcome. See `docs/finish-validator.md`.
 - **Max size:**
   - **Photos (control cards):** 10 MB. In practice browser-side compression brings typical phone photos down to ~1–2 MB, so the 10 MB ceiling is a backstop.
-  - **GPX files:** 100 MB. A 600 km brevet recorded at 1 Hz can easily exceed 30 MB; 1000 km+ randonnées can be much larger. The matching Supabase bucket-level cap is set in `supabase/migrations/20260407120000_raise_rider_submissions_size_limit.sql`.
+  - **Ride files (GPX, FIT, TCX):** 100 MB. A 600 km brevet recorded at 1 Hz can easily exceed 30 MB; 1000 km+ randonnées can be much larger. The matching Supabase bucket-level cap is set in `supabase/migrations/20260407120000_raise_rider_submissions_size_limit.sql`.
 - **File path pattern:** `{eventId}/{riderId}/{fileType}-{timestamp}-{randomId}.{ext}`
 
 ## Testing

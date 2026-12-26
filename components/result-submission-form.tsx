@@ -34,6 +34,12 @@ import {
   getAcpTimeLimitMinutes,
   getFinishDayOptions,
 } from '@/lib/events/finish-time'
+import { isLoginOnlyTrackLink } from '@/lib/finish-validator/track-link-kind'
+import {
+  detectTrackUpload,
+  TRACK_SNIFF_BYTES,
+  TRACK_UPLOAD_ACCEPT,
+} from '@/lib/finish-validator/upload-format'
 import {
   RegistrationSuccess,
   UpcomingEventsLoading,
@@ -132,20 +138,28 @@ export function ResultSubmissionForm({ token, initialData }: ResultSubmissionFor
       // 0. Compress images in the browser before upload (HEIC → JPEG, resize)
       const uploadFile = await compressImageForUpload(file)
 
-      // Browsers (especially Safari/macOS) don't always recognize the GPX MIME
-      // type and report file.type as "" or "application/octet-stream" for .gpx
-      // files, which would fail both our server validation and Supabase Storage's
-      // bucket allowlist. Since the form already knows this is a GPX upload,
-      // bake the canonical MIME type into a new File object — supabase-js's
+      // Browsers report a FIT file as "application/octet-stream" and (Safari
+      // especially) a .gpx file as "" — neither passes our server validation
+      // or the Supabase Storage bucket allowlist. So for a ride file, read the
+      // start of it, work out what it is (GPX, TCX or FIT) and bake that
+      // format's MIME type into a new File object — supabase-js's
       // uploadToSignedUrl wraps Blob bodies in FormData and uses the File's
       // intrinsic .type as the multipart Content-Type, ignoring any contentType
-      // option we pass.
+      // option we pass. A file that is none of the three is turned away here.
       let fileToUpload = uploadFile
-      if (fileType === 'gpx' && uploadFile.type !== 'application/gpx+xml') {
-        fileToUpload = new File([uploadFile], uploadFile.name, {
-          type: 'application/gpx+xml',
-          lastModified: uploadFile.lastModified,
-        })
+      if (fileType === 'gpx') {
+        const head = new Uint8Array(await uploadFile.slice(0, TRACK_SNIFF_BYTES).arrayBuffer())
+        const detected = detectTrackUpload(head, uploadFile.name)
+        if (!detected.ok) {
+          fail(detected.error)
+          return
+        }
+        if (uploadFile.type !== detected.contentType) {
+          fileToUpload = new File([uploadFile], uploadFile.name, {
+            type: detected.contentType,
+            lastModified: uploadFile.lastModified,
+          })
+        }
       }
 
       // 1. Ask the server for a signed upload URL (avoids the server-action body limit)
@@ -543,7 +557,7 @@ export function ResultSubmissionForm({ token, initialData }: ResultSubmissionFor
             <input
               ref={gpxInputRef}
               type="file"
-              accept=".gpx,.xml"
+              accept={TRACK_UPLOAD_ACCEPT}
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) handleFileUpload(file, 'gpx', setGpxFile)
@@ -584,10 +598,16 @@ export function ResultSubmissionForm({ token, initialData }: ResultSubmissionFor
                       disabled={isPending}
                       className="text-primary hover:underline"
                     >
-                      upload a GPX file
+                      upload your GPX or FIT file
                     </button>
                   </>
                 )}
+              </p>
+            )}
+            {!gpxFile.path && !gpxFile.uploading && isLoginOnlyTrackLink(gpxUrl) && (
+              <p className="text-xs text-muted-foreground" data-testid="track-file-hint">
+                A link like this can only be opened by a person. Upload the GPX or FIT file as well
+                and your ride can be confirmed automatically.
               </p>
             )}
             {gpxFile.error && (

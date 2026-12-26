@@ -117,6 +117,13 @@ vi.mock('@/lib/supabase-server', () => {
   }
 })
 
+// The track check runs after the response (next/server `after`), which has
+// no request to attach to in a test. What matters here is when it is asked for.
+const mockScheduleResultTrackCheck = vi.fn()
+vi.mock('@/lib/finish-validator/schedule', () => ({
+  scheduleResultTrackCheck: (...args: unknown[]) => mockScheduleResultTrackCheck(...args),
+}))
+
 import {
   getResultByToken,
   submitRiderResult,
@@ -439,6 +446,87 @@ describe('submitRiderResult', () => {
     expect(mockModule.__queryBuilder.update).toHaveBeenCalled()
   })
 
+  describe('track check scheduling', () => {
+    function arrangeSubmit(row: Record<string, unknown>) {
+      // 1. token lookup, 2. conditional update, 3. revalidateResultsTags' event lookup
+      mockModule.__mockResultFound({
+        id: 'result-1',
+        event_id: 'event-1',
+        status: 'pending',
+        gpx_file_path: null,
+        events: { status: 'completed' },
+        ...row,
+      })
+      mockModule.__mockUpdateSuccess()
+      mockModule.__mockResultFound({ season: 2026, event_type: 'brevet', chapters: null })
+    }
+
+    it('schedules a check when a finish is submitted with a link', async () => {
+      arrangeSubmit({})
+
+      const result = await submitRiderResult({
+        token: 'valid-token',
+        status: 'finished',
+        finishTime: '10:26',
+        gpxUrl: 'https://ridewithgps.com/trips/123',
+      })
+
+      expect(result).toMatchObject({ success: true })
+      expect(mockScheduleResultTrackCheck).toHaveBeenCalledTimes(1)
+      expect(mockScheduleResultTrackCheck).toHaveBeenCalledWith('result-1')
+    })
+
+    it('schedules a check when a finish is submitted and a file is already uploaded', async () => {
+      arrangeSubmit({ gpx_file_path: 'event-1/rider-1/gpx-1.fit' })
+
+      await submitRiderResult({ token: 'valid-token', status: 'finished', finishTime: '10:26' })
+
+      expect(mockScheduleResultTrackCheck).toHaveBeenCalledWith('result-1')
+    })
+
+    it('schedules nothing for a finish with no file and no link', async () => {
+      arrangeSubmit({})
+
+      const result = await submitRiderResult({
+        token: 'valid-token',
+        status: 'finished',
+        finishTime: '10:26',
+      })
+
+      expect(result).toMatchObject({ success: true })
+      expect(mockScheduleResultTrackCheck).not.toHaveBeenCalled()
+    })
+
+    it('schedules nothing for a DNF, even with a file', async () => {
+      arrangeSubmit({ gpx_file_path: 'event-1/rider-1/gpx-1.gpx' })
+
+      const result = await submitRiderResult({ token: 'valid-token', status: 'dnf' })
+
+      expect(result).toMatchObject({ success: true })
+      expect(mockScheduleResultTrackCheck).not.toHaveBeenCalled()
+    })
+
+    it('schedules nothing when the submission is refused', async () => {
+      mockModule.__mockResultFound({
+        id: 'result-1',
+        event_id: 'event-1',
+        status: 'dq',
+        organizer_edited_at: '2026-01-01T00:00:00Z',
+        gpx_file_path: 'event-1/rider-1/gpx-1.gpx',
+        events: { status: 'completed' },
+      })
+
+      const result = await submitRiderResult({
+        token: 'valid-token',
+        status: 'finished',
+        finishTime: '10:26',
+      })
+
+      expect(result.success).toBe(false)
+      expect(mockScheduleResultTrackCheck).not.toHaveBeenCalled()
+    })
+  })
+
   it('refuses a row the organizer has ruled on, without writing', async () => {
     mockModule.__mockResultFound({
       id: 'result-1',
@@ -634,6 +722,77 @@ describe('createResultUploadUrl', () => {
     expect(result.error).toMatch(/invalid file type/i)
   })
 
+  it.each([
+    ['ride.fit', 'application/vnd.ant.fit'],
+    ['ride.FIT', 'application/vnd.ant.fit'],
+    ['ride.tcx', 'application/vnd.garmin.tcx+xml'],
+    ['ride.tcx', 'application/xml'],
+    ['ride.gpx', 'application/gpx+xml'],
+    ['export.xml', 'text/xml'],
+  ])('accepts the ride file %s sent as %s', async (fileName, contentType) => {
+    mockModule.__mockResultFound({
+      id: 'result-1',
+      event_id: 'event-1',
+      rider_id: 'rider-1',
+      events: { status: 'completed' },
+    })
+
+    const result = await createResultUploadUrl({
+      token: 'valid-token',
+      fileType: 'gpx',
+      fileName,
+      contentType,
+      fileSize: 1000,
+    })
+
+    expect(result.success).toBe(true)
+    // The stored name keeps the extension, so the validator can fall back on it.
+    expect(result.data?.path).toMatch(
+      new RegExp(`^event-1/rider-1/gpx-.*\\.${fileName.split('.').pop()!.toLowerCase()}$`)
+    )
+  })
+
+  it.each([
+    // A FIT file must say it is one, and nothing else may claim to be.
+    ['ride.fit', 'application/gpx+xml'],
+    ['ride.fit', 'application/octet-stream'],
+    ['ride.gpx', 'application/vnd.ant.fit'],
+    ['ride.kml', 'application/xml'],
+    ['ride.zip', 'application/gpx+xml'],
+    ['ride', 'application/gpx+xml'],
+    ['photo.jpg', 'image/jpeg'],
+  ])('rejects the ride file %s sent as %s', async (fileName, contentType) => {
+    const result = await createResultUploadUrl({
+      token: 'valid-token',
+      fileType: 'gpx',
+      fileName,
+      contentType,
+      fileSize: 1000,
+    })
+
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/invalid file type.*gpx, fit or tcx/i)
+  })
+
+  it('accepts a 90 MB FIT file: the ceiling is the same for every ride file', async () => {
+    mockModule.__mockResultFound({
+      id: 'result-1',
+      event_id: 'event-1',
+      rider_id: 'rider-1',
+      events: { status: 'completed' },
+    })
+
+    const result = await createResultUploadUrl({
+      token: 'valid-token',
+      fileType: 'gpx',
+      fileName: 'pbp.fit',
+      contentType: 'application/vnd.ant.fit',
+      fileSize: 90 * 1024 * 1024,
+    })
+
+    expect(result.success).toBe(true)
+  })
+
   it('rejects invalid image content types for control card', async () => {
     const result = await createResultUploadUrl({
       token: 'valid-token',
@@ -782,5 +941,60 @@ describe('confirmResultUpload', () => {
 
     expect(result.success).toBe(true)
     expect(mockModule.__queryBuilder.update).toHaveBeenCalled()
+  })
+
+  function arrangeConfirm(row: Record<string, unknown>) {
+    mockModule.__mockResultFound({
+      id: 'result-1',
+      event_id: 'event-1',
+      rider_id: 'rider-1',
+      status: 'pending',
+      gpx_file_path: null,
+      control_card_front_path: null,
+      control_card_back_path: null,
+      events: { status: 'completed' },
+      ...row,
+    })
+    mockModule.__mockUpdateSuccess()
+  }
+
+  it('schedules a track check when a ride file is added to a recorded finish', async () => {
+    arrangeConfirm({ status: 'finished' })
+
+    const result = await confirmResultUpload({
+      token: 'valid-token',
+      fileType: 'gpx',
+      path: 'event-1/rider-1/gpx-12345.fit',
+    })
+
+    expect(result.success).toBe(true)
+    expect(mockScheduleResultTrackCheck).toHaveBeenCalledTimes(1)
+    expect(mockScheduleResultTrackCheck).toHaveBeenCalledWith('result-1')
+  })
+
+  it('leaves the check to the submission while the result is still pending', async () => {
+    arrangeConfirm({ status: 'pending' })
+
+    const result = await confirmResultUpload({
+      token: 'valid-token',
+      fileType: 'gpx',
+      path: 'event-1/rider-1/gpx-12345.gpx',
+    })
+
+    expect(result.success).toBe(true)
+    expect(mockScheduleResultTrackCheck).not.toHaveBeenCalled()
+  })
+
+  it('schedules no track check for a control card photo', async () => {
+    arrangeConfirm({ status: 'finished' })
+
+    const result = await confirmResultUpload({
+      token: 'valid-token',
+      fileType: 'control_card_front',
+      path: 'event-1/rider-1/control_card_front-12345.jpg',
+    })
+
+    expect(result.success).toBe(true)
+    expect(mockScheduleResultTrackCheck).not.toHaveBeenCalled()
   })
 })

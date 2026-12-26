@@ -338,7 +338,9 @@ describe('ResultSubmissionForm', () => {
 
   describe('file upload pipeline', () => {
     function gpxInput(container: HTMLElement) {
-      return container.querySelector('input[type="file"][accept=".gpx,.xml"]') as HTMLInputElement
+      return container.querySelector(
+        'input[type="file"][accept=".gpx,.tcx,.fit,.xml"]'
+      ) as HTMLInputElement
     }
     function pickGpx(container: HTMLElement) {
       const file = new File(['<gpx/>'], 'ride.gpx', { type: 'application/gpx+xml' })
@@ -367,6 +369,54 @@ describe('ResultSubmissionForm', () => {
       expect(await screen.findByText('Network down')).toBeInTheDocument()
       expect(gpxInput(container)).not.toBeDisabled()
       expect(screen.queryByText('Uploading…')).not.toBeInTheDocument()
+    })
+
+    it('uploads a FIT file under the FIT type, whatever the browser called it', async () => {
+      const { container } = render(<ResultSubmissionForm {...defaultProps} />)
+      // A FIT header: its size, then ".FIT" at bytes 8 to 11.
+      const header = new Uint8Array([14, 0x20, 0, 0, 0, 0, 0, 0, 0x2e, 0x46, 0x49, 0x54, 0, 0])
+      const file = new File([header], 'ride.fit', { type: 'application/octet-stream' })
+
+      fireEvent.change(gpxInput(container), { target: { files: [file] } })
+
+      await waitFor(() => expect(mockCreateResultUploadUrl).toHaveBeenCalled())
+      expect(mockCreateResultUploadUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fileType: 'gpx',
+          fileName: 'ride.fit',
+          contentType: 'application/vnd.ant.fit',
+        })
+      )
+      await waitFor(() => expect(mockUploadToSignedUrl).toHaveBeenCalled())
+      const uploaded = mockUploadToSignedUrl.mock.calls[0][2] as File
+      expect(uploaded.type).toBe('application/vnd.ant.fit')
+    })
+
+    it('uploads a TCX file under the TCX type', async () => {
+      const { container } = render(<ResultSubmissionForm {...defaultProps} />)
+      const file = new File(['<?xml version="1.0"?><TrainingCenterDatabase>'], 'ride.tcx', {
+        type: '',
+      })
+
+      fireEvent.change(gpxInput(container), { target: { files: [file] } })
+
+      await waitFor(() => expect(mockCreateResultUploadUrl).toHaveBeenCalled())
+      expect(mockCreateResultUploadUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ contentType: 'application/vnd.garmin.tcx+xml' })
+      )
+    })
+
+    it('turns away a file that is not a ride recording before anything is uploaded', async () => {
+      const { container } = render(<ResultSubmissionForm {...defaultProps} />)
+      const file = new File(['<html><body>My ride</body></html>'], 'ride.gpx', {
+        type: 'application/gpx+xml',
+      })
+
+      fireEvent.change(gpxInput(container), { target: { files: [file] } })
+
+      expect(await screen.findByText(/not a ride recording we can read/i)).toBeInTheDocument()
+      expect(mockCreateResultUploadUrl).not.toHaveBeenCalled()
+      expect(gpxInput(container)).not.toBeDisabled()
     })
 
     it('disables Submit while an upload is in flight', async () => {
@@ -536,6 +586,51 @@ describe('ResultSubmissionForm', () => {
       expect(screen.getByTestId('locked-by-organizer')).toHaveTextContent(/chapter VP/)
       expect(screen.queryByText('Results Already Submitted')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /submit your result/i })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('hint for links that cannot be read', () => {
+    const finished = { ...mockInitialData, currentStatus: 'finished', finishTime: '10:30' }
+
+    it.each([
+      'https://www.strava.com/activities/123456',
+      'https://strava.app.link/abcDEF',
+      'https://connect.garmin.com/modern/activity/987',
+      'https://www.komoot.com/tour/555',
+    ])('suggests uploading the file as well for %s', (gpxUrl) => {
+      render(<ResultSubmissionForm token="test-token-123" initialData={{ ...finished, gpxUrl }} />)
+
+      expect(screen.getByTestId('track-file-hint')).toHaveTextContent(
+        /upload the gpx or fit file as well/i
+      )
+      // A hint only: the rider can still submit with the link alone.
+      expect(screen.getByRole('button', { name: /submit|update/i })).not.toBeDisabled()
+    })
+
+    it('says nothing for a RideWithGPS trip, which can be read', () => {
+      render(
+        <ResultSubmissionForm
+          token="test-token-123"
+          initialData={{ ...finished, gpxUrl: 'https://ridewithgps.com/trips/123' }}
+        />
+      )
+
+      expect(screen.queryByTestId('track-file-hint')).not.toBeInTheDocument()
+    })
+
+    it('says nothing once a file is uploaded', () => {
+      render(
+        <ResultSubmissionForm
+          token="test-token-123"
+          initialData={{
+            ...finished,
+            gpxUrl: 'https://www.strava.com/activities/123456',
+            gpxFilePath: 'event-1/rider-1/ride.fit',
+          }}
+        />
+      )
+
+      expect(screen.queryByTestId('track-file-hint')).not.toBeInTheDocument()
     })
   })
 

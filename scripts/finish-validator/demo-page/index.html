@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Finish check</title>
+    <meta
+      name="claude:search"
+      content="A tool that checks a randonneur's GPS recording against a brevet route and each control's opening and closing time. Drop a GPX, TCX or FIT file, pick an example event or load your own route file, and it shows a verdict, a small map, a table of controls with the time the rider passed each one, and a plain reason for every exception. Also called a brevet finish validator or GPS track checker."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        /* layout: inputs in a narrow left column, the verdict and its evidence in a wide right column; hairline rules, club red only on actions */
+        --paper: #fbfaf7;
+        --panel: #f2f0ea;
+        --ink: #2b2a28;
+        --quiet: #6d6a64;
+        --rule: #dcd8cf;
+        --red: #c8102e;
+        --red-ink: #ffffff;
+        --blue: #105e9e;
+        --ok: #2f7d4f;
+        --warn: #9a6a00;
+        --bad: #b3122b;
+        --track: #105e9e;
+        --routeline: #b9b4a8;
+        --display: 'Noto Serif', Georgia, serif;
+        --body: 'Noto Sans', system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --paper: #171614;
+          --panel: #211f1c;
+          --ink: #ece9e2;
+          --quiet: #a29d93;
+          --rule: #38352f;
+          --red: #ff5a6e;
+          --red-ink: #1a0a0c;
+          --blue: #6fb3ea;
+          --ok: #62c48a;
+          --warn: #e9b53a;
+          --bad: #ff7d8c;
+          --track: #6fb3ea;
+          --routeline: #5b574e;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme='dark'] {
+        --paper: #171614;
+        --panel: #211f1c;
+        --ink: #ece9e2;
+        --quiet: #a29d93;
+        --rule: #38352f;
+        --red: #ff5a6e;
+        --red-ink: #1a0a0c;
+        --blue: #6fb3ea;
+        --ok: #62c48a;
+        --warn: #e9b53a;
+        --bad: #ff7d8c;
+        --track: #6fb3ea;
+        --routeline: #5b574e;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--body);
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 20px 80px;
+      }
+      header.top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px 24px;
+        flex-wrap: wrap;
+        padding: 22px 0 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      h1 {
+        font: 700 30px/1.15 var(--display);
+        letter-spacing: -0.01em;
+        margin: 0;
+      }
+      header.top p {
+        margin: 0;
+        color: var(--quiet);
+        font-size: 14px;
+        max-width: 62ch;
+      }
+      h2 {
+        font: 700 22px/1.2 var(--display);
+        margin: 0 0 12px;
+        text-wrap: balance;
+      }
+      h3 {
+        font: 600 12px var(--body);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--quiet);
+        margin: 0 0 8px;
+      }
+      .tool {
+        display: grid;
+        grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+        gap: 32px;
+        padding: 26px 0 36px;
+        align-items: start;
+      }
+      .inputs {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .field label,
+      .lab {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--quiet);
+        margin: 0;
+      }
+      .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      input[type='text'],
+      input[type='date'],
+      input[type='time'],
+      input[type='number'],
+      select {
+        font: inherit;
+        font-size: 15px;
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        padding: 7px 9px;
+        width: 100%;
+        min-width: 0;
+      }
+      input:focus-visible,
+      select:focus-visible,
+      button:focus-visible,
+      .drop:focus-within,
+      a:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .drop {
+        border: 1.5px dashed var(--quiet);
+        border-radius: 10px;
+        padding: 16px;
+        text-align: center;
+        background: var(--panel);
+        cursor: pointer;
+        display: block;
+      }
+      .drop.over {
+        border-color: var(--red);
+        background: color-mix(in srgb, var(--red) 8%, var(--panel));
+      }
+      .drop b {
+        display: block;
+        font-size: 15px;
+      }
+      .drop span {
+        font-size: 13px;
+        color: var(--quiet);
+      }
+      .drop input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        font: 500 13px var(--body);
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 5px 11px;
+        cursor: pointer;
+      }
+      .chip:hover {
+        border-color: var(--ink);
+      }
+      .chip[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .btn {
+        font: 600 14px var(--body);
+        background: var(--red);
+        color: var(--red-ink);
+        border: 0;
+        border-radius: 999px;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      .btn.quiet {
+        background: none;
+        color: var(--ink);
+        border: 1px solid var(--rule);
+      }
+      .filename {
+        font-size: 13px;
+        color: var(--quiet);
+        overflow-wrap: anywhere;
+      }
+      .err {
+        color: var(--bad);
+        font-size: 14px;
+        margin: 0;
+      }
+      details {
+        border-top: 1px solid var(--rule);
+        padding-top: 10px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .opts {
+        display: grid;
+        grid-template-columns: 1fr 92px;
+        gap: 8px 10px;
+        align-items: center;
+        margin-top: 10px;
+        font-size: 13px;
+      }
+      .opts input[type='checkbox'] {
+        justify-self: start;
+        width: 18px;
+        height: 18px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th {
+        font: 600 12px var(--body);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--quiet);
+        text-align: left;
+        padding: 6px 10px 6px 0;
+        border-bottom: 1px solid var(--rule);
+        white-space: nowrap;
+      }
+      td {
+        padding: 8px 10px 8px 0;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+      }
+      td.n,
+      th.n {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      td.t {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .ctl-edit td {
+        padding: 4px 6px 4px 0;
+        border: 0;
+      }
+      .ctl-edit input {
+        padding: 5px 7px;
+        font-size: 14px;
+      }
+      .ctl-edit button {
+        font: inherit;
+        background: none;
+        border: 0;
+        color: var(--quiet);
+        cursor: pointer;
+        padding: 4px 6px;
+      }
+      .result {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        min-width: 0;
+      }
+      .verdict {
+        border: 1px solid var(--rule);
+        border-left-width: 8px;
+        border-radius: 10px;
+        padding: 16px 18px;
+        background: var(--panel);
+      }
+      .verdict .v {
+        font: 700 26px/1.15 var(--display);
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .verdict .v small {
+        font: 500 14px var(--body);
+        color: var(--quiet);
+      }
+      .verdict p {
+        margin: 6px 0 0;
+        font-size: 15px;
+      }
+      .verdict.validated {
+        border-left-color: var(--ok);
+      }
+      .verdict.validated .v b {
+        color: var(--ok);
+      }
+      .verdict.review {
+        border-left-color: var(--warn);
+      }
+      .verdict.review .v b {
+        color: var(--warn);
+      }
+      .verdict.unreadable {
+        border-left-color: var(--bad);
+      }
+      .verdict.unreadable .v b {
+        color: var(--bad);
+      }
+      .verdict.idle {
+        border-left-color: var(--rule);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .tile {
+        border-top: 2px solid var(--ink);
+        padding-top: 8px;
+        min-width: 0;
+      }
+      .tile .k {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--quiet);
+        font-weight: 600;
+      }
+      .tile .x {
+        font: 700 22px/1.2 var(--display);
+        font-variant-numeric: tabular-nums;
+      }
+      .tile .s {
+        font-size: 13px;
+        color: var(--quiet);
+      }
+      .map {
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        background: var(--panel);
+        padding: 10px;
+      }
+      .map svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 420px;
+      }
+      .legend {
+        display: flex;
+        gap: 6px 16px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: var(--quiet);
+        padding: 8px 4px 0;
+      }
+      .legend i {
+        display: inline-block;
+        width: 18px;
+        height: 0;
+        border-top: 3px solid;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .pill {
+        display: inline-block;
+        font-weight: 700;
+        font-size: 12px;
+        border-radius: 999px;
+        padding: 2px 9px;
+        white-space: nowrap;
+        border: 1px solid;
+      }
+      .pill.ok {
+        color: var(--ok);
+        border-color: var(--ok);
+      }
+      .pill.late,
+      .pill.early,
+      .pill.missed {
+        color: var(--bad);
+        border-color: var(--bad);
+        background: color-mix(in srgb, var(--bad) 10%, transparent);
+      }
+      .exc {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .exc li {
+        display: grid;
+        grid-template-columns: 118px minmax(0, 1fr);
+        gap: 12px;
+        align-items: start;
+        font-size: 15px;
+      }
+      .tag {
+        font: 700 12px var(--body);
+        border-radius: 4px;
+        padding: 3px 8px;
+        text-align: center;
+      }
+      .tag.blocker {
+        background: var(--bad);
+        color: var(--paper);
+      }
+      .tag.note {
+        border: 1px solid var(--quiet);
+        color: var(--quiet);
+      }
+      .none {
+        color: var(--quiet);
+        font-size: 15px;
+        margin: 0;
+      }
+      .below {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 40px;
+        border-top: 1px solid var(--rule);
+        padding-top: 30px;
+      }
+      .below ol,
+      .below ul {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 15px;
+      }
+      .below li b {
+        font-weight: 600;
+      }
+      .status-table td:first-child {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .done {
+        color: var(--ok);
+        font-weight: 700;
+      }
+      .todo {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      .wait {
+        color: var(--quiet);
+        font-weight: 700;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9em;
+        background: var(--panel);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      @media (max-width: 860px) {
+        .tool {
+          grid-template-columns: 1fr;
+          gap: 26px;
+        }
+        .tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .below {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+        .exc li {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+        .tag {
+          justify-self: start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1>Finish check</h1>
+        <p>
+          Reads a rider's GPS recording, follows it along the route and through each control's
+          window, and says why when it will not confirm a ride. Runs in your browser: no file leaves
+          this page.
+        </p>
+      </header>
+
+      <section class="tool">
+        <div class="inputs">
+          <div>
+            <h3>1. The event</h3>
+            <div class="field">
+              <label for="event">Event</label>
+              <select id="event">
+                <option value="ex-loop">Example: 200 km loop (invented route)</option>
+                <option value="ex-oab">Example: 300 km out and back (invented route)</option>
+                <option value="own">Your own route file</option>
+              </select>
+            </div>
+            <div
+              id="own-route"
+              hidden
+              style="margin-top: 10px; display: none; flex-direction: column; gap: 10px"
+            >
+              <label class="drop" id="route-drop" for="route-file">
+                <b>Drop the route's GPX file</b>
+                <span>From RideWithGPS: Export, GPX Track, with points of interest</span>
+                <input type="file" id="route-file" accept=".gpx,.tcx,.fit,application/gpx+xml" />
+              </label>
+              <p class="filename" id="route-name"></p>
+              <p class="err" id="route-err" hidden></p>
+              <div>
+                <div class="lab">Controls, as posted</div>
+                <table class="ctl-edit">
+                  <tbody id="ctl-rows"></tbody>
+                </table>
+                <button type="button" class="chip" id="ctl-add">Add a control</button>
+              </div>
+            </div>
+            <div class="row2" style="margin-top: 10px">
+              <div class="field">
+                <label for="date">Start date</label><input type="date" id="date" />
+              </div>
+              <div class="field">
+                <label for="time">Start time (Toronto)</label><input type="time" id="time" />
+              </div>
+            </div>
+            <div class="row2" style="margin-top: 10px">
+              <div class="field">
+                <label for="direction">Direction</label>
+                <select id="direction">
+                  <option value="as_posted">As posted</option>
+                  <option value="reversed">Reversed</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="altstart">Rider's start, km in</label
+                ><input
+                  type="number"
+                  id="altstart"
+                  min="0"
+                  step="0.1"
+                  placeholder="0 (posted start)"
+                />
+              </div>
+            </div>
+            <div class="field" style="margin-top: 10px">
+              <label for="submitted">Time the rider entered (optional)</label
+              ><input
+                type="text"
+                id="submitted"
+                placeholder="h:mm, for example 10:26"
+                inputmode="numeric"
+              />
+            </div>
+          </div>
+
+          <div>
+            <h3>2. The rider's recording</h3>
+            <label class="drop" id="track-drop" for="track-file">
+              <b>Drop a GPX, TCX or FIT file</b>
+              <span>Several files from one ride are joined in time order</span>
+              <input
+                type="file"
+                id="track-file"
+                accept=".gpx,.tcx,.fit,application/gpx+xml"
+                multiple
+              />
+            </label>
+            <p class="filename" id="track-name"></p>
+            <p class="err" id="track-err" hidden></p>
+            <div id="samples-box" style="margin-top: 12px">
+              <div class="lab" style="margin-bottom: 6px">
+                Or try an invented ride on the example route
+              </div>
+              <div class="chips" id="samples"></div>
+            </div>
+          </div>
+
+          <details id="settings">
+            <summary>Club settings (proposed defaults)</summary>
+            <div class="opts">
+              <label for="o-corridorM">On the route means within, metres</label
+              ><input type="number" id="o-corridorM" min="30" step="10" />
+              <label for="o-maxGapKm">Longest stretch that may go unridden or unrecorded, km</label
+              ><input type="number" id="o-maxGapKm" min="0.1" step="0.1" />
+              <label for="o-maxTotalGapKm">Most that may be missing in total, km</label
+              ><input type="number" id="o-maxTotalGapKm" min="0" step="0.5" />
+              <label for="o-earlyStartToleranceMin"
+                >Leaving before the start is ignored up to, minutes</label
+              ><input type="number" id="o-earlyStartToleranceMin" min="0" step="1" />
+              <label for="o-submittedTimeToleranceMin"
+                >Entered and recorded time may differ by, minutes</label
+              ><input type="number" id="o-submittedTimeToleranceMin" min="0" step="1" />
+              <label for="o-vehicleSpeedKmh"
+                >Faster than a bicycle: 10 minute average over, km/h</label
+              ><input type="number" id="o-vehicleSpeedKmh" min="30" step="1" />
+              <label for="o-enforceIntermediateClose"
+                >Closing times of intermediate controls are enforced</label
+              ><input type="checkbox" id="o-enforceIntermediateClose" />
+            </div>
+          </details>
+        </div>
+
+        <div class="result" id="result" aria-live="polite">
+          <div class="verdict idle" id="verdict">
+            <div class="v"><b>Waiting for a recording</b></div>
+            <p>Pick an event and drop the rider's file.</p>
+          </div>
+          <div class="tiles" id="tiles"></div>
+          <div class="map" id="map-box" hidden>
+            <svg
+              id="map"
+              viewBox="0 0 800 420"
+              role="img"
+              aria-label="Route line with the rider's recording and the controls"
+            ></svg>
+            <div class="legend">
+              <span><i style="border-color: var(--routeline)"></i>Route</span
+              ><span><i style="border-color: var(--track)"></i>Recording</span
+              ><span>&#9679; Control seen in its window</span
+              ><span style="color: var(--bad)">&#9679; Control with an exception</span
+              ><span style="color: var(--bad)">&#9675; Where an exception happened</span>
+            </div>
+          </div>
+          <div id="controls-box" hidden>
+            <h3>Controls</h3>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Control</th>
+                    <th class="n">km</th>
+                    <th>Opens</th>
+                    <th>Closes</th>
+                    <th>Rider seen</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="controls"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="exc-box" hidden>
+            <h3>Exceptions</h3>
+            <ul class="exc" id="exceptions"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="below">
+        <div>
+          <h2>What I need from you</h2>
+          <ol id="needs">
+            <li>
+              <b>Real rides to measure against.</b> A production export of 2026 results that have a
+              track and your final ruling. The export script keeps most of it on your machine and
+              hands me a small development share; you run the scoring on the rest and send back the
+              totals only. Commands are in <code>docs/finish-validator-scoring.md</code> on the
+              branch.
+            </li>
+            <li>
+              <b>Network access to <code>ridewithgps.com</code></b> for this cloud environment, so I
+              can load real club routes and controls into this page's event list and test the
+              trip-link reader. I will send an approval card for it.
+            </li>
+            <li>
+              <b>Three club decisions.</b> How far off the route is acceptable (proposed: 150 m, and
+              no single stretch over 1 km unridden). Whether a clean verdict may be final with no
+              person looking (built, switched off). Whether riders' tracks may be published as an
+              open test set.
+            </li>
+            <li>
+              <b>The 8 in 10 floor.</b> Confirm it, or name another share of approved rides that
+              should clear with no human.
+            </li>
+            <li>
+              <b>Strava links.</b> Their points sit behind the rider's login. Proposed: the submit
+              form asks for the file when a rider pastes a Strava link. A Strava connect button is a
+              larger job; say if you want it.
+            </li>
+          </ol>
+        </div>
+        <div>
+          <h2>Where this stands</h2>
+          <div class="scroll">
+            <table class="status-table">
+              <tbody id="status">
+                <tr>
+                  <td>Matching engine</td>
+                  <td>
+                    <span class="done">Working.</span> Follows loops, out-and-backs, reversed and
+                    alternate-start rides; judges start, each control window, finish and time limit;
+                    names every gap, shortcut, detour, early start, wrong clock and car lift.
+                  </td>
+                </tr>
+                <tr>
+                  <td>File readers</td>
+                  <td><span class="done">Working.</span> GPX, TCX and FIT.</td>
+                </tr>
+                <tr>
+                  <td>Score on real rides</td>
+                  <td>
+                    <span class="wait">Not measured.</span> Needs your export. Everything shown here
+                    uses invented rides, which find bugs but are not a score.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Site integration</td>
+                  <td>
+                    <span class="todo">In progress.</span> FIT uploads, a check on every submitted
+                    result, and a verdict beside each result in the admin.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Adversarial testing</td>
+                  <td>
+                    <span class="todo">In progress.</span> Hunting for any ride that validates and
+                    should not.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top: 10px" id="version"></p>
+        </div>
+      </section>
+    </div>
+    <script src="validator.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, useCallback } from 'react'
+import { useState, useTransition, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -78,6 +78,8 @@ import { SubmitResultsButton } from './submit-results-button'
 import { AddRiderDialog } from './add-rider-dialog'
 import { CheckinEvidenceDialog } from './checkin-evidence-dialog'
 import type { CheckinEvidence, CheckinEvidenceControl } from '@/lib/checkin-evidence'
+import { TrackCheckDialog, TrackCheckPill } from './track-check-dialog'
+import { trackRefOf, type ResultTrackCheck } from '@/lib/finish-validator/track-check'
 import { toast } from 'sonner'
 
 interface Registration {
@@ -173,6 +175,8 @@ interface EventResultsManagerProps {
   firstTimeRiderIds: string[]
   /** riderId → per-control digital check-ins; riders with none are absent. */
   checkinEvidence?: CheckinEvidence
+  /** resultId → the finish validator's stored check of that result's GPS track. */
+  trackChecks?: Record<string, ResultTrackCheck>
 }
 
 // Mobile-only field label for the stacked card layout (< sm)
@@ -198,6 +202,8 @@ interface RiderRowProps {
   registrationId: string | null
   isFirstTimeRider: boolean
   checkinControls: CheckinEvidenceControl[] | null
+  /** The stored track check for this rider's result, if one has been run. */
+  trackCheck: ResultTrackCheck | null
   /** Results are submitted: the server refuses every result write, so offer none. */
   readOnly: boolean
   onRegistrationCancelled: (
@@ -294,6 +300,7 @@ function RiderRow({
   registrationId,
   isFirstTimeRider,
   checkinControls,
+  trackCheck,
   readOnly,
   onRegistrationCancelled,
 }: RiderRowProps) {
@@ -310,6 +317,14 @@ function RiderRow({
   )
   const [showSaved, setShowSaved] = useState(false)
   const [showCheckins, setShowCheckins] = useState(false)
+  const [showTrackCheck, setShowTrackCheck] = useState(false)
+  // A check run from this row replaces the one the page loaded with.
+  const [recheck, setRecheck] = useState<{ check: ResultTrackCheck | null } | null>(null)
+  const localTrackCheck = recheck ? recheck.check : trackCheck
+  const timeInputRef = useRef<HTMLInputElement>(null)
+  // The pill follows the track the result carries now; a result with neither
+  // a file nor a link has nothing to check.
+  const trackRef = result ? trackRefOf(result) : null
   const isFleche = eventType === 'fleche'
 
   const riderName = `${participant.firstName} ${participant.lastName}`
@@ -389,6 +404,16 @@ function RiderRow({
         setLocalTime(formatFinishTime(result.finish_time))
       }
     })
+  }
+
+  // Pre-fills the Time field from the track check. Saving stays with the
+  // organizer: the field saves on Enter or on leaving it, as it always has.
+  const handleUseTrackTime = (time: string) => {
+    setLocalTime(time)
+    setShowTrackCheck(false)
+    toast.info(`Time ${time} filled in. Press Enter in the Time field to save it.`)
+    // After the dialog has closed and handed focus back.
+    setTimeout(() => timeInputRef.current?.focus(), 0)
   }
 
   const handleTimeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -599,6 +624,7 @@ function RiderRow({
       >
         <span className={MOBILE_LABEL}>Time</span>
         <Input
+          ref={timeInputRef}
           type="text"
           placeholder="HH:MM"
           value={localTime}
@@ -718,6 +744,13 @@ function RiderRow({
                 <Stamp className="h-5 w-5" />
               </button>
             )}
+            {result && trackRef && (
+              <TrackCheckPill
+                check={localTrackCheck}
+                currentRef={trackRef}
+                onClick={() => setShowTrackCheck(true)}
+              />
+            )}
           </div>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
@@ -729,6 +762,21 @@ function RiderRow({
             controls={checkinControls}
             open={showCheckins}
             onOpenChange={setShowCheckins}
+          />
+        )}
+        {result && trackRef && (
+          <TrackCheckDialog
+            riderName={riderName}
+            resultId={result.id}
+            check={localTrackCheck}
+            currentRef={trackRef}
+            open={showTrackCheck}
+            onOpenChange={setShowTrackCheck}
+            onChecked={(check) => setRecheck({ check })}
+            onUseTime={readOnly ? undefined : handleUseTrackTime}
+            useTimeDisabledReason={
+              localStatus === 'finished' ? null : 'Set the status to Finished first.'
+            }
           />
         )}
       </TableCell>
@@ -858,6 +906,7 @@ export function EventResultsManager({
   results,
   firstTimeRiderIds,
   checkinEvidence = {},
+  trackChecks = {},
 }: EventResultsManagerProps) {
   const isFleche = eventType === 'fleche'
   const firstTimeRiderIdSet = new Set(firstTimeRiderIds)
@@ -1112,6 +1161,9 @@ export function EventResultsManager({
                     registrationId={participant.hasRegistration ? participant.id : null}
                     isFirstTimeRider={firstTimeRiderIdSet.has(participant.riderId)}
                     checkinControls={checkinEvidence[participant.riderId] ?? null}
+                    trackCheck={
+                      trackChecks[resultsByRiderId.get(participant.riderId)?.id ?? ''] ?? null
+                    }
                     readOnly={readOnly}
                     onRegistrationCancelled={handleRegistrationCancelled}
                   />

@@ -641,6 +641,60 @@ export type Database = {
           },
         ]
       }
+      result_track_checks: {
+        Row: {
+          checked_at: string
+          elapsed_minutes: number | null
+          report: Json
+          result_id: string
+          route_source: string | null
+          source: string
+          summary: string
+          track_ref: string | null
+          validator_version: string
+          verdict: string
+        }
+        Insert: {
+          checked_at?: string
+          elapsed_minutes?: number | null
+          report: Json
+          result_id: string
+          route_source?: string | null
+          source: string
+          summary: string
+          track_ref?: string | null
+          validator_version: string
+          verdict: string
+        }
+        Update: {
+          checked_at?: string
+          elapsed_minutes?: number | null
+          report?: Json
+          result_id?: string
+          route_source?: string | null
+          source?: string
+          summary?: string
+          track_ref?: string | null
+          validator_version?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'result_track_checks_result_id_fkey'
+            columns: ['result_id']
+            isOneToOne: true
+            referencedRelation: 'public_results'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'result_track_checks_result_id_fkey'
+            columns: ['result_id']
+            isOneToOne: true
+            referencedRelation: 'results'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       results: {
         Row: {
           control_card_back_path: string | null

@@ -27,6 +27,10 @@ vi.mock('@/lib/actions/event-controls', () => ({
   getEventControlsForAdmin: vi.fn().mockResolvedValue({ success: true, data: [] }),
 }))
 
+vi.mock('@/lib/actions/result-track-checks', () => ({
+  getEventTrackChecksForAdmin: vi.fn().mockResolvedValue({ success: true, data: {} }),
+}))
+
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound')

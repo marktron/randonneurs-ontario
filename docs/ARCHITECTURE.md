@@ -539,3 +539,4 @@ export function EventCard({ event }: { event: Event }) {
 - [Database Schema](./database-schema-plan.md) - Database design
 - [Style Guide](./style_guide.md) - UI/UX design guidelines
 - [Route Geometry](./route-geometry.md) - Stored, simplified route lines for maps that draw many routes
+- [Finish Validator](./finish-validator.md) - Checks a rider's GPS recording against the route and control windows

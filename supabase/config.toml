@@ -144,6 +144,8 @@ allowed_mime_types = [
   "application/gpx+xml",
   "application/xml",
   "text/xml",
+  "application/vnd.garmin.tcx+xml",
+  "application/vnd.ant.fit",
 ]
 
 [auth]

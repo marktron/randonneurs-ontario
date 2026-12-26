@@ -12,6 +12,7 @@ import { EventDeleteButton } from '@/components/admin/event-delete-button'
 import { SendResultRemindersButton } from '@/components/admin/send-result-reminders-button'
 import { getEventCheckinsForAdmin } from '@/lib/actions/control-checkins'
 import { getEventControlsForAdmin } from '@/lib/actions/event-controls'
+import { getEventTrackChecksForAdmin } from '@/lib/actions/result-track-checks'
 import { buildCheckinEvidence } from '@/lib/checkin-evidence'
 import { buildBackUrl } from '@/lib/admin/event-list-urls'
 import type { EventStatus } from '@/lib/actions/events'
@@ -139,15 +140,23 @@ export default async function EventDetailPage({ params, searchParams }: EventPag
     search.from_view
   )
 
-  const [event, registrations, cancelledRegistrations, results, controlsResult, checkinsResult] =
-    await Promise.all([
-      getEventDetails(id),
-      getRegistrations(id),
-      getCancelledRegistrations(id),
-      getResults(id),
-      getEventControlsForAdmin(id),
-      getEventCheckinsForAdmin(id),
-    ])
+  const [
+    event,
+    registrations,
+    cancelledRegistrations,
+    results,
+    controlsResult,
+    checkinsResult,
+    trackChecksResult,
+  ] = await Promise.all([
+    getEventDetails(id),
+    getRegistrations(id),
+    getCancelledRegistrations(id),
+    getResults(id),
+    getEventControlsForAdmin(id),
+    getEventCheckinsForAdmin(id),
+    getEventTrackChecksForAdmin(id),
+  ])
 
   if (!event) {
     notFound()
@@ -286,6 +295,9 @@ export default async function EventDetailPage({ params, searchParams }: EventPag
         results={results}
         firstTimeRiderIds={firstTimeRiderIds}
         checkinEvidence={checkinEvidence}
+        trackChecks={
+          trackChecksResult.success && trackChecksResult.data ? trackChecksResult.data : {}
+        }
       />
     </div>
   )

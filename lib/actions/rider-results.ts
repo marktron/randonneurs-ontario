@@ -3,6 +3,8 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { handleSupabaseError, createActionResult, logError } from '@/lib/errors'
 import { revalidateResultsTags } from '@/lib/revalidate-results'
+import { scheduleResultTrackCheck } from '@/lib/finish-validator/schedule'
+import { isAllowedTrackUpload, TRACK_UPLOAD_HINT } from '@/lib/finish-validator/upload-format'
 import type { ActionResult } from '@/types/actions'
 import type {
   ResultForSubmission,
@@ -17,10 +19,11 @@ const BUCKET_NAME = 'rider-submissions'
 // for long brevets (a 600 km ride at 1 Hz recording is ~30-40 MB), so we allow
 // up to 100 MB. The Supabase bucket's own file_size_limit matches (see
 // supabase/migrations/*_raise_rider_submissions_size_limit.sql).
+// The 'gpx' slot takes any ride file the finish validator reads: GPX, FIT or
+// TCX (lib/finish-validator/upload-format.ts).
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024 // 10 MB
 const MAX_GPX_SIZE = 100 * 1024 * 1024 // 100 MB
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const ALLOWED_GPX_TYPES = ['application/gpx+xml', 'application/xml', 'text/xml']
 
 export interface ResultSubmissionData {
   eventId: string
@@ -266,7 +269,9 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
   // First, verify the token and check event status
   const { data: result, error: fetchError } = await supabase
     .from('results')
-    .select('id, event_id, status, submitted_at, prefilled_at, organizer_edited_at, events(status)')
+    .select(
+      'id, event_id, status, submitted_at, prefilled_at, organizer_edited_at, gpx_file_path, events(status)'
+    )
     .eq('submission_token', token)
     .single()
 
@@ -274,7 +279,8 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
     return { success: false, error: 'Result not found or invalid token' }
   }
 
-  const typedResult = result as ResultWithEventStatus & ResultOwnership
+  const typedResult = result as ResultWithEventStatus &
+    ResultOwnership & { gpx_file_path: string | null }
 
   if (typedResult.events?.status === 'submitted') {
     return {
@@ -329,6 +335,12 @@ export async function submitRiderResult(input: SubmitResultInput): Promise<Actio
     await revalidateResultsTags(typedResult.event_id)
   }
 
+  // Check the rider's track against the route once the response has gone.
+  // Advice for the organizer only: see docs/finish-validator.md.
+  if (status === 'finished' && (gpxUrl || typedResult.gpx_file_path)) {
+    scheduleResultTrackCheck(typedResult.id)
+  }
+
   return createActionResult()
 }
 
@@ -380,13 +392,19 @@ export async function createResultUploadUrl(
   }
 
   // Validate content type. The client is responsible for sending a valid
-  // contentType — for GPX uploads it always normalizes to application/gpx+xml
-  // before calling this action, since browsers (especially Safari) don't
-  // always recognize the GPX MIME type from a .gpx file extension.
-  const allowedTypes = fileType === 'gpx' ? ALLOWED_GPX_TYPES : ALLOWED_IMAGE_TYPES
-  if (!allowedTypes.includes(contentType)) {
-    const typeDescription = fileType === 'gpx' ? 'GPX/XML' : 'image (JPEG, PNG, WebP)'
-    return { success: false, error: `Invalid file type. Please upload a ${typeDescription} file.` }
+  // contentType — for ride files it reads the start of the file and sets the
+  // type from the content, since browsers report FIT as
+  // application/octet-stream and (especially Safari) don't always recognize
+  // the GPX MIME type from a .gpx file extension.
+  if (fileType === 'gpx') {
+    if (!isAllowedTrackUpload(fileName, contentType)) {
+      return { success: false, error: `Invalid file type. ${TRACK_UPLOAD_HINT}` }
+    }
+  } else if (!ALLOWED_IMAGE_TYPES.includes(contentType)) {
+    return {
+      success: false,
+      error: 'Invalid file type. Please upload a image (JPEG, PNG, WebP) file.',
+    }
   }
 
   const supabase = getSupabaseAdmin()
@@ -475,7 +493,7 @@ export async function confirmResultUpload(
   const { data: result, error: fetchError } = await supabase
     .from('results')
     .select(
-      'id, event_id, rider_id, gpx_file_path, control_card_front_path, control_card_back_path, events(status)'
+      'id, event_id, rider_id, status, gpx_file_path, control_card_front_path, control_card_back_path, events(status)'
     )
     .eq('submission_token', token)
     .single()
@@ -484,7 +502,7 @@ export async function confirmResultUpload(
     return { success: false, error: 'Result not found or invalid token' }
   }
 
-  const typedResult = result as ResultForFileUpload
+  const typedResult = result as ResultForFileUpload & { status: string | null }
 
   if (typedResult.events?.status === 'submitted') {
     return {
@@ -540,6 +558,13 @@ export async function confirmResultUpload(
     )
   }
 
+  // A ride file added to a finish that is already recorded (the rider came
+  // back with the file, or the digital card pre-filled the finish) gets its
+  // check now. Before the rider submits, submitRiderResult schedules it.
+  if (fileType === 'gpx' && typedResult.status === 'finished') {
+    scheduleResultTrackCheck(typedResult.id)
+  }
+
   const { data: urlData } = supabase.storage.from(BUCKET_NAME).getPublicUrl(path)
 
   return {
@@ -581,7 +606,7 @@ export async function deleteResultFile(
 
   const { data: result, error: fetchError } = await supabase
     .from('results')
-    .select(`id, ${pathField}, events(status)`)
+    .select(`id, status, ${pathField}, events(status)`)
     .eq('submission_token', token)
     .single()
 
@@ -589,7 +614,7 @@ export async function deleteResultFile(
     return { success: false, error: 'Result not found or invalid token' }
   }
 
-  const typedResult = result as ResultForFileUpload
+  const typedResult = result as unknown as ResultForFileUpload & { status: string | null }
 
   if (typedResult.events?.status === 'submitted') {
     return {
@@ -624,6 +649,12 @@ export async function deleteResultFile(
       { operation: 'deleteResultFile.database' },
       'Failed to clear file reference'
     )
+  }
+
+  // The check was run on the file that is now gone: run it again on what is
+  // left (a pasted link), or drop it when nothing is.
+  if (fileType === 'gpx' && typedResult.status === 'finished') {
+    scheduleResultTrackCheck(typedResult.id)
   }
 
   return createActionResult()

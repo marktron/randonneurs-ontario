@@ -12,6 +12,9 @@ import {
   adminRestoreRegistration,
 } from '@/lib/actions/results'
 import type { CheckinEvidence } from '@/lib/checkin-evidence'
+import { recheckResultTrack } from '@/lib/actions/result-track-checks'
+import type { ResultTrackCheck } from '@/lib/finish-validator/track-check'
+import { toast } from 'sonner'
 
 // Mock server actions used by the rider rows so the component renders cleanly
 vi.mock('@/lib/actions/results', () => ({
@@ -22,6 +25,10 @@ vi.mock('@/lib/actions/results', () => ({
   adminCancelRegistration: vi.fn(),
   adminRestoreRegistration: vi.fn(),
   revalidateMembership: vi.fn(),
+}))
+
+vi.mock('@/lib/actions/result-track-checks', () => ({
+  recheckResultTrack: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -735,5 +742,204 @@ describe('EventResultsManager — submitted events are read-only', () => {
     for (const editor of Object.values(inlineEditors(row))) {
       expect(editor).toBeDisabled()
     }
+  })
+})
+
+describe('EventResultsManager — track check', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(updateResult).mockResolvedValue({ success: true })
+  })
+
+  const FILE = 'event-1/rider-1/gpx-1.fit'
+
+  function makeResult(overrides: Partial<Result> = {}): Result {
+    return {
+      id: 'result-1',
+      rider_id: 'rider-1',
+      finish_time: '10:30:00',
+      status: 'finished',
+      team_name: null,
+      distance_km: 200,
+      note: null,
+      gpx_url: null,
+      gpx_file_path: FILE,
+      control_card_front_path: null,
+      control_card_back_path: null,
+      rider_notes: null,
+      submitted_at: '2026-05-16T01:00:00Z',
+      submission_token: null,
+      riders: { id: 'rider-1', first_name: 'Anne', last_name: 'Rider', email: 'anne@example.com' },
+      ...overrides,
+    }
+  }
+
+  function makeCheck(overrides: Partial<ResultTrackCheck> = {}): ResultTrackCheck {
+    return {
+      resultId: 'result-1',
+      verdict: 'validated',
+      summary: 'Validated: 204.5 km in 10:26, 5 of 5 controls in their windows',
+      elapsedMinutes: 626,
+      report: {
+        verdict: 'validated',
+        summary: 'Validated: 204.5 km in 10:26, 5 of 5 controls in their windows',
+        elapsedMin: 626,
+        finishAt: 0,
+        limitMin: 810,
+        passages: [],
+        exceptions: [],
+        stats: {
+          points: 1,
+          timedPoints: 1,
+          trackKm: 204,
+          coveredKm: 204,
+          routeKm: 204.5,
+          maxOffRouteM: 10,
+          longestSilenceMin: 1,
+          firstPointAt: 0,
+          lastPointAt: 1,
+        },
+        validatorVersion: 'test',
+      },
+      source: 'file',
+      trackRef: FILE,
+      routeSource: 'rwgps',
+      validatorVersion: 'test',
+      checkedAt: '2026-05-16T01:01:00Z',
+      ...overrides,
+    }
+  }
+
+  function renderManager(
+    result: Result,
+    trackChecks: Record<string, ResultTrackCheck> | undefined,
+    eventStatus = 'completed'
+  ) {
+    render(
+      <EventResultsManager
+        {...baseProps}
+        eventStatus={eventStatus}
+        isPastEvent
+        registrations={[
+          makeRegistration({ riderId: 'rider-1', firstName: 'Anne', lastName: 'Rider' }),
+        ]}
+        results={[result]}
+        firstTimeRiderIds={[]}
+        trackChecks={trackChecks}
+      />
+    )
+    return screen.getByText('Anne Rider').closest('tr')!
+  }
+
+  it('shows the verdict next to the evidence of the result it belongs to', () => {
+    const row = renderManager(makeResult(), { 'result-1': makeCheck() })
+
+    expect(within(row).getByRole('button', { name: 'Track OK 10:26' })).toBeTruthy()
+    // The file itself stays one click away, as before.
+    expect(within(row).getByTitle('Download GPX file')).toBeTruthy()
+  })
+
+  it('shows a check for another result on no row', () => {
+    const row = renderManager(makeResult(), {
+      'result-other': makeCheck({ resultId: 'result-other' }),
+    })
+
+    expect(within(row).queryByRole('button', { name: /Track OK/ })).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Track not checked' })).toBeTruthy()
+  })
+
+  it('shows nothing for a result with no file and no link', () => {
+    const row = renderManager(makeResult({ gpx_file_path: null, gpx_url: null }), {
+      'result-1': makeCheck(),
+    })
+
+    expect(within(row).queryByRole('button', { name: /track/i })).toBeNull()
+  })
+
+  it('says the track changed when the rider has replaced the file since the check', () => {
+    const row = renderManager(makeResult({ gpx_file_path: 'event-1/rider-1/gpx-2.fit' }), {
+      'result-1': makeCheck(),
+    })
+
+    expect(within(row).getByRole('button', { name: 'Track changed, check again' })).toBeTruthy()
+  })
+
+  it('opens the dialog with the summary', async () => {
+    const user = userEvent.setup()
+    const row = renderManager(makeResult(), { 'result-1': makeCheck() })
+
+    await user.click(within(row).getByRole('button', { name: 'Track OK 10:26' }))
+
+    expect(
+      screen.getByText('Validated: 204.5 km in 10:26, 5 of 5 controls in their windows')
+    ).toBeTruthy()
+  })
+
+  it('"Use this time" fills in the Time field and saves nothing until the organizer does', async () => {
+    const user = userEvent.setup()
+    const row = renderManager(makeResult(), { 'result-1': makeCheck() })
+    const time = within(row).getByPlaceholderText('HH:MM') as HTMLInputElement
+    expect(time.value).toBe('10:30')
+
+    await user.click(within(row).getByRole('button', { name: 'Track OK 10:26' }))
+    await user.click(screen.getByRole('button', { name: 'Use this time (10:26)' }))
+
+    expect(time.value).toBe('10:26')
+    expect(updateResult).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/press enter.*to save/i))
+
+    // Saving is the existing flow: leaving the field (or Enter) writes it.
+    fireEvent.blur(time)
+    await waitFor(() =>
+      expect(updateResult).toHaveBeenCalledWith(
+        'result-1',
+        expect.objectContaining({ status: 'finished', finishTime: '10:26' })
+      )
+    )
+  })
+
+  it('offers no "Use this time" on a submitted event', async () => {
+    const user = userEvent.setup()
+    const row = renderManager(makeResult(), { 'result-1': makeCheck() }, 'submitted')
+
+    await user.click(within(row).getByRole('button', { name: 'Track OK 10:26' }))
+
+    expect(screen.queryByRole('button', { name: /use this time/i })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+  })
+
+  it('will not fill in a time for a result that is not marked finished', async () => {
+    const user = userEvent.setup()
+    const row = renderManager(makeResult({ status: 'dnf', finish_time: null }), {
+      'result-1': makeCheck(),
+    })
+
+    await user.click(within(row).getByRole('button', { name: 'Track OK 10:26' }))
+
+    expect(screen.getByRole('button', { name: 'Use this time (10:26)' })).toBeDisabled()
+  })
+
+  it('updates the pill after "Check again", without changing the result', async () => {
+    const user = userEvent.setup()
+    vi.mocked(recheckResultTrack).mockResolvedValue({
+      success: true,
+      data: makeCheck({
+        verdict: 'unavailable',
+        elapsedMinutes: null,
+        report: { reason: 'No route.' },
+        summary: 'No route.',
+      }),
+    })
+    const row = renderManager(makeResult(), { 'result-1': makeCheck() })
+
+    await user.click(within(row).getByRole('button', { name: 'Track OK 10:26' }))
+    await user.click(screen.getByRole('button', { name: 'Check again' }))
+
+    await waitFor(() =>
+      // The row sits behind the open dialog, hidden from the accessibility tree.
+      expect(within(row).getByRole('button', { name: 'No track data', hidden: true })).toBeTruthy()
+    )
+    expect(recheckResultTrack).toHaveBeenCalledWith('result-1')
+    expect(updateResult).not.toHaveBeenCalled()
   })
 })
