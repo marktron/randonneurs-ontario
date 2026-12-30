@@ -150,6 +150,7 @@ interface ImportRow extends RideForm {
   key: string
   selected: boolean
   alreadyImported: boolean
+  inClubResults: boolean
 }
 
 export function ExternalResultsManager({
@@ -253,8 +254,11 @@ export function ExternalResultsManager({
         res.data.rides.map((ride, index) => ({
           key: `${index}-${ride.homologationNumber ?? ''}`,
           // Rides already on file start unticked so a re-import adds only what is new.
-          selected: !ride.alreadyImported,
+          // So does a ride the club already has a result for on that date
+          // (RUSA lists Paris-Brest-Paris, for one): importing it counts it twice.
+          selected: !ride.alreadyImported && !ride.inClubResults,
           alreadyImported: ride.alreadyImported,
+          inClubResults: ride.inClubResults,
           rideDate: ride.date ?? '',
           organizer: RUSA_ORGANIZER,
           region: ride.region ?? '',
@@ -595,6 +599,11 @@ export function ExternalResultsManager({
                           {row.rideDate || '—'}
                           {row.alreadyImported && (
                             <p className="text-xs text-muted-foreground">Already imported</p>
+                          )}
+                          {row.inClubResults && !row.alreadyImported && (
+                            <p className="text-xs text-muted-foreground">
+                              Club result on this date
+                            </p>
                           )}
                         </TableCell>
                         <TableCell>

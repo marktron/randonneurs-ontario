@@ -483,10 +483,15 @@ describe('admin actions', () => {
       name: 'Corrected by hand',
     })
     const page = `<B>DOE, Jane</B> | Club | 1
+      <thead><TR><TH>Cert No.</TH><TH>Type</TH><TH>Km</TH><TH>Climbing</TH><TH>Date</TH>
+      <TH>Region</TH><TH>Route</TH><TH>Time</TH></TR></thead>
       <TR class='individual-ride-result'><TD>CERT-77</TD><TD>ACPB</TD><TD>600</TD><TD></TD>
       <TD>${YEAR}/01/01</TD><TD>FL: Southern</TD><TD>Okeechobee 600K</TD><TD>38:06</TD></TR>
       <TR class='individual-ride-result'><TD>CERT-78</TD><TD>ACPB</TD><TD>200</TD><TD></TD>
-      <TD>${YEAR}/01/01</TD><TD>FL: Southern</TD><TD>New one</TD><TD>09:00</TD></TR>`
+      <TD>${YEAR}/01/01</TD><TD>FL: Southern</TD><TD>New one</TD><TD>09:00</TD></TR>
+      <TR class='individual-ride-result'><TD>CERT-79</TD><TD>ACPB</TD><TD>200</TD><TD></TD>
+      <TD>${YEAR}/01/02</TD><TD>Paris, France</TD><TD>Also a club ride</TD><TD>10:30</TD></TR>`
+    await seedClubRide(RIDER.id, 200) // dated ${YEAR}-01-02
     const realFetch = globalThis.fetch
     const requested: string[] = []
     vi.stubGlobal('fetch', (async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -505,7 +510,10 @@ describe('admin actions', () => {
       expect(res.data?.rides.map((r) => [r.homologationNumber, r.alreadyImported])).toEqual([
         ['CERT-77', true],
         ['CERT-78', false],
+        ['CERT-79', false],
       ])
+      // Only the ride on the date of the rider's club result is flagged.
+      expect(res.data?.rides.map((r) => r.inClubResults)).toEqual([false, false, true])
     } finally {
       vi.unstubAllGlobals()
     }

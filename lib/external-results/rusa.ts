@@ -4,8 +4,10 @@
  *
  * RUSA offers no export, so this parses the HTML of
  * `https://rusa.org/cgi-bin/resultsearch_PF.pl?mid=<id>`. One table holds every
- * year; each ride is a `<TR class='individual-ride-result'>` with eight cells:
- * Cert No., Type, Km, Climbing, Date, Region, Route, Time.
+ * year; each ride is a `<TR class='individual-ride-result'>`. The columns are
+ * Cert No., Type, Km, Climbing, Date, Region, Route, Time, but RUSA leaves
+ * Climbing out for a member with no climbing data, so cells are found by their
+ * column heading, never by position.
  */
 import type { ExternalEventType } from './types'
 
@@ -124,31 +126,62 @@ function timeOf(text: string): string | null {
   return match ? `${match[1].padStart(2, '0')}:${match[2]}` : null
 }
 
+const COLUMNS = {
+  cert: /^cert/i,
+  type: /^type/i,
+  km: /^km/i,
+  date: /^date/i,
+  region: /^region/i,
+  route: /^route/i,
+  time: /^time/i,
+} as const
+type Column = keyof typeof COLUMNS
+
+/**
+ * Where each column sits, from the table's heading row. Null when a column is
+ * missing: reading a neighbouring cell instead would import wrong rides.
+ */
+function columnIndexes(html: string): Record<Column, number> | null {
+  const head = html.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i)
+  if (!head) return null
+  const headings = [...head[1].matchAll(/<TH\b[^>]*>([\s\S]*?)<\/TH>/gi)].map((h) => cellText(h[1]))
+  const indexes = {} as Record<Column, number>
+  for (const column of Object.keys(COLUMNS) as Column[]) {
+    const index = headings.findIndex((heading) => COLUMNS[column].test(heading))
+    if (index === -1) return null
+    indexes[column] = index
+  }
+  return indexes
+}
+
 export function parseRusaResults(html: string): RusaResultsPage {
   const header = html.match(/<B>([^<]{1,120})<\/B>\s*\|[^|<]*\|\s*\d+/i)
   const memberName = header ? cellText(header[1]) || null : null
 
   const rides: RusaRide[] = []
+  const at = columnIndexes(html)
+  if (!at) return { memberName, rides }
+  const lastColumn = Math.max(...Object.values(at))
   const rowPattern =
     /<TR[^>]*class=['"]individual-ride-result['"][^>]*>([\s\S]*?)(?=<TR\b|<\/TABLE|$)/gi
   for (const row of html.matchAll(rowPattern)) {
     const cells = [...row[1].matchAll(/<TD\b[^>]*>([\s\S]*?)<\/TD>/gi)].map((c) => c[1])
-    if (cells.length < 8) continue
+    if (cells.length <= lastColumn) continue
 
-    const cert = cellText(cells[0]) || null
-    const rusaType = cellText(cells[1]).split(' ')[0].toUpperCase()
-    const distanceKm = distanceOf(cellText(cells[2]))
-    const route = cellText(cells[6])
+    const cert = cellText(cells[at.cert]) || null
+    const rusaType = cellText(cells[at.type]).split(' ')[0].toUpperCase()
+    const distanceKm = distanceOf(cellText(cells[at.km]))
+    const route = cellText(cells[at.route])
 
     rides.push({
       homologationNumber: cert,
       rusaType,
-      eventType: eventTypeOf(rusaType, cells[6], cert, distanceKm),
+      eventType: eventTypeOf(rusaType, cells[at.route], cert, distanceKm),
       distanceKm,
-      date: dateOf(cellText(cells[4])),
-      region: cellText(cells[5]) || null,
+      date: dateOf(cellText(cells[at.date])),
+      region: cellText(cells[at.region]) || null,
       eventName: route === '?' ? '' : route,
-      finishTime: timeOf(cellText(cells[7])),
+      finishTime: timeOf(cellText(cells[at.time])),
     })
   }
 

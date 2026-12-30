@@ -129,6 +129,12 @@ changed, is in `tests/fixtures/rusa-results-page.html`.
   starting `RUSA-T`, is a permanent. A type code ending in `F` (`ACPF`) is a
   flèche. `RUSAP` is a populaire. Everything else (`ACPB`, `RM`) is a brevet,
   or a populaire when under 200 km.
+- Cells are found by column heading. RUSA leaves the Climbing column out for a
+  member with no climbing data, so positions differ from page to page.
+- RUSA also lists rides it did not run, such as Paris-Brest-Paris, which the
+  club records as its own result. A ride dated the same day as one of the
+  rider's club results is marked "Club result on this date" and starts
+  unticked, because importing it would count the ride twice.
 - Permanents have no region on RUSA; the state is in the route name
   ("FL: Hail Mary 203K").
 - A flèche prints "min 360 / actual 376": the actual distance is used. RUSA

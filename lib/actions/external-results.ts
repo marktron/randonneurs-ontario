@@ -188,7 +188,17 @@ export interface RusaImportPreview {
   sourceUrl: string
   /** The member name on RUSA's page, to check against the rider. */
   memberName: string | null
-  rides: Array<RusaRide & { alreadyImported: boolean }>
+  rides: Array<
+    RusaRide & {
+      alreadyImported: boolean
+      /**
+       * The rider has a club result on this date. RUSA lists rides it did not
+       * run, such as Paris-Brest-Paris, which the club records too; importing
+       * one would count it twice.
+       */
+      inClubResults: boolean
+    }
+  >
 }
 
 const MAX_PAGE_BYTES = 2_000_000
@@ -256,6 +266,20 @@ export async function previewRusaImport(
   }
   const known = new Set((existing ?? []).map((r) => (r.homologation_number ?? '').toLowerCase()))
 
+  const { data: clubResults, error: clubError } = await getSupabaseAdmin()
+    .from('results')
+    .select('events!inner ( event_date )')
+    .eq('rider_id', riderId)
+    .neq('status', 'dns')
+  if (clubError) {
+    return handleSupabaseError(
+      clubError,
+      { operation: 'previewRusaImport.clubResults' },
+      'Failed to read existing rides'
+    )
+  }
+  const clubDates = new Set((clubResults ?? []).map((r) => r.events.event_date))
+
   return createActionResult({
     sourceUrl,
     memberName: page.memberName,
@@ -263,6 +287,7 @@ export async function previewRusaImport(
       ...ride,
       alreadyImported:
         !!ride.homologationNumber && known.has(ride.homologationNumber.toLowerCase()),
+      inClubResults: !!ride.date && clubDates.has(ride.date),
     })),
   })
 }
