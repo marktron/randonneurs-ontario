@@ -3,9 +3,15 @@ import { isFullAdmin } from '@/lib/auth/roles'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { parseLocalDate, formatFinishTime } from '@/lib/utils'
 import { notFound, redirect } from 'next/navigation'
+import { logError } from '@/lib/errors'
 import Link from 'next/link'
 import { ChevronLeft, Clock } from 'lucide-react'
 import { RiderEditForm } from '@/components/admin/rider-edit-form'
+import {
+  ExternalResultsManager,
+  type AdminExternalResult,
+} from '@/components/admin/external-results-manager'
+import type { ExternalEventType } from '@/lib/external-results/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -70,6 +76,37 @@ async function getRiderResults(riderId: string): Promise<ResultWithEventForRider
   return results
 }
 
+/**
+ * Null when the read failed. An empty list would look like a rider with no
+ * rides with other clubs, and invite an admin to enter them a second time.
+ */
+async function getRiderExternalResults(riderId: string): Promise<AdminExternalResult[] | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('external_results')
+    .select(
+      'id, ride_date, organizer, region, event_name, event_type, distance_km, finish_time, homologation_number'
+    )
+    .eq('rider_id', riderId)
+    .order('ride_date', { ascending: false })
+
+  if (error || !data) {
+    logError(error, { operation: 'getRiderExternalResults', context: { riderId } })
+    return null
+  }
+
+  return data.map((row) => ({
+    id: row.id,
+    rideDate: row.ride_date,
+    organizer: row.organizer,
+    region: row.region,
+    eventName: row.event_name,
+    eventType: row.event_type as ExternalEventType,
+    distanceKm: row.distance_km,
+    finishTime: formatFinishTime(row.finish_time),
+    homologationNumber: row.homologation_number,
+  }))
+}
+
 // A registration is only actionable until the event has a result for this
 // rider (any status, including DNS/DNF) — after that the Results table covers it.
 export function filterRegistrationsWithoutResults(
@@ -125,11 +162,12 @@ export default async function RiderDetailPage({ params }: RiderPageProps) {
     redirect('/admin')
   }
 
-  const [rider, allRegistrations, results, memberSeasons] = await Promise.all([
+  const [rider, allRegistrations, results, memberSeasons, externalResults] = await Promise.all([
     getRiderDetails(id),
     getRiderRegistrations(id),
     getRiderResults(id),
     getRiderMemberships(id),
+    getRiderExternalResults(id),
   ])
 
   if (!rider) {
@@ -381,6 +419,13 @@ export default async function RiderDetailPage({ params }: RiderPageProps) {
           )}
         </CardContent>
       </Card>
+
+      <ExternalResultsManager
+        riderId={rider.id}
+        riderName={`${rider.first_name} ${rider.last_name}`.trim()}
+        results={externalResults ?? []}
+        loadFailed={externalResults === null}
+      />
     </div>
   )
 }

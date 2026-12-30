@@ -228,6 +228,13 @@ describe('rideSubtitle', () => {
     expect(rideSubtitle(base)).toBe('Brevet · London')
   })
 
+  it('names the club instead for a ride with another club, whatever its type', () => {
+    const away = { ...base, startTown: null, club: 'Randonneurs USA' }
+    expect(rideSubtitle(away)).toBe('Randonneurs USA')
+    expect(rideSubtitle({ ...away, eventType: 'fleche' })).toBe('Randonneurs USA')
+    expect(rideSubtitle({ ...base, club: null })).toBe('Brevet · London')
+  })
+
   it('gives the type alone when the start town is unknown', () => {
     expect(rideSubtitle({ ...base, eventType: 'permanent', startTown: null })).toBe('Permanent')
   })

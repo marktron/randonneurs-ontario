@@ -94,4 +94,22 @@ describe('buildRiderDescription', () => {
       'Jane Doe has completed 1 randonneuring ride (300 km) with Randonneurs Ontario in 2024.'
     )
   })
+
+  it('says "and other clubs" when a finished ride was with another club', () => {
+    const yearResults: RiderYearResults[] = [
+      {
+        year: 2024,
+        completedCount: 2,
+        totalDistanceKm: 800,
+        results: [
+          makeResult({ distanceKm: 200 }),
+          makeResult({ distanceKm: 600, chapterSlug: null, club: 'Randonneurs USA' }),
+        ],
+        seasonAwards: [],
+      },
+    ]
+    expect(buildRiderDescription(rider, yearResults)).toBe(
+      'Jane Doe has completed 2 randonneuring rides (200–600 km) with Randonneurs Ontario and other clubs in 2024.'
+    )
+  })
 })

@@ -138,3 +138,7 @@ All event types count toward completion records:
 - `permanent`
 
 Route popularity excludes permanents to focus on organized group events.
+
+Rides with other clubs are never counted. They are stored in
+`external_results`, which no record reads, so a rider's own page can show
+higher totals than this page does. See [external-results.md](external-results.md).

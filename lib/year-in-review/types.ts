@@ -11,6 +11,7 @@ export type DistanceClass = 'pop' | '200' | '300' | '400' | '600' | '1000' | 'fl
 export type ReviewEventType = 'brevet' | 'populaire' | 'fleche' | 'permanent'
 
 export interface ReviewRide {
+  /** `results.id`, or `external_results.id` for a ride with another club. */
   resultId: string
   /** Event date, `YYYY-MM-DD`. */
   date: string
@@ -25,6 +26,12 @@ export interface ReviewRide {
   /** Flèche team name; null for every other ride. */
   teamName: string | null
   devilWeek: boolean
+  /**
+   * Set only for a ride with another club (`external_results`): the club's
+   * name, e.g. "Randonneurs USA". Null for club rides.
+   * Such a ride has no route, so it is never drawn on the map.
+   */
+  club: string | null
   routeId: string | null
   /**
    * The route line as decoded segments (one per leg for a collection). Null

@@ -16,6 +16,7 @@ import { getSupabase } from '@/lib/supabase'
 import { formatFinishTime, formatStatus } from '@/lib/utils'
 import { logError } from '@/lib/errors'
 import { queryWithRetry } from '@/lib/data/with-retry'
+import { clubLabel } from '@/lib/external-results/types'
 import {
   getResultsChapterInfo,
   getAllResultsChapterSlugs,
@@ -463,6 +464,12 @@ export interface RiderEventResult {
   eventType: string
   teamName: string | null
   awards: RiderEventAward[]
+  /**
+   * Set only for a ride with another club (`external_results`): the club and
+   * its region, e.g. "Randonneurs USA · FL: Southern". Such a ride has no
+   * Randonneurs Ontario results page to link to and never carries awards.
+   */
+  club?: string | null
 }
 
 export interface RiderYearResults {
@@ -668,6 +675,50 @@ const getRiderResultsInner = cache(async (slug: string): Promise<RiderYearResult
       yearMap.set(year, [])
     }
     yearMap.get(year)!.push(eventResult)
+  }
+
+  // Rides with other clubs sit in the same year lists and count in the same
+  // totals. The view only returns approved rows for riders the public can see.
+  const externalQuery = await queryWithRetry(() =>
+    getSupabase()
+      .from('public_external_results')
+      .select('id, ride_date, organizer, region, event_name, event_type, distance_km, finish_time')
+      .eq('rider_id', riderId)
+  )
+  if (externalQuery.error) {
+    // Throw rather than cache a page that silently lacks these rides.
+    logError(externalQuery.error, {
+      operation: 'getRiderResults.external',
+      context: { riderId },
+      skipSentry: true,
+    })
+    throw new Error(
+      `getRiderResults.external failed for rider ${riderId}: ${externalQuery.error.message ?? 'query error'}`
+    )
+  }
+  for (const ride of externalQuery.data ?? []) {
+    if (!ride.id || !ride.ride_date || !ride.organizer || !ride.event_name || !ride.distance_km) {
+      continue
+    }
+    // Season is the calendar year of the ride, as it is for club events.
+    const year = Number(ride.ride_date.slice(0, 4))
+    if (!yearMap.has(year)) {
+      yearMap.set(year, [])
+    }
+    yearMap.get(year)!.push({
+      id: ride.id,
+      date: ride.ride_date,
+      eventName: ride.event_name,
+      distanceKm: ride.distance_km,
+      time: formatFinishTime(ride.finish_time),
+      status: 'finished',
+      note: null,
+      chapterSlug: null,
+      eventType: ride.event_type ?? 'brevet',
+      teamName: null,
+      awards: [],
+      club: clubLabel(ride.organizer, ride.region),
+    })
   }
 
   // Convert to array, sort each year's results by date ascending

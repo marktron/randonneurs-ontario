@@ -138,11 +138,16 @@ const TYPE_LABEL: Record<ReviewEventType, string> = {
 /**
  * Second line under a ride's name in the ride record: "Brevet · London", or
  * "Devil Week · Grimsby" for a Devil Week ride, or the flèche team. The town
- * is left out when unknown.
+ * is left out when unknown. A ride with another club shows the club instead,
+ * e.g. "Randonneurs USA".
  */
 export function rideSubtitle(
-  ride: Pick<ReviewRide, 'eventType' | 'startTown' | 'teamName' | 'devilWeek'>
+  ride: Pick<ReviewRide, 'eventType' | 'startTown' | 'teamName' | 'devilWeek'> & {
+    club?: string | null
+  }
 ): string {
+  // A ride with another club names the club: that is what sets it apart here.
+  if (ride.club) return ride.club
   if (ride.eventType === 'fleche') return ride.teamName ?? TYPE_LABEL.fleche
   const kind = ride.devilWeek ? 'Devil Week' : TYPE_LABEL[ride.eventType]
   return ride.startTown ? `${kind} · ${ride.startTown}` : kind

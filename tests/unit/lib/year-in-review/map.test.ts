@@ -29,6 +29,7 @@ function ride(partial: Partial<ReviewRide> = {}): ReviewRide {
     startTown: null,
     teamName: null,
     devilWeek: false,
+    club: null,
     routeId: `route-${nextId}`,
     start: line ? line[0][0] : null,
     ...partial,

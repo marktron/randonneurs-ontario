@@ -339,6 +339,10 @@ club, the site shows fewer than four qualifying rides, so the auto count is shor
 — an admin assigns the missing SR by hand. Auto and manual rows are additive.
 **Operational rule:** in the current season, only manually add an SR for off-club
 series _beyond_ what is auto-computed, to avoid double-counting.
+Recording the off-club rides on the rider's page (see
+[external-results.md](external-results.md)) does not change any of this: those
+rides are display only and no reconciler reads them, so an off-club SR is still
+assigned by hand.
 
 **Status changes / deletions.** Flipping a qualifying result to `dnf` or deleting
 it re-runs the reconciler and removes the now-unsupported auto SR.
