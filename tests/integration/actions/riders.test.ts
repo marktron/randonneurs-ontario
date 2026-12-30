@@ -60,6 +60,11 @@ vi.mock('@/lib/supabase-server', () => {
         currentTable = table
         return queryBuilder
       }),
+      // Recorded as table 'rpc' with the function name as the method.
+      rpc: vi.fn(async (name: string, args: unknown) => {
+        calls.push({ table: 'rpc', method: name, args: [args] })
+        return { data: null, error: null }
+      }),
     })),
     __calls: calls,
     __queryBuilder: queryBuilder,
@@ -568,10 +573,14 @@ describe('mergeRiders', () => {
       )
       expect(membershipSelects.length).toBeGreaterThanOrEqual(2)
 
+      // The other riders are deleted by finish_rider_merge, which first moves
+      // their rides with other clubs to the target in the same transaction.
       const riderDeletes = mockModule.__calls.filter(
-        (c) => c.table === 'riders' && c.method === 'delete'
+        (c) => c.table === 'rpc' && c.method === 'finish_rider_merge'
       )
-      expect(riderDeletes).toHaveLength(1)
+      expect(riderDeletes.map((c) => c.args)).toEqual([
+        [{ p_target: 'rider-1', p_sources: ['rider-2'] }],
+      ])
 
       const riderUpdates = mockModule.__calls.filter(
         (c) => c.table === 'riders' && c.method === 'update'
@@ -650,7 +659,9 @@ describe('mergeRiders', () => {
 
         expect(result.success).toBe(false)
         expect(
-          mockModule.__calls.filter((c) => c.method === 'update' || c.method === 'delete')
+          mockModule.__calls.filter(
+            (c) => c.method === 'update' || c.method === 'delete' || c.table === 'rpc'
+          )
         ).toHaveLength(0)
       })
     })
@@ -704,7 +715,7 @@ describe('mergeRiders', () => {
       expect(membershipSelects.length).toBeGreaterThanOrEqual(2)
 
       const riderDeletes = mockModule.__calls.filter(
-        (c) => c.table === 'riders' && c.method === 'delete'
+        (c) => c.table === 'rpc' && c.method === 'finish_rider_merge'
       )
       expect(riderDeletes).toHaveLength(1)
 

@@ -416,11 +416,15 @@ export async function mergeRiders(data: MergeRidersData): Promise<MergeRidersRes
       }
     }
 
-    // Step 4: Delete the other riders (cascades remaining rider_memberships with duplicate seasons)
-    const { error: deleteError } = await getSupabaseAdmin()
-      .from('riders')
-      .delete()
-      .in('id', ridersToDelete)
+    // Step 4: Move rides with other clubs to the target and delete the other
+    // riders, in one database transaction (finish_rider_merge). The delete
+    // cascades remaining rider_memberships with duplicate seasons, and would
+    // cascade any ride with another club that had not been moved first, which
+    // is why the two are not separate requests.
+    const { error: deleteError } = await getSupabaseAdmin().rpc('finish_rider_merge', {
+      p_target: targetRiderId,
+      p_sources: ridersToDelete,
+    })
 
     if (deleteError) {
       console.error('Error deleting old riders:', deleteError)

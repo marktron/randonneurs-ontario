@@ -56,7 +56,11 @@ export function buildRiderDescription(
   const seasonRange =
     firstSeason === lastSeason ? `in ${firstSeason}` : `from ${firstSeason} to ${lastSeason}`
 
-  return `${fullName} has completed ${totalCompleted} randonneuring ride${totalCompleted !== 1 ? 's' : ''} (${distanceRange}) with Randonneurs Ontario ${seasonRange}.`
+  const clubs = completedResults.some((result) => result.club)
+    ? 'Randonneurs Ontario and other clubs'
+    : 'Randonneurs Ontario'
+
+  return `${fullName} has completed ${totalCompleted} randonneuring ride${totalCompleted !== 1 ? 's' : ''} (${distanceRange}) with ${clubs} ${seasonRange}.`
 }
 
 export async function generateMetadata({ params }: RiderPageProps) {
@@ -99,6 +103,9 @@ function formatTime(time: string | null, status: string): string {
 
 function getDisplayNote(result: RiderEventResult): string | null {
   const parts: string[] = []
+  if (result.club) {
+    parts.push(result.club)
+  }
   if (result.eventType === 'permanent') {
     parts.push('Permanent')
   }
@@ -121,6 +128,8 @@ function getDisplayNote(result: RiderEventResult): string | null {
  * season can differ from it.
  */
 function resultsPageHref(result: RiderEventResult): string | null {
+  // A ride with another club is on no results page here.
+  if (result.club) return null
   const page =
     result.eventType === 'fleche' || result.eventType === 'permanent'
       ? result.eventType
@@ -135,7 +144,10 @@ function ResultCard({ result }: { result: RiderEventResult }) {
   const hasAwards = result.awards && result.awards.length > 0
 
   return (
-    <div {...devData('results', result.id)} className="py-3 border-b border-border last:border-0">
+    <div
+      {...devData(result.club ? 'external_results' : 'results', result.id)}
+      className="py-3 border-b border-border last:border-0"
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           {eventLink ? (
@@ -206,7 +218,7 @@ function YearSection({ yearData }: { yearData: RiderYearResults }) {
             {yearData.results.map((result, index) => (
               <TableRow
                 key={`${result.date}-${result.eventName}-${index}`}
-                {...devData('results', result.id)}
+                {...devData(result.club ? 'external_results' : 'results', result.id)}
               >
                 <TableCell className="text-muted-foreground">{formatDate(result.date)}</TableCell>
                 <TableCell className="font-medium">

@@ -66,6 +66,7 @@ export function fixtureRides(slug: FixtureRiderSlug): ReviewRide[] {
       startTown: r.start,
       teamName: 'team' in r && typeof r.team === 'string' ? r.team : null,
       devilWeek: r.devil_week,
+      club: null,
       routeId: r.rwgps_route_ids[0] ?? null,
       line,
       start: line ? line[0][0] : null,

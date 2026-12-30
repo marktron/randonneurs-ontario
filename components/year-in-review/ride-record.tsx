@@ -49,7 +49,9 @@ function RideRow({ ride }: { ride: ReviewRide }) {
       </span>
       <span className="min-w-0">
         <span className={cn(TYPE.body, 'block')}>{rideDisplayName(ride)}</span>
-        <span className={cn(TYPE.meta, 'block')}>{rideSubtitle(ride)}</span>
+        <span className={cn(TYPE.meta, 'block', ride.club && 'truncate')}>
+          {rideSubtitle(ride)}
+        </span>
       </span>
       <span className="text-right whitespace-nowrap">
         <span className={cn(TYPE.body, 'block')}>{formatKm(ride.distanceKm)} km</span>

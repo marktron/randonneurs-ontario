@@ -8,7 +8,10 @@
  *
  * Totals follow the rider page (`getRiderResults`): every finished result of
  * the season counts, grouped by `results.season`, and a flèche uses the
- * result's own distance. Query errors throw; a partial page is never returned.
+ * result's own distance. Approved rides with other clubs (`external_results`)
+ * dated in the year are added to the same list, so they count in every total
+ * on the page; they have no route and are not drawn on the map. Query errors
+ * throw; a partial page is never returned.
  */
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { logError } from '@/lib/errors'
@@ -99,12 +102,44 @@ export async function loadSeasonReview(slug: string, year: number): Promise<Seas
         startTown,
         teamName: eventType === 'fleche' ? (result.team_name ?? null) : null,
         devilWeek: event.collection === 'devil-week',
+        club: null,
         routeId: event.route_id,
         line,
         start,
       },
     ]
   })
+
+  const externalQuery = await supabase
+    .from('external_results')
+    .select('id, ride_date, organizer, region, event_name, event_type, distance_km, finish_time')
+    .eq('rider_id', rider.id)
+    .eq('status', 'approved')
+    .gte('ride_date', `${year}-01-01`)
+    .lte('ride_date', `${year}-12-31`)
+  if (externalQuery.error) fail('external', externalQuery.error, { slug, year })
+  for (const ride of externalQuery.data ?? []) {
+    const eventType = ride.event_type as ReviewEventType
+    rides.push({
+      resultId: ride.id,
+      date: ride.ride_date,
+      name: ride.event_name,
+      eventType,
+      distanceKm: ride.distance_km,
+      minutes: parseFinishTimeToMinutes(ride.finish_time),
+      cls: classOf(ride.distance_km, eventType),
+      startTown: null,
+      teamName: null,
+      devilWeek: false,
+      // The club alone: the row's second line is laid out as one line, and
+      // club plus region does not fit it. The rider page shows the region.
+      club: ride.organizer,
+      routeId: null,
+      line: null,
+      start: null,
+    })
+  }
+
   rides.sort((a, b) => a.date.localeCompare(b.date) || a.resultId.localeCompare(b.resultId))
 
   const awards = await loadAwardTitles(rider.id, year, slug)

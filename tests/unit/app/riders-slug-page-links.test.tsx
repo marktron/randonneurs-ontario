@@ -119,4 +119,48 @@ describe('RiderPage result links', () => {
     const hrefs = await hrefsFor([result({ eventName: 'Orphan 200', chapterSlug: null })])
     expect(hrefs['Orphan 200']).toBeUndefined()
   })
+
+  // A permanent or flèche with another club must not link to the club's own
+  // permanent/flèche results page, which does not list it.
+  it('renders no link for a ride with another club, and names the club in the notes', async () => {
+    const club = 'Randonneurs USA · FL: Southern'
+    const years: RiderYearResults[] = [
+      {
+        year: 2025,
+        completedCount: 3,
+        totalDistanceKm: 1179,
+        results: [
+          result({ id: 'x-1', eventName: 'Away 600', chapterSlug: null, club }),
+          result({
+            id: 'x-2',
+            eventName: 'Away Perm',
+            eventType: 'permanent',
+            chapterSlug: null,
+            club: 'Randonneurs USA',
+          }),
+          result({
+            id: 'x-3',
+            eventName: 'Away Fleche',
+            eventType: 'fleche',
+            chapterSlug: null,
+            club,
+          }),
+        ],
+        seasonAwards: [],
+      },
+    ]
+    mockGetRiderResults.mockResolvedValueOnce(years)
+    const Page = await RiderPage({ params: Promise.resolve({ slug: 'jane-doe' }) })
+    const { container } = render(Page)
+
+    expect(container.querySelectorAll('a[href^="/results/"]')).toHaveLength(0)
+    const rows = Array.from(container.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent)
+    )
+    expect(rows.map((cells) => [cells[1], cells[4]])).toEqual([
+      ['Away 600', club],
+      ['Away Perm', 'Randonneurs USA · Permanent'],
+      ['Away Fleche', club],
+    ])
+  })
 })

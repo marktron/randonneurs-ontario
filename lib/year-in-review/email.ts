@@ -159,7 +159,7 @@ const PAGE_SIZE = 1000
 
 /**
  * Every rider with at least one finished result in the season, with the ride
- * count and total km the page shows. Hidden riders are included and membership
+ * count and total km the page shows (rides with other clubs included). Hidden riders are included and membership
  * is not required: this feeds a private link, not a public list. Service role.
  */
 export async function loadSeasonRiders(
@@ -210,6 +210,28 @@ export async function loadSeasonRiders(
         riders.set(row.rider_id, entry)
       }
       entry.rides.push({ distanceKm, minutes: null })
+    }
+    if ((data?.length ?? 0) < PAGE_SIZE) break
+  }
+
+  // Same rule as loadSeasonReview: approved rides with other clubs dated in the
+  // year count in the totals. They do not put a rider on the list by
+  // themselves: the email goes to riders who rode with the club that season.
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('external_results')
+      .select('id, rider_id, distance_km')
+      .eq('status', 'approved')
+      .gte('ride_date', `${year}-01-01`)
+      .lte('ride_date', `${year}-12-31`)
+      .order('id')
+      .range(from, from + PAGE_SIZE - 1)
+    if (error) {
+      logError(error, { operation: 'loadSeasonRiders.external', context: { year } })
+      throw new Error(`loadSeasonRiders failed: ${error.message}`)
+    }
+    for (const row of data ?? []) {
+      riders.get(row.rider_id)?.rides.push({ distanceKm: row.distance_km, minutes: null })
     }
     if ((data?.length ?? 0) < PAGE_SIZE) break
   }

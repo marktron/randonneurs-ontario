@@ -442,6 +442,95 @@ export type Database = {
           },
         ]
       }
+      external_results: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          distance_km: number
+          event_name: string
+          event_type: string
+          finish_time: string | null
+          homologation_number: string | null
+          id: string
+          organizer: string
+          region: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          ride_date: string
+          rider_id: string
+          source_url: string | null
+          status: 'pending' | 'approved' | 'rejected'
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          distance_km: number
+          event_name: string
+          event_type: string
+          finish_time?: string | null
+          homologation_number?: string | null
+          id?: string
+          organizer: string
+          region?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          ride_date: string
+          rider_id: string
+          source_url?: string | null
+          status?: 'pending' | 'approved' | 'rejected'
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          distance_km?: number
+          event_name?: string
+          event_type?: string
+          finish_time?: string | null
+          homologation_number?: string | null
+          id?: string
+          organizer?: string
+          region?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          ride_date?: string
+          rider_id?: string
+          source_url?: string | null
+          status?: 'pending' | 'approved' | 'rejected'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'external_results_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'admins'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'external_results_reviewed_by_fkey'
+            columns: ['reviewed_by']
+            isOneToOne: false
+            referencedRelation: 'admins'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'external_results_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'public_riders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'external_results_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'riders'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       images: {
         Row: {
           alt_text: string | null
@@ -1142,6 +1231,35 @@ export type Database = {
       }
     }
     Views: {
+      public_external_results: {
+        Row: {
+          distance_km: number | null
+          event_name: string | null
+          event_type: string | null
+          finish_time: string | null
+          id: string | null
+          organizer: string | null
+          region: string | null
+          ride_date: string | null
+          rider_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'external_results_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'public_riders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'external_results_rider_id_fkey'
+            columns: ['rider_id']
+            isOneToOne: false
+            referencedRelation: 'riders'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       public_registrations: {
         Row: {
           cancelled_at: string | null
@@ -1253,6 +1371,17 @@ export type Database = {
       }
     }
     Functions: {
+      finish_rider_merge: {
+        Args: { p_target: string; p_sources: string[] }
+        Returns: undefined
+      }
+      import_external_results: {
+        Args: { p_rider_id: string; p_admin_id: string; p_source_url: string; p_rows: Json }
+        Returns: {
+          added: number
+          updated: number
+        }[]
+      }
       get_award_recipients: {
         Args: { p_award_slug: string }
         Returns: {

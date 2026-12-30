@@ -389,6 +389,14 @@ curl -o /tmp/fred.png "http://localhost:3000/year-in-review/2026/fred-chagnon/po
 - Rides are the rider's `finished` results with `results.season = year`, the
   same grouping the rider page uses, so totals match `/riders/[slug]`. A flèche
   uses `results.distance_km`; every other ride uses the event's distance.
+- Approved rides with other clubs (`external_results`, see
+  [external-results.md](external-results.md)) dated in the year are added to
+  the same list, so they count in every total, the longest ride, the timeline
+  and the share image. They have `club` set to the club's name, which the ride
+  record shows as the second line in place of the type and town. They have no
+  route: `line` is null, the map skips them and the row shows the placeholder
+  glyph. `loadSeasonRiders` (the email list) counts them too, but only for
+  riders who also have a club ride that season.
 - `line` comes from `route_geometries` only when its `source_ref` equals
   `sourceRefFor(route)`. A missing or stale row gives `line: null`. RideWithGPS
   is never called. A flèche never has a line.
